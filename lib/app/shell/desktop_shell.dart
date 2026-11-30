@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:saydaliati/app/router/app_routes.dart';
 import 'package:saydaliati/app/shell/tabs/app_tab.dart';
 import 'package:saydaliati/app/shell/tabs/tabs_controller.dart';
 import 'package:saydaliati/app/shell/widgets/bottom_tab_strip.dart';
@@ -251,25 +252,27 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       // In RTL, the first child renders on the RIGHT side, which
                       // is the natural "start" position for the navigation panel.
                       children: [
-                        DesktopSidebar(
-                          currentIndex: widget.shell.currentIndex,
-                          // المسار الحالي — لتظليل عناصر المسارات المتداخلة
-                          // (التقارير) داخل الشريط الجانبي.
-                          currentLocation: location,
-                          expanded: _sidebarExpanded,
-                          onToggle: () async {
-                            final next = !_sidebarExpanded;
-                            setState(() => _sidebarExpanded = next);
-                            final prefs = await SharedPreferences.getInstance();
-                            await prefs.setBool(_prefKey, next);
-                          },
-                          onNavigate: _navigate,
-                          onNavigateRoute: (route) {
-                            context.go(route);
-                            _fillActiveTab(route, widget.shell.currentIndex);
-                          },
-                          onOpenInNewTab: _openInBackground,
-                        ),
+                        // نقطة البيع تعمل بشاشة كاملة بلا شريط جانبي.
+                        if (location != AppRoutes.pos)
+                          DesktopSidebar(
+                            currentIndex: widget.shell.currentIndex,
+                            // المسار الحالي — لتظليل عناصر المسارات المتداخلة
+                            // (التقارير) داخل الشريط الجانبي.
+                            currentLocation: location,
+                            expanded: _sidebarExpanded,
+                            onToggle: () async {
+                              final next = !_sidebarExpanded;
+                              setState(() => _sidebarExpanded = next);
+                              final prefs = await SharedPreferences.getInstance();
+                              await prefs.setBool(_prefKey, next);
+                            },
+                            onNavigate: _navigate,
+                            onNavigateRoute: (route) {
+                              context.go(route);
+                              _fillActiveTab(route, widget.shell.currentIndex);
+                            },
+                            onOpenInNewTab: _openInBackground,
+                          ),
                         Expanded(
                           child: Column(
                             children: [

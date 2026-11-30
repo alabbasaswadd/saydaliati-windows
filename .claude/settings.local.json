@@ -40,7 +40,12 @@
       "Bash(Select-Object Name, PSIsContainer)",
       "Bash(Get-ChildItem \"E:\\\\tawrid\\\\saydaliati api\\\\Pharmacy.api\\\\Dtos\\\\JournalEntry\")",
       "Bash(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\" -Recurse -Filter \"*_remote_data_source.dart\" -ErrorAction SilentlyContinue)",
-      "PowerShell(head *)"
+      "PowerShell(head *)",
+      "Bash(Get-ChildItem *)",
+      "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\\" -Directory | ForEach-Object { $_.Name })",
+      "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\features\\\\\" -Directory | ForEach-Object { $_.Name } | Sort-Object)",
+      "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\core\\\\\" -Directory | ForEach-Object { $_.Name } | Sort-Object)",
+      "Bash(dart analyze *)"
     ]
   }
 }

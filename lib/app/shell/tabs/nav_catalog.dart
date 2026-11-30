@@ -61,6 +61,7 @@ const List<NavEntry> navCatalog = [
   NavEntry(AppRoutes.tutorials, 'الشروحات', Icons.school_outlined),
   NavEntry(AppRoutes.notifications, 'الإشعارات', Icons.notifications_outlined),
   NavEntry(AppRoutes.roles, 'المستخدمون والصلاحيات', Icons.admin_panel_settings_outlined),
+  NavEntry(AppRoutes.pos, 'نقطة بيع', Icons.storefront_outlined),
 ];
 
 /// أفضل مطابقة لمسار: المطابقة التامّة أولاً، ثم أطول بادئة — فمسار فرعي

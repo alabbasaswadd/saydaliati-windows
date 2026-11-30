@@ -81,6 +81,13 @@ const _mainSections = <_NavSection>[
   // (مسارات متداخلة داخل فرع واحد، index 7 — التظليل يطابق المسار لا رقم الفرع).
   _NavSection('الفواتير والمرتجعات', [
     _NavItem(
+      index: 30,
+      label: 'نقطة البيع',
+      icon: Icons.storefront_outlined,
+      selectedIcon: Icons.storefront,
+      route: AppRoutes.pos,
+    ),
+    _NavItem(
       index: 0,
       label: 'المبيعات',
       icon: Icons.point_of_sale_outlined,

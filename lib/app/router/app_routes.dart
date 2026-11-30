@@ -90,4 +90,7 @@ abstract final class AppRoutes {
   // PermissionCodes.usersView / rolesView in the router redirect + sidebar).
   static const String users = '/more/users';
   static const String roles = '/more/roles';
+
+  // نقطة البيع — واجهة بيع بصرية (كروت الأدوية + سلة).
+  static const String pos = '/more/pos';
 }

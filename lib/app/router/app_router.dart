@@ -28,6 +28,7 @@ import 'package:saydaliati/features/manufacturers/presentation/pages/manufacture
 import 'package:saydaliati/features/medicine_units/presentation/pages/units_page.dart';
 import 'package:saydaliati/features/medicines/presentation/pages/medicines_page.dart';
 import 'package:saydaliati/features/notifications/presentation/pages/notifications_page.dart';
+import 'package:saydaliati/features/pos/presentation/pages/pos_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/opening_balance_invoices_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_returns_list_page.dart';
@@ -98,6 +99,7 @@ const _routePermissions = <String, String>{
 ///  26  /more/roles            – Roles & permissions (Admin only)
 ///  28  /more/damaged-goods    – Damaged goods write-off
 ///  29  /more/analytics        – Analytics / charts
+///  30  /more/pos              – نقطة البيع (card-based POS)
 @Riverpod(keepAlive: true)
 GoRouter goRouter(Ref ref) {
   GoRoute rootRoute(String path, Widget Function(GoRouterState) build) =>
@@ -322,6 +324,9 @@ GoRouter goRouter(Ref ref) {
           // ── Analytics / charts (index 29) ───────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.analytics, const AnalyticsPage()),
+          // ── نقطة البيع (index 30) ────────────────────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.pos, const PosPage()),
         ],
       ),
     ],
