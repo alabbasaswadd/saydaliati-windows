@@ -149,8 +149,8 @@ class _PosPageState extends ConsumerState<PosPage> {
           // أول بناء: 28% من العرض كبداية مناسبة.
           _invoiceWidth ??= available * 0.28;
 
-          // حدود النسبية: 15% ← 60% من المساحة.
-          final minW = available * 0.15;
+          // حدود النسبية: 28% (الافتراضي) ← 60% من المساحة.
+          final minW = available * 0.28;
           final maxW = available * 0.60;
           final invoiceW = _invoiceWidth!.clamp(minW, maxW);
 

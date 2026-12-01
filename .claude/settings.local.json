@@ -45,7 +45,8 @@
       "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\\" -Directory | ForEach-Object { $_.Name })",
       "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\features\\\\\" -Directory | ForEach-Object { $_.Name } | Sort-Object)",
       "PowerShell(Get-ChildItem -Path \"E:\\\\flutter\\\\saydaliati-windows\\\\lib\\\\core\\\\\" -Directory | ForEach-Object { $_.Name } | Sort-Object)",
-      "Bash(dart analyze *)"
+      "Bash(dart analyze *)",
+      "Bash(claude update *)"
     ]
   }
 }
