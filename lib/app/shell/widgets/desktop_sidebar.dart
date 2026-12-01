@@ -267,6 +267,13 @@ const _mainSections = <_NavSection>[
       selectedIcon: Icons.account_balance,
       route: AppRoutes.balanceSheetReport,
     ),
+    _NavItem(
+      index: 31,
+      label: 'تقرير AI',
+      icon: Icons.smart_toy_outlined,
+      selectedIcon: Icons.smart_toy,
+      route: AppRoutes.aiReport,
+    ),
   ]),
   // الحسابات والسندات والمصاريف: كلها قيود/تدفقات مالية — مسارات متداخلة
   // داخل فرعين (index 15 للمصاريف، 16 للحسابات) — نفس أسلوب المرتجعات/التقارير.

@@ -93,4 +93,7 @@ abstract final class AppRoutes {
 
   // نقطة البيع — واجهة بيع بصرية (كروت الأدوية + سلة).
   static const String pos = '/more/pos';
+
+  // تقرير الذكاء الاصطناعي — تحليل شامل للصيدلية مدعوم بـ Claude AI.
+  static const String aiReport = '/more/ai-report';
 }

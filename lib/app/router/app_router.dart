@@ -9,6 +9,7 @@ import 'package:saydaliati/core/session/session_controller.dart';
 import 'package:saydaliati/core/session/session_state.dart';
 import 'package:saydaliati/features/about/presentation/pages/about_page.dart';
 import 'package:saydaliati/features/accounts/presentation/pages/accounts_page.dart';
+import 'package:saydaliati/features/ai_report/presentation/pages/ai_report_page.dart';
 import 'package:saydaliati/features/auth/presentation/pages/account_page.dart';
 import 'package:saydaliati/features/auth/presentation/pages/login_page.dart';
 import 'package:saydaliati/features/auth/presentation/pages/register_page.dart';
@@ -100,6 +101,7 @@ const _routePermissions = <String, String>{
 ///  28  /more/damaged-goods    – Damaged goods write-off
 ///  29  /more/analytics        – Analytics / charts
 ///  30  /more/pos              – نقطة البيع (card-based POS)
+///  31  /more/ai-report        – تقرير الذكاء الاصطناعي
 @Riverpod(keepAlive: true)
 GoRouter goRouter(Ref ref) {
   GoRoute rootRoute(String path, Widget Function(GoRouterState) build) =>
@@ -327,6 +329,9 @@ GoRouter goRouter(Ref ref) {
           // ── نقطة البيع (index 30) ────────────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.pos, const PosPage()),
+          // ── تقرير الذكاء الاصطناعي (index 31) ───────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.aiReport, const AiReportPage()),
         ],
       ),
     ],
