@@ -9,7 +9,9 @@ import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
+import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/features/suppliers/domain/entities/supplier.dart';
 import 'package:saydaliati/features/suppliers/supplier_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -144,6 +146,15 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
         try {
           await ref.read(medicineCatalogProvider.notifier).insertNew(medId);
         } catch (_) {/* أفضل جهد — لا يُفشل الإضافة */}
+        // شركة الدواء الجديد قد تكون جديدةً على الصيدلية، وقائمةُ الشركات
+        // مُبقاةٌ حيّة (keepAlive) فلا تُعاد قراءتها من تلقائها: بلا هذا
+        // الإبطال يظهر الدواء في نقطة البيع بلا شريحة شركةٍ ولا لونٍ
+        // يُميّزه، حتى إعادة تشغيل التطبيق.
+        ref
+          ..invalidate(manufacturersProvider)
+          // والمخزون تغيّر بهذه الدفعة — بلا إبطاله يعرض كرتُ الدواء
+          // «نفد المخزون» وهو مملوء للتوّ.
+          ..invalidate(stockListProvider);
       }
       if (!mounted) return;
       // نفس إشعار نجاح فواتير المبيعات (أخضر أعلى الشاشة) — لا سنادك بار

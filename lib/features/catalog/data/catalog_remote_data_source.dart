@@ -90,7 +90,7 @@ class CatalogRemoteDataSource {
     required double quantity,
     required double purchasePrice,
     required double salePrice,
-    required DateTime expiryDate,
+    DateTime? expiryDate,
     String? barcode,
     String? supplierId,
     double bonusQuantity = 0,
@@ -100,7 +100,11 @@ class CatalogRemoteDataSource {
       'quantity': quantity,
       'purchasePrice': purchasePrice,
       'salePrice': salePrice,
-      'expiryDate': expiryDate.toUtc().toIso8601String(),
+      // يُحذَف الحقل لا يُرسَل فارغاً بتاريخٍ مخترَع: الخادم لا يشترط
+      // تاريخاً لتسجيلٍ بكمية صفر (`createsBatch` في AddCatalogToStockHandler)،
+      // وتاريخٌ بعيدٌ مُفتعَل كان يُنشئ دفعةً لا يُفرَّق تاريخها عن حقيقي.
+      if (expiryDate != null)
+        'expiryDate': expiryDate.toUtc().toIso8601String(),
       if (barcode != null && barcode.trim().isNotEmpty) 'barcode': barcode.trim(),
       if (supplierId != null && supplierId.isNotEmpty) 'supplierId': supplierId,
       'bonusQuantity': bonusQuantity,
