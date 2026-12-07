@@ -40,6 +40,8 @@ part of 'app_router.dart';
 ///  26  /more/roles            – Roles & permissions (Admin only)
 ///  28  /more/damaged-goods    – Damaged goods write-off
 ///  29  /more/analytics        – Analytics / charts
+///  30  /more/pos              – نقطة البيع (card-based POS)
+///  31  /more/ai-report        – تقرير الذكاء الاصطناعي
 
 @ProviderFor(goRouter)
 final goRouterProvider = GoRouterProvider._();
@@ -76,6 +78,8 @@ final goRouterProvider = GoRouterProvider._();
 ///  26  /more/roles            – Roles & permissions (Admin only)
 ///  28  /more/damaged-goods    – Damaged goods write-off
 ///  29  /more/analytics        – Analytics / charts
+///  30  /more/pos              – نقطة البيع (card-based POS)
+///  31  /more/ai-report        – تقرير الذكاء الاصطناعي
 
 final class GoRouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
@@ -112,6 +116,8 @@ final class GoRouterProvider
   ///  26  /more/roles            – Roles & permissions (Admin only)
   ///  28  /more/damaged-goods    – Damaged goods write-off
   ///  29  /more/analytics        – Analytics / charts
+  ///  30  /more/pos              – نقطة البيع (card-based POS)
+  ///  31  /more/ai-report        – تقرير الذكاء الاصطناعي
   GoRouterProvider._()
     : super(
         from: null,
@@ -145,4 +151,4 @@ final class GoRouterProvider
   }
 }
 
-String _$goRouterHash() => r'6a82ec06e952c30c498adb7874ce39a942f793da';
+String _$goRouterHash() => r'4ffcd147dac33b38e4a91e43a091830864eecb75';

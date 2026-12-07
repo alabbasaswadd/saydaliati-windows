@@ -17,6 +17,7 @@ import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currency_freshness.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/catalog_loading_overlay.dart';
 import 'package:saydaliati/features/onboarding/presentation/welcome_tour.dart';
+import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
 import 'package:saydaliati/shared/widgets/offline_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -252,8 +253,13 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       // In RTL, the first child renders on the RIGHT side, which
                       // is the natural "start" position for the navigation panel.
                       children: [
-                        // نقطة البيع تعمل بشاشة كاملة بلا شريط جانبي.
-                        if (location != AppRoutes.pos)
+                        // نقطة البيع — واجهة الإقلاع — تعمل بملء الشاشة:
+                        // عمودُ تنقّلٍ دائم بجانبها يقتطع من عرض الكتالوج
+                        // طوال اليوم بلا مقابل. وزرّ «☰» في شريط أدواتها
+                        // يستدعيه عند الحاجة فلا يُحبَس فاتحُ التطبيق في
+                        // شاشةٍ بلا مخرج.
+                        if (location != AppRoutes.pos ||
+                            ref.watch(posSidebarVisibleProvider))
                           DesktopSidebar(
                             currentIndex: widget.shell.currentIndex,
                             // المسار الحالي — لتظليل عناصر المسارات المتداخلة

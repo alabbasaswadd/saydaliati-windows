@@ -11,6 +11,7 @@ import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_p
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/medicine_picker_field.dart';
+import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_detail_page.dart';
@@ -46,6 +47,34 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
 
   ReportPeriod? _period;
   String? _customerId;
+
+  /// يمنع جدولةَ تطبيقٍ ثانٍ قبل أن يُنفَّذ الأول.
+  bool _applyingPendingFilter = false;
+
+  /// فلترةٌ طلبها مَن أرسلنا إلى هنا (شارة «فواتير اليوم» مثلاً).
+  ///
+  /// تُراقَب في البناء لا في `initState`: الصفحة فرعٌ في القشرة فتبقى
+  /// مُركَّبة بعد أول زيارة، و`initState` لا يعمل إلا مرّة — فزيارةٌ ثانية
+  /// بفلترةٍ جديدة كانت ستتجاهلها. و`watch` يلتقط الحالتين: قيمةٌ وُضعت قبل
+  /// الوصول، وقيمةٌ تصل والصفحةُ مفتوحة.
+  ///
+  /// والقراءة هنا **لا تُعدّل**: مسحُ المزوّد تعديلٌ له، وتعديلُه أثناء
+  /// البناء يرمي `Tried to modify a provider while the widget tree was
+  /// building`. فيُؤجَّل المسح والتطبيق معاً إلى ما بعد الإطار.
+  void _watchPendingFilter() {
+    final requested = ref.watch(pendingSalesFilterProvider);
+    if (requested == null || _applyingPendingFilter) return;
+    _applyingPendingFilter = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      ref.read(pendingSalesFilterProvider.notifier).clear();
+      setState(() {
+        _period = requested;
+        _applyingPendingFilter = false;
+      });
+    });
+  }
+
   String? _medicineId;
   String? _currencyId;
 
@@ -86,6 +115,8 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
 
   @override
   Widget build(BuildContext context) {
+    _watchPendingFilter();
+
     final provider = salesListProvider(
       fromIso: _period?.startUtcIso,
       toIso: _period?.endUtcIso,

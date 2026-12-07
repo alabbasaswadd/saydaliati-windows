@@ -144,9 +144,12 @@ GoRouter goRouter(Ref ref) {
       final onAuth = loc == AppRoutes.login || loc == AppRoutes.register;
 
       if (authed) {
-        // الرئيسية (الداشبورد، عنوانها "التقارير") هي الصفحة الافتراضية عند
-        // فتح التطبيق — لا المبيعات.
-        if (onAuth || onIntro || onSplash) return AppRoutes.home;
+        // نقطة البيع هي واجهة الإقلاع — لا الداشبورد ولا المبيعات.
+        //
+        // الصيدلية تفتح على البيع: الكاشير يصل فيبدأ فاتورةً، ولا يمرّ على
+        // لوحة أرقامٍ يقرأها مالكُ الصيدلية مرّةً في اليوم. والداشبورد يبقى
+        // على مسافة نقرةٍ من الشريط الجانبي (زرّ «☰» في شريط أدوات البيع).
+        if (onAuth || onIntro || onSplash) return AppRoutes.pos;
         // Defense-in-depth below the sidebar filtering: a direct/typed URL
         // or a restored tab must not reach a page the current role can't see.
         final requiredPermission = _routePermissions[loc];
