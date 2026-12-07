@@ -7,6 +7,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/sales/presentation/pages/pending_invoices_page.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -75,14 +76,23 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
             const ExchangeRateHeader(),
             const SizedBox(width: AppSpacing.xs),
 
-            // Pending sync badge
+            // عدّاد ما ينتظر الترحيل — ظاهرٌ على كل الشاشات (نقطة البيع
+            // تُخفي الشريط الجانبي، فالهيدر هو موضعه الوحيد الذي يُرى دوماً).
+            //
+            // النقر **يعرض** الفواتير لا يُرحّلها فوراً: الرقم وحده يقول «ثمّة
+            // ثلاث»، ولا يقول أيّها ولا لماذا تأخّرت — ومَن يرى عدّاداً عالقاً
+            // يحتاج أن ينظر في الصفّ قبل أن يضغط إعادة الإرسال. والترحيل
+            // بزرّه داخل الصفحة.
             if (pending > 0)
               Tooltip(
                 message: AppStrings.pendingOperations,
                 child: IconButton(
                   iconSize: AppSizes.iconSm,
-                  onPressed: () =>
-                      ref.read(syncControllerProvider.notifier).pushNow(),
+                  onPressed: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const PendingInvoicesPage(),
+                    ),
+                  ),
                   icon: Badge(
                     label: Text('$pending'),
                     child: const Icon(Icons.cloud_upload_outlined),

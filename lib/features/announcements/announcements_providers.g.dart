@@ -93,7 +93,7 @@ final class PendingAnnouncementsProvider
 }
 
 String _$pendingAnnouncementsHash() =>
-    r'eafedb194ba08580b7b7805ad6e3bca7d66e33ad';
+    r'4911c1007637d55350564be12328c34968f41012';
 
 /// Fetches the pending announcements once (on app open) and acknowledges them as
 /// they're shown. Not kept alive — it's a transient, fire-once flow driven by the

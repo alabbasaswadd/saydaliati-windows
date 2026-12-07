@@ -1,38 +1,35 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
-import 'package:saydaliati/app/router/app_routes.dart';
-import 'package:saydaliati/core/enums/payment_method.dart';
-import 'package:saydaliati/core/theme/app_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/catalog/catalog_providers.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
-import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
+import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
-import 'package:saydaliati/features/sales/domain/entities/create_sale_input.dart';
-import 'package:saydaliati/features/sales/sale_providers.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
-import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_catalog_import_dialog.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_catalog_panel.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_pane.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_tabs.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_toolbar.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
-import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
-import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
-// ── Cart item (in-memory only) ──────────────────────────────────────────────
-
-class _CartItem {
-  _CartItem({required this.medicine, required this.unit}) : quantity = 1;
-
-  final Medicine medicine;
-  final MedicineUnit unit;
-  double quantity;
-
-  double get unitPrice => unit.salePrice;
-  double get total => unitPrice * quantity;
-}
-
-// ── Page ────────────────────────────────────────────────────────────────────
-
+/// نقطة البيع — واجهة الإقلاع.
+///
+/// **كتالوجٌ واحد وفواتيرُ عدّة.** الرفّ واحدٌ مهما تعدّد الزبائن، فالكتالوج
+/// يُبنى مرّة؛ والفاتورة تتعدّد لأن الزبون الثاني يأتي قبل أن يفرغ الأول.
+///
+/// التداخل يُمنَع بالبناء لا بالحذر: كلّ لسانٍ [PosInvoicePane] بنسخة [State]
+/// خاصّة به داخل `IndexedStack`، فلا حقلَ مشترك يكتب فيه اثنان، والألسنةُ
+/// المخفيّة تبقى حيّةً بنصوصها ومواضع تمريرها.
+///
+/// وهذه الصفحة لا تملك من حالة الفاتورة شيئاً: ألسنةٌ، وعرضُ لوحة، وتحديثٌ
+/// عامّ. والرسمُ في `widgets/`، والمظهرُ في `theme/pos_theme.dart`.
 class PosPage extends ConsumerStatefulWidget {
   const PosPage({super.key});
 
@@ -40,664 +37,299 @@ class PosPage extends ConsumerStatefulWidget {
   ConsumerState<PosPage> createState() => _PosPageState();
 }
 
+/// لسانٌ مفتوح: معرّفه، وعنوانه، ومفتاحُ حالته.
+class _InvoiceTab {
+  _InvoiceTab({required this.id, required this.title});
+
+  final String id;
+  final String title;
+
+  /// المفتاح هو الصِّلة بالحالة: به يُضاف الدواء إلى **هذا** اللسان، وبه
+  /// تُقرأ «أفيها أسطر؟». وثباتُه عبر إعادات البناء هو ما يُبقي الحالة.
+  final GlobalKey<PosInvoicePaneState> key = GlobalKey<PosInvoicePaneState>();
+}
+
 class _PosPageState extends ConsumerState<PosPage> {
-  final List<_CartItem> _cart = [];
-  final TextEditingController _searchCtrl = TextEditingController();
+  final List<_InvoiceTab> _tabs = [];
+  late String _activeId;
 
-  String? _selectedManufacturerId;
-  String _searchQuery = '';
-  bool _submitting = false;
+  /// عدّادٌ تصاعدي للعناوين — لا طولُ القائمة.
+  ///
+  /// بالطول كان إغلاقُ «فاتورة ٢» ثمّ فتحُ لسانٍ جديد يُسمّيه «فاتورة ٢»
+  /// ثانيةً، فيظنّ صاحبه أنه استعاد ما أغلق.
+  int _sequence = 0;
 
-  // عرض لوحة الفاتورة — يُحسَب عند أول بناء كنسبة من المساحة المتاحة.
+  /// جارٍ تحديث الأدوية والمخزون — يُحوّل زرّ التحديث إلى مؤشّر انتظار.
+  bool _refreshing = false;
+
+  /// عرض لوحة الفاتورة بالبكسل، يُحسَب نسبةً عند أول بناء ثم يملكه السحب.
   double? _invoiceWidth;
 
-  double get _total => _cart.fold(0.0, (s, i) => s + i.total);
-
   @override
-  void dispose() {
-    _searchCtrl.dispose();
-    super.dispose();
+  void initState() {
+    super.initState();
+    _activeId = _newTab().id;
   }
 
-  void _addToCart(Medicine medicine) {
-    if (medicine.units.isEmpty) {
-      AppSnackbar.error(context, 'هذا الدواء لا يملك وحدة مسعَّرة');
-      return;
-    }
-    final unit = medicine.units.firstWhere(
-      (u) => u.isDefault,
-      orElse: () => medicine.units.first,
-    );
-    final existing = _cart
-        .where(
-          (i) => i.medicine.id == medicine.id && i.unit.unitId == unit.unitId,
-        )
-        .firstOrNull;
+  _InvoiceTab _newTab() {
+    _sequence++;
+    final tab = _InvoiceTab(id: 't$_sequence', title: 'فاتورة $_sequence');
+    _tabs.add(tab);
+    return tab;
+  }
 
-    if (existing != null) {
-      setState(() => existing.quantity++);
+  int get _activeIndex {
+    final i = _tabs.indexWhere((t) => t.id == _activeId);
+    return i < 0 ? 0 : i;
+  }
+
+  PosInvoicePaneState? get _activePane => _tabs[_activeIndex].key.currentState;
+
+  void _addTab() {
+    setState(() => _activeId = _newTab().id);
+  }
+
+  Future<void> _closeTab(String id) async {
+    final index = _tabs.indexWhere((t) => t.id == id);
+    if (index < 0 || _tabs.length <= 1) return;
+
+    // فاتورةٌ فيها أسطر تُغلَق بتأكيد: إغلاقٌ بنقرةٍ واحدة يمحو عملاً لا
+    // سبيل إلى استرجاعه، وزرُّ الإغلاق يقع بجوار زرّ الانتقال.
+    if (_tabs[index].key.currentState?.hasLines ?? false) {
+      final ok = await showConfirmationDialog(
+        context,
+        title: 'إغلاق الفاتورة',
+        message: 'فاتورة «${_tabs[index].title}» فيها أصناف لم تُحفَظ. '
+            'إغلاقها يمحوها. متابعة؟',
+        confirmLabel: 'إغلاق',
+      );
+      if (!ok || !mounted) return;
+    }
+
+    setState(() {
+      _tabs.removeAt(index);
+      if (_activeId == id) {
+        // الجارُ الأيسر، وإلا الأول: أقربُ ما كان ينظر إليه.
+        _activeId = _tabs[index > 0 ? index - 1 : 0].id;
+      }
+    });
+  }
+
+  // ── التحديث ──────────────────────────────────────────────────────────────
+
+  /// يُعيد قراءة ما تعتمد عليه الشاشة.
+  ///
+  /// الأدوية تُطلَب من الخادم صراحةً (`forceRefresh`) لا تُبطَل فحسب: المزوِّد
+  /// يُبقي نسخةً حيّة ويقرأ الكاش أولاً، فالإبطالُ وحده كان يُعيد الصورة
+  /// القديمة نفسها — وهو عكس ما ينتظره مَن ضغط «تحديث».
+  ///
+  /// والفواتير المفتوحة لا تُمَسّ: مَن ضغط «تحديث» وسطَ بيعةٍ أراد كتالوغاً
+  /// حديثاً لا فاتورةً ممسوحة.
+  Future<void> _refresh() async {
+    if (_refreshing) return;
+    // التحديث يستغرق ثانيةً أو ثلاثاً: زرٌّ لا يتغيّر بعد النقر يُقرأ «لم
+    // يُسجَّل الضغط»، فيُضغَط ثانيةً وثالثة.
+    setState(() => _refreshing = true);
+    ref
+      ..invalidate(stockListProvider)
+      ..invalidate(manufacturersProvider)
+      ..invalidate(currenciesProvider)
+      ..invalidate(dashboardProvider);
+    var ok = true;
+    try {
+      await ref.read(medicineCatalogProvider.notifier).forceRefresh();
+    } catch (_) {
+      // الإبطالات أعلاه نفذت؛ وفشلُ جلب الأدوية يُقال لا يُبتلَع.
+      ok = false;
+    }
+    if (!mounted) return;
+    setState(() => _refreshing = false);
+    if (ok) {
+      AppSnackbar.success(context, 'تم التحديث');
     } else {
-      setState(() => _cart.add(_CartItem(medicine: medicine, unit: unit)));
+      AppSnackbar.error(context, 'تعذّر تحديث الأدوية — تحقّق من الاتصال');
     }
   }
 
-  Future<void> _charge() async {
-    if (_cart.isEmpty) {
-      AppSnackbar.error(context, 'الفاتورة فارغة، أضف دواءً على الأقل');
-      return;
+  // ── الاستيراد من الكاتلوغ ────────────────────────────────────────────────
+
+  /// «وجدناه في الكاتلوغ» → دفعات أول المدّة → سطرٌ على الفاتورة النشطة.
+  ///
+  /// ينتهي بإضافة الدواء إلى الفاتورة لا بإغلاق نافذة: مَن استورد دواءً وهو
+  /// واقفٌ أمام زبون يقصد بيعه الآن، وتركُه ليبحث عنه ثانيةً في الشبكة يُلغي
+  /// نصفَ ما وفّره المسار.
+  ///
+  /// [barcode] يأتي من مسحٍ لم يُصب فيُلحَق بالدواء الجديد؛ و[query] يُملأ به
+  /// حقلُ بحث الكاتلوغ حين يُفتَح يدوياً.
+  Future<void> _importFromCatalog({String? query, String? barcode}) async {
+    CatalogItem? item;
+
+    // باركودٌ جاء من مسح: المدخل معروفٌ سلفاً، فلا منتقي.
+    if (barcode != null && barcode.isNotEmpty) {
+      item = await ref.read(catalogLocalDataSourceProvider).byBarcode(barcode);
     }
-    final base = ref.read(baseCurrencyProvider);
-    if (base == null) {
-      AppSnackbar.error(context, 'لا توجد عملة أساسية، تحقق من الإعدادات');
-      return;
-    }
-    final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
     if (!mounted) return;
-    if (warehouseId == null || warehouseId.isEmpty) {
-      AppSnackbar.error(context, 'لم يُحدَّد المستودع، تحقق من الإعدادات');
+
+    if (item != null) {
+      await _adoptCatalogItem(item, barcode: barcode, confirmFirst: true);
       return;
     }
 
-    setState(() => _submitting = true);
-    final input = CreateSaleInput(
-      currencyId: base.id,
-      warehouseId: warehouseId,
-      saleDate: DateTime.now(),
-      totalAmount: _total,
-      paymentMethod: PaymentMethod.cash,
-      lines: _cart
-          .map(
-            (i) => CreateSaleLineInput(
-              medicineId: i.medicine.id,
-              unitId: i.unit.unitId,
-              individual: i.unitPrice,
-              quantity: i.quantity,
-            ),
-          )
-          .toList(),
-    );
-
-    final result = await ref.read(saleRepositoryProvider).createSale(input);
-    if (!mounted) return;
-    setState(() => _submitting = false);
-
-    result.fold(
-      (_) {
-        setState(_cart.clear);
-        AppSnackbar.success(context, 'تم إتمام عملية البيع بنجاح');
-      },
-      (failure) => showFailureSnackbar(context, failure),
+    // وإلا: قائمة الكاتلوغ، وتبقى مفتوحةً حتى يُغلقها صاحبها.
+    await showPosCatalogImportDialog(
+      context,
+      initialQuery: query,
+      onPick: (picked) => _adoptCatalogItem(picked, confirmFirst: false),
     );
   }
+
+  /// يُنشئ الدواء من مدخل الكاتلوغ ويضعه على الفاتورة النشطة. يعيد `true`
+  /// إن تمّ.
+  Future<bool> _adoptCatalogItem(
+    CatalogItem item, {
+    String? barcode,
+    required bool confirmFirst,
+  }) async {
+    final created = await addCatalogItemWithOpeningQuantity(
+      context: context,
+      ref: ref,
+      item: item,
+      scannedBarcode: barcode,
+      confirmFirst: confirmFirst,
+    );
+    if (created == null || !mounted) return false;
+    _onPick(created);
+    return true;
+  }
+
+  /// كرتٌ نُقر في الكتالوج المشترك → الفاتورة النشطة.
+  void _onPick(Medicine medicine) => _activePane?.addMedicine(medicine);
+
+  /// سعر الدواء على الكرت — **بالعملة الأساسية دائماً**، لا بعملة فاتورة.
+  ///
+  /// الكتالوج قائمة أسعار المحلّ لا جزءٌ من فاتورة: صار ذلك ألزمَ بعد تعدّد
+  /// الألسنة — أيُّ فاتورةٍ كانت ستُسعّره لو تبع عملتها؟ التحويل يحدث **عند
+  /// الإضافة** داخل اللسان نفسه.
+  double _catalogPriceOf(Medicine medicine) {
+    final unit = medicine.units.where((u) => u.isDefault).firstOrNull ??
+        medicine.units.firstOrNull;
+    return unit?.salePrice ?? 0;
+  }
+
+  // ── البناء ───────────────────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('نقطة البيع'),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back),
-          tooltip: 'رجوع',
-          onPressed: () => context.go(AppRoutes.home),
-        ),
-      ),
-      // LayoutBuilder يمنع أي أبعاد ثابتة — كل شيء نسبي من المساحة المتاحة.
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final available = constraints.maxWidth;
+    final base = ref.watch(baseCurrencyProvider);
+    final catalogCode = base?.code ?? '';
 
-          // أول بناء: 28% من العرض كبداية مناسبة.
-          _invoiceWidth ??= available * 0.28;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final available = constraints.maxWidth;
+        // الحدود نسبية إلا الأدنى: دون [invoiceMinWidth] تُقصّ أعمدة الجدول
+        // مهما اتّسعت الشاشة، فالنسبة وحدها لا تكفي على شاشةٍ ضيّقة.
+        final minW = available * AppPosSizes.invoiceDefaultFraction <
+                AppPosSizes.invoiceMinWidth
+            ? AppPosSizes.invoiceMinWidth
+            : available * AppPosSizes.invoiceDefaultFraction;
+        final maxW = available * AppPosSizes.invoiceMaxFraction;
+        // شاشةٌ أضيق من أن تسع الحدّين: الحدّ الأدنى يفوز، فالجدول يُقرأ.
+        final lo = minW < maxW ? minW : maxW;
+        final hi = minW < maxW ? maxW : minW;
+        final invoiceW = (_invoiceWidth ?? lo).clamp(lo, hi);
 
-          // حدود النسبية: 28% (الافتراضي) ← 60% من المساحة.
-          final minW = available * 0.28;
-          final maxW = available * 0.60;
-          final invoiceW = _invoiceWidth!.clamp(minW, maxW);
-
-          return Row(
-            children: [
-              Expanded(child: _buildCatalog()),
-              _buildResizeDivider(minW, maxW),
-              SizedBox(width: invoiceW, child: _buildCartPanel()),
-            ],
-          );
-        },
-      ),
-    );
-  }
-
-  // ── Catalog (catalog + search + company filter + grid) ────────────────────
-
-  Widget _buildCatalog() {
-    final catalogAsync = ref.watch(medicineCatalogProvider);
-    final manufacturersAsync = ref.watch(manufacturersProvider);
-
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // 1. البحث أولاً
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.lg,
-            AppSpacing.md,
-            AppSpacing.lg,
-            AppSpacing.sm,
-          ),
-          child: TextField(
-            controller: _searchCtrl,
-            decoration: InputDecoration(
-              hintText: 'بحث عن دواء...',
-              prefixIcon: const Icon(Icons.search),
-              suffixIcon: _searchQuery.isNotEmpty
-                  ? IconButton(
-                      icon: const Icon(Icons.clear),
-                      onPressed: () {
-                        _searchCtrl.clear();
-                        setState(() => _searchQuery = '');
-                      },
-                    )
-                  : null,
-              border: const OutlineInputBorder(),
-              isDense: true,
-            ),
-            onChanged: (v) => setState(() => _searchQuery = v),
-          ),
-        ),
-
-        // 2. فلتر الشركات تحت البحث
-        _buildManufacturerFilter(manufacturersAsync),
-
-        // 3. شبكة الأدوية
-        Expanded(
-          child: catalogAsync.when(
-            loading: () => const LoadingState(),
-            error: (e, _) => ErrorState.fromError(
-              e,
-              onRetry: () => ref.invalidate(medicineCatalogProvider),
-            ),
-            data: (catalog) {
-              var items = catalog;
-              if (_selectedManufacturerId != null) {
-                items = items
-                    .where((m) => m.manufacturerId == _selectedManufacturerId)
-                    .toList();
-              }
-              if (_searchQuery.isNotEmpty) {
-                final q = _searchQuery.toLowerCase();
-                items = items
-                    .where(
-                      (m) =>
-                          m.displayName.toLowerCase().contains(q) ||
-                          m.brandName.toLowerCase().contains(q) ||
-                          m.barcode.contains(q),
-                    )
-                    .toList();
-              }
-              if (items.isEmpty) {
-                return const EmptyState(
-                  message: 'لا توجد أدوية مطابقة',
-                  icon: Icons.medication_outlined,
-                );
-              }
-              return GridView.builder(
-                padding: const EdgeInsets.all(AppSpacing.lg),
-                gridDelegate:
-                    const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 180,
-                  mainAxisSpacing: AppSpacing.md,
-                  crossAxisSpacing: AppSpacing.md,
-                  childAspectRatio: 1.0,
-                ),
-                itemCount: items.length,
-                itemBuilder: (ctx, i) => _MedicineCard(
-                  medicine: items[i],
-                  onTap: () => _addToCart(items[i]),
-                ),
-              );
-            },
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _buildManufacturerFilter(
-      AsyncValue<List<Manufacturer>> manufacturersAsync) {
-    return manufacturersAsync.when(
-      loading: () => const SizedBox(height: 44),
-      error: (e, st) => const SizedBox.shrink(),
-      data: (manufacturers) {
-        if (manufacturers.isEmpty) return const SizedBox.shrink();
-        return SizedBox(
-          height: 44,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.xs,
-            ),
-            children: [
-              FilterChip(
-                label: const Text('الكل'),
-                selected: _selectedManufacturerId == null,
-                onSelected: (_) =>
-                    setState(() => _selectedManufacturerId = null),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              ...manufacturers.map(
-                (m) => Padding(
-                  padding: const EdgeInsets.only(left: AppSpacing.sm),
-                  child: FilterChip(
-                    label: Text(m.name),
-                    selected: _selectedManufacturerId == m.id,
-                    onSelected: (_) => setState(() {
-                      _selectedManufacturerId =
-                          _selectedManufacturerId == m.id ? null : m.id;
-                    }),
+        return Row(
+          children: [
+            Expanded(
+              child: Column(
+                children: [
+                  PosToolbar(
+                    onImportFromCatalog: () => _importFromCatalog(),
+                    onRefresh: _refresh,
+                    refreshing: _refreshing,
                   ),
-                ),
+                  Expanded(
+                    child: PosCatalogPanel(
+                      currencyCode: catalogCode,
+                      priceOf: _catalogPriceOf,
+                      onPick: _onPick,
+                      onImport: _importFromCatalog,
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            _ResizeHandle(
+              onDrag: (dx) => setState(
+                () => _invoiceWidth = (invoiceW + dx).clamp(lo, hi),
+              ),
+            ),
+            SizedBox(
+              width: invoiceW,
+              child: Column(
+                children: [
+                  PosInvoiceTabs(
+                    tabs: [
+                      for (final t in _tabs)
+                        PosInvoiceTabInfo(
+                          id: t.id,
+                          title: t.title,
+                          hasLines: t.key.currentState?.hasLines ?? false,
+                        ),
+                    ],
+                    activeId: _activeId,
+                    onSelect: (id) => setState(() => _activeId = id),
+                    onClose: _tabs.length > 1 ? _closeTab : null,
+                    onAdd: _addTab,
+                  ),
+                  Expanded(
+                    // IndexedStack لا PageView: الألسنة المخفيّة تبقى
+                    // **مُركَّبة** فتحتفظ بحالتها كاملةً — وهو عين المطلوب
+                    // من فاتورةٍ تُترك ويُعاد إليها.
+                    child: IndexedStack(
+                      index: _activeIndex,
+                      children: [
+                        for (final t in _tabs) PosInvoicePane(key: t.key),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
         );
       },
     );
   }
+}
 
-  // ── Resizable divider ──────────────────────────────────────────────────────
+/// مقبض السحب بين اللوحتين.
+class _ResizeHandle extends StatelessWidget {
+  const _ResizeHandle({required this.onDrag});
 
-  Widget _buildResizeDivider(double minW, double maxW) {
+  final ValueChanged<double> onDrag;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
     return MouseRegion(
       cursor: SystemMouseCursors.resizeColumn,
       child: GestureDetector(
-        // opaque: يلتقط الأحداث حتى فوق المنطقة الشفافة.
+        // opaque: المقبض منطقةٌ شفافة أوسع من خطّه، فبلا هذا لا تلتقط السحب
+        // إلا فوق البكسل المرسوم.
         behavior: HitTestBehavior.opaque,
-        onHorizontalDragUpdate: (details) {
-          setState(() {
-            // في RTL: الفاتورة على اليسار، السحب يميناً (+dx) يوسّعها.
-            _invoiceWidth =
-                ((_invoiceWidth ?? minW) + details.delta.dx).clamp(minW, maxW);
-          });
-        },
+        // في RTL لوحة الفاتورة على اليسار، فالسحب يميناً (+dx) يوسّعها.
+        onHorizontalDragUpdate: (d) => onDrag(d.delta.dx),
         child: SizedBox(
-          width: 10,
+          width: AppPosSizes.dividerHitWidth,
           child: Center(
             child: Container(
-              width: 2,
+              width: AppPosSizes.dividerLineWidth,
               height: double.infinity,
-              decoration: const BoxDecoration(
-                color: AppColors.border,
-                borderRadius: AppRadius.brSm,
-              ),
+              color: pos.hairline,
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  // ── Invoice panel (right side in RTL = left in physical layout) ───────────
-
-  Widget _buildCartPanel() {
-    final theme = Theme.of(context);
-    final baseCurrency = ref.watch(baseCurrencyProvider);
-    final currencyCode = baseCurrency?.code ?? '';
-
-    return Container(
-      decoration: BoxDecoration(
-        color: theme.colorScheme.surface,
-        border: const Border(left: BorderSide(color: AppColors.border)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          // Header
-          Padding(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.lg,
-              vertical: AppSpacing.md,
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.receipt_long_outlined,
-                    color: theme.colorScheme.primary),
-                const SizedBox(width: AppSpacing.sm),
-                Text(
-                  'الفاتورة',
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(fontWeight: FontWeight.bold),
-                ),
-                const Spacer(),
-                if (_cart.isNotEmpty)
-                  TextButton(
-                    onPressed: () => setState(_cart.clear),
-                    child: const Text('مسح الكل'),
-                  ),
-              ],
-            ),
-          ),
-          const Divider(height: 1),
-
-          // Items
-          Expanded(
-            child: _cart.isEmpty
-                ? Center(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.receipt_long_outlined,
-                          size: 56,
-                          color: theme.colorScheme.outlineVariant,
-                        ),
-                        const SizedBox(height: AppSpacing.sm),
-                        Text(
-                          'اختر دواءً لإضافته للفاتورة',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.outlineVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  )
-                : ListView.separated(
-                    padding:
-                        const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-                    itemCount: _cart.length,
-                    separatorBuilder: (ctx2, idx) => const Divider(
-                      height: 1,
-                      indent: AppSpacing.lg,
-                      endIndent: AppSpacing.lg,
-                    ),
-                    itemBuilder: (ctx, i) {
-                      final item = _cart[i];
-                      return _CartItemTile(
-                        item: item,
-                        currencyCode: currencyCode,
-                        onRemove: () => setState(() => _cart.removeAt(i)),
-                        onQtyChange: (delta) {
-                          final newQty = item.quantity + delta;
-                          if (newQty <= 0) {
-                            setState(() => _cart.removeAt(i));
-                          } else {
-                            setState(() => item.quantity = newQty);
-                          }
-                        },
-                      );
-                    },
-                  ),
-          ),
-
-          const Divider(height: 1),
-
-          // Totals + charge button
-          Padding(
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('المجموع الفرعي',
-                        style: theme.textTheme.bodyMedium),
-                    Text(Formatters.money(_total, currencyCode),
-                        style: theme.textTheme.bodyMedium),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text(
-                      'الإجمالي',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.bold),
-                    ),
-                    Text(
-                      Formatters.money(_total, currencyCode),
-                      style: theme.textTheme.titleMedium?.copyWith(
-                        fontWeight: FontWeight.bold,
-                        color: theme.colorScheme.primary,
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: AppSpacing.lg),
-                SizedBox(
-                  height: AppSizes.buttonHeight,
-                  child: FilledButton.icon(
-                    onPressed: _submitting ? null : _charge,
-                    icon: _submitting
-                        ? const SizedBox(
-                            width: 18,
-                            height: 18,
-                            child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: Colors.white,
-                            ),
-                          )
-                        : const Icon(Icons.payment),
-                    label: Text(
-                      _submitting
-                          ? 'جارٍ المعالجة...'
-                          : 'تحصيل ${Formatters.money(_total, currencyCode)}',
-                      style: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-// ── Medicine card ────────────────────────────────────────────────────────────
-
-class _MedicineCard extends StatelessWidget {
-  const _MedicineCard({required this.medicine, required this.onTap});
-
-  final Medicine medicine;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final hasUnits = medicine.units.isNotEmpty;
-    final defaultUnit = hasUnits
-        ? medicine.units.firstWhere(
-            (u) => u.isDefault,
-            orElse: () => medicine.units.first,
-          )
-        : null;
-    final price = defaultUnit?.salePrice ?? 0.0;
-
-    return Card(
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: hasUnits ? onTap : null,
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Icon area — يتمدد لملء النصف العلوي من الكارد.
-              Expanded(
-                child: Container(
-                  width: double.infinity,
-                  decoration: BoxDecoration(
-                    color: theme.colorScheme.primaryContainer
-                        .withValues(alpha: 0.35),
-                    borderRadius: AppRadius.brSm,
-                  ),
-                  child: Icon(
-                    Icons.medication_outlined,
-                    size: 36,
-                    color: hasUnits
-                        ? theme.colorScheme.primary
-                        : theme.colorScheme.outlineVariant,
-                  ),
-                ),
-              ),
-              const SizedBox(height: AppSpacing.sm),
-
-              // Medicine name
-              Text(
-                medicine.displayName,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(fontWeight: FontWeight.w600),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-              ),
-
-              // Price
-              if (!hasUnits)
-                Text(
-                  'لا يوجد سعر',
-                  style: theme.textTheme.labelSmall
-                      ?.copyWith(color: theme.colorScheme.error),
-                )
-              else
-                Text(
-                  Formatters.money(price),
-                  style: theme.textTheme.labelMedium?.copyWith(
-                    color: theme.colorScheme.primary,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-
-              // Unit name
-              if (defaultUnit != null && hasUnits)
-                Text(
-                  defaultUnit.unitName,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.outlineVariant,
-                  ),
-                  overflow: TextOverflow.ellipsis,
-                ),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-// ── Cart item tile ───────────────────────────────────────────────────────────
-
-class _CartItemTile extends StatelessWidget {
-  const _CartItemTile({
-    required this.item,
-    required this.currencyCode,
-    required this.onRemove,
-    required this.onQtyChange,
-  });
-
-  final _CartItem item;
-  final String currencyCode;
-  final VoidCallback onRemove;
-  final ValueChanged<double> onQtyChange;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppSpacing.lg,
-        vertical: AppSpacing.sm,
-      ),
-      child: Row(
-        children: [
-          // Name + unit
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  item.medicine.displayName,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(fontWeight: FontWeight.w600),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                Text(
-                  item.unit.unitName,
-                  style: theme.textTheme.bodySmall?.copyWith(
-                    color: theme.colorScheme.outlineVariant,
-                  ),
-                ),
-              ],
-            ),
-          ),
-
-          // Quantity controls
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              _QtyButton(icon: Icons.remove, onPressed: () => onQtyChange(-1)),
-              const SizedBox(width: AppSpacing.xs),
-              SizedBox(
-                width: 32,
-                child: Text(
-                  Formatters.qty(item.quantity),
-                  style: theme.textTheme.labelLarge,
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              _QtyButton(icon: Icons.add, onPressed: () => onQtyChange(1)),
-            ],
-          ),
-
-          const SizedBox(width: AppSpacing.sm),
-
-          // Line total
-          SizedBox(
-            width: 72,
-            child: Text(
-              Formatters.money(item.total, currencyCode),
-              style:
-                  theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.bold),
-              textAlign: TextAlign.end,
-            ),
-          ),
-
-          // Remove
-          IconButton(
-            icon: Icon(Icons.close, size: 16, color: theme.colorScheme.error),
-            onPressed: onRemove,
-            padding: const EdgeInsets.all(AppSpacing.xs),
-            constraints: const BoxConstraints(),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _QtyButton extends StatelessWidget {
-  const _QtyButton({required this.icon, required this.onPressed});
-
-  final IconData icon;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onPressed,
-      borderRadius: AppRadius.brSm,
-      child: SizedBox(
-        width: 24,
-        height: 24,
-        child: Icon(icon, size: 18,
-            color: Theme.of(context).colorScheme.primary),
       ),
     );
   }

@@ -112,6 +112,76 @@ library design_tokens;
 // Title bar:    bottom border 1px border-color
 // Dialogs:      standard Material shadow (elevation 3)
 
+// ─── POS (نقطة البيع) ──────────────────────────────────────────────────────
+//
+// واجهة الإقلاع. لوحتان: كتالوج الأدوية (بداية RTL = يمين) ولوحة الفاتورة
+// (نهاية RTL = يسار)، يفصلهما مقبض سحب. اللغة البصرية «ناعمة»: أسطح فاتحة،
+// حدود شعرية، مساحة بيضاء سخية، ولون تمييز واحد.
+//
+// القيم الحيّة: AppPosSizes (app_spacing.dart) + PosTheme
+// (features/pos/presentation/theme/pos_theme.dart). أي قيمة جديدة تُسجَّل هنا
+// أولاً ثم تُنفَّذ هناك — لا أرقام ولا ألوان مباشرة في ودجات POS.
+//
+// Layout
+//   toolbar height:        56
+//   panel divider:         10 (مقبض السحب) / خط 1px
+//   invoice panel:         min 460px · افتراضي 34% · أقصى 55% من العرض
+//   invoice padding:       12 أفقياً (رأس + سطور + ملخّص على محور واحد)
+//   table header height:   40
+//   line row height:       54
+//   summary row height:    34
+//   column gap:            6
+//   total column:          66 · line menu (⋮): 28
+//   product card:          254 عرضاً (أقصى) × 168 ارتفاعاً **ثابتاً**
+//                          (mainAxisExtent لا childAspectRatio — النسبة
+//                           تُقصّر الكرت مع ضيق الصفّ فيتجاوز محتواه)
+//   product icon box:      88 × 88 (نصف ارتفاع الكرت تقريباً)
+//   stepper button:        24 × 24
+//   inline field:          34 ارتفاعاً · 60 (إفرادي) / 44 (كمية)
+//
+// Surfaces — الأرضية والكرت متبادلا الدور عن بقية التطبيق:
+//   catalog bg:    surface     (#FFFFFF — الأرضية هي المستوى الهادئ)
+//   invoice bg:    surface     (#FFFFFF — يفصلهما الخطّ الشعري لا اللون)
+//   card:          background  (#F4F8F6) + حدّ 1px border + radius md(12)
+//   card icon box: surface     (#FFFFFF — يرتفع عن الكرت النعناعي)
+//   table header:  primary@4%  (شريط تمييز خافت لا خطّ ثقيل)
+//   row hover:     primary@5%
+//   card hover:    حدّ primary@40% + ظلّ خافت (0 2 8 primary@10%)
+//
+// Accents
+//   الإجمالي:        textPrimary / bodyMedium
+//   المبلغ الصافي:   primary · titleMedium · 700   (الرقم الذي يُقرأ أولاً)
+//   خصم (سطر/فاتورة): error    (نقصانٌ يُقرأ على أنه نقصان)
+//   مخزون منخفض:     warning   (أقل من حدّ التنبيه)
+//   نفد المخزون:     error     (الكرت يُعطَّل)
+//   زر الحفظ:        primary filled · ارتفاع buttonHeight(50)
+//
+// Typography
+//   رأس العمود:    labelSmall · 600 · textSecondary
+//   اسم المادة:    bodyMedium · 700 · textPrimary  (عريض — هدف المسح البصري)
+//   وحدة/تفصيل:    labelSmall · textSecondary
+//   سعر الكرت:     labelLarge · 700 · primary
+//
+// Iconography
+//   أيقونة الكرت:  medication_outlined (حبّة دواء، لا صندوق مخزون)
+//   موضعها:        أسفل الكرت بجانب الأرقام — الصفّ العلويّ للاسم وحده
+//
+// Manufacturer accents (PosPalette.assign) — لونٌ لكل شركة، موزَّع بترتيب
+// المعرّفات المفروزة (لا بالتجزئة: التجزئة تُصادم فيتطابق لونا شركتين):
+//   0 #0FA06A أخضر · 1 #2F80ED أزرق · 2 #7C3AED بنفسجي · 3 #DB2777 وردي
+//   4 #EA580C برتقالي · 5 #0891B2 سماوي · 6 #65A30D زيتوني · 7 #CA8A04 ذهبي
+//   «الكل» = textSecondary (رماديّ — غيابُ تصفية لا شركة)
+//   كرت:        accent@8%  + حدّ accent@22%
+//   كرت (hover): accent@14% + حدّ accent@55% + ظلّ accent@18%
+//   مربّع الأيقونة: surface@75% + حدّ accent@20% · الأيقونة accent صريحاً
+//   شريحة مختارة:  معبّأة accent + نصّ onPrimary
+//   شريحة ساكنة:   accent@10% + حدّ accent@28% + نصّ accent
+//   شريط الشرائح:  ارتفاع 44 · الشريحة 34 · حشوة أفقية 14 · radius sm(8)
+//
+// Motion (PosMotion)
+//   تبدّل الشبكة بين الشركات: 280ms · easeOutCubic · fade + slide(0,4%)
+//   استجابة عنصر (شريحة/كرت/سطر): 160ms · easeOutCubic
+
 // ─── DIRECTION ─────────────────────────────────────────────────────────────
 //
 // App locale: ar (Arabic) — full RTL layout via flutter_localizations

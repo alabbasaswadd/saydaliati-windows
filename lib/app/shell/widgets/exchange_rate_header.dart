@@ -62,7 +62,9 @@ class _RateChip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm, vertical: 4),
         decoration: BoxDecoration(
           color: theme.colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: AppRadius.brSm,
+          // استدارة خفيفة كحقول شريط الفاتورة: الشريحة هنا قيمةٌ تُقرأ
+          // وتُنقَر للتعديل، لا وسمٌ يُزيَّن — فتبقى في عائلة بقية الشريط.
+          borderRadius: AppRadius.brXs,
           border: Border.all(color: theme.colorScheme.primary.withValues(alpha: 0.25)),
         ),
         child: Row(
