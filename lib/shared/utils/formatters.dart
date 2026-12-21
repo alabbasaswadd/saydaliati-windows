@@ -60,8 +60,11 @@ abstract final class Formatters {
         buffer.write(rune - 0x06F0);
       } else if (rune == 0x066B) {
         buffer.write('.'); // الفاصلة العشرية العربية
-      } else if (rune == 0x002C || rune == 0x060C || rune == 0x066C ||
-          rune == 0x2009 || rune == 0x0020) {
+      } else if (rune == 0x002C ||
+          rune == 0x060C ||
+          rune == 0x066C ||
+          rune == 0x2009 ||
+          rune == 0x0020) {
         continue; // فواصل آلاف ومسافات — تُطرح
       } else {
         buffer.write(String.fromCharCode(rune));
