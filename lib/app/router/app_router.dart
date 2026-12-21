@@ -14,6 +14,7 @@ import 'package:saydaliati/features/auth/presentation/pages/account_page.dart';
 import 'package:saydaliati/features/auth/presentation/pages/login_page.dart';
 import 'package:saydaliati/features/auth/presentation/pages/register_page.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_page.dart';
+import 'package:saydaliati/features/catalog/presentation/pages/catalog_price_changes_page.dart';
 import 'package:saydaliati/features/categories/presentation/pages/categories_page.dart';
 import 'package:saydaliati/features/currencies/presentation/pages/currencies_page.dart';
 import 'package:saydaliati/features/customers/presentation/pages/customers_page.dart';
@@ -339,6 +340,9 @@ GoRouter goRouter(Ref ref) {
           // ── الجرد (index 32) ─────────────────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.stocktake, const StocktakeEntryPage()),
+          // ── تغيّرات الأسعار (index 33) ──────────────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.priceChanges, const CatalogPriceChangesPage()),
         ],
       ),
     ],

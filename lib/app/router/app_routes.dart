@@ -43,6 +43,9 @@ abstract final class AppRoutes {
   // الجرد — إدخال سريع: صنف ← انتهاء (شهر/سنة) ← كمية، يُحفظ فاتورة أول مدة.
   static const String stocktake = '/more/stocktake';
 
+  // تغيّرات أسعار الكاتلوغ (نشرة الأسعار) — قبل/بعد، بفترات وتصدير PDF.
+  static const String priceChanges = '/more/price-changes';
+
   // بضاعة تالفة — إخراج مخزون تالف/منتهي الصلاحية (DamagedGoods).
   static const String damagedGoods = '/more/damaged-goods';
 

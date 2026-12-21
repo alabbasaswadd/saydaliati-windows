@@ -4,7 +4,10 @@ import 'package:flutter/foundation.dart' show compute;
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/api_endpoints.dart';
 import 'package:saydaliati/features/catalog/data/catalog_item_dto.dart';
+import 'package:saydaliati/features/catalog/data/catalog_price_change_dto.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_price_change.dart';
+import 'package:saydaliati/shared/models/paged_result.dart';
 
 /// Top-level (isolate-safe) parser for the bulk catalog response. Runs inside
 /// `compute`, so decoding the ~22.5k-item JSON happens OFF the UI isolate.
@@ -71,6 +74,33 @@ class CatalogRemoteDataSource {
   Future<List<CatalogItem>> alternatives(String id) async {
     final data = await _api.get(ApiEndpoints.catalogAlternatives(id));
     return _list(data);
+  }
+
+  /// سجلّ تغيّرات أسعار الكاتلوغ — صفحةً صفحة، الأحدث أولاً.
+  ///
+  /// على الخادم وحده عمداً: السجلّ نافذةٌ متدحرجة يقصّها الخادم يومياً،
+  /// فنسخةٌ محلية تبقى تعرض ما حُذف. [changeType]: 1 = صنف جديد، 2 = تغيّر
+  /// سعر، `null` = الاثنان. [fromUtcIso] شاملة و[toUtcIso] غير شاملة.
+  Future<PagedResult<CatalogPriceChange>> priceChanges({
+    int? changeType,
+    String? search,
+    String? fromUtcIso,
+    String? toUtcIso,
+    int limit = 100,
+    int offset = 0,
+  }) async {
+    final data =
+        await _api.get(ApiEndpoints.catalogPriceChanges, queryParameters: {
+      'changeType': ?changeType,
+      'from': ?fromUtcIso,
+      'to': ?toUtcIso,
+      if (search != null && search.trim().isNotEmpty) 'search': search.trim(),
+      'limit': limit,
+      'offset': offset,
+    });
+    final map = (data as Map?)?.cast<String, dynamic>() ??
+        const <String, dynamic>{};
+    return PagedResult.fromJson(map, CatalogPriceChangeDto.fromJson);
   }
 
   Future<List<CatalogManufacturer>> manufacturers() async {

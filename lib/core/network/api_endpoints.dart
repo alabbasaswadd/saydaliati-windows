@@ -48,6 +48,9 @@ abstract final class ApiEndpoints {
       '$_base/MedicineCatalog/$id/alternatives';
   static const String catalogManufacturers = '$_base/MedicineCatalog/manufacturers';
   static const String catalogMeta = '$_base/MedicineCatalog/meta';
+  // تغيّرات أسعار النشرة + الأصناف الجديدة (الخادم يحتفظ بآخر الأشهر).
+  static const String catalogPriceChanges =
+      '$_base/MedicineCatalog/price-changes';
   static const String catalogSync = '$_base/MedicineCatalog/sync';
   // add a catalog item to the pharmacy's own stock (creates/reuses a medicine)
   static const String medicineFromCatalog = '$_base/Medicine/from-catalog';

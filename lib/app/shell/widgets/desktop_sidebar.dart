@@ -164,6 +164,13 @@ const _mainSections = <_NavSection>[
       selectedIcon: Icons.menu_book,
     ),
     _NavItem(
+      index: 33,
+      label: 'تغيّرات الأسعار',
+      icon: Icons.price_change_outlined,
+      selectedIcon: Icons.price_change,
+      route: AppRoutes.priceChanges,
+    ),
+    _NavItem(
       index: 5,
       label: 'حركات المخزون',
       icon: Icons.swap_vert_outlined,
