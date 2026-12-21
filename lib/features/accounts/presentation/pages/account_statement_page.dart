@@ -5,8 +5,11 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/accounts/presentation/utils/account_statement_pdf.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_side_sheet.dart';
 import 'package:saydaliati/shared/widgets/filters/period_filter_list.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -51,6 +54,22 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
       appBar: AppBar(
         title: Text('كشف حساب — ${widget.account.name}'),
         actions: [
+          IconButton(
+            tooltip: 'تصدير PDF',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () async {
+              final s = async.value;
+              if (s == null) return;
+              try {
+                await shareAccountStatementPdf(
+                  s,
+                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                );
+              } catch (e) {
+                if (context.mounted) showFailureSnackbar(context, e);
+              }
+            },
+          ),
           IconButton(
             tooltip: 'تصفية بالفترة',
             onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),

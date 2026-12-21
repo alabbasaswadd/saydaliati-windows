@@ -7,10 +7,13 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_return_page.dart';
 import 'package:saydaliati/features/reports/domain/entities/purchases_grid.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/utils/invoice_grid_pdf.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/grids/grid_group_memory.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -185,7 +188,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         title: AppStrings.actionsColumn,
         field: _fActions,
         type: TrinaColumnType.text(),
-        width: 70,
+        width: 100,
         enableEditingMode: false,
         enableSorting: false,
         enableColumnDrag: false,
@@ -324,22 +327,42 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     if (inv is! PurchasesGridInvoice || inv.purchaseId.isEmpty) {
       return const SizedBox.shrink();
     }
-    return IconButton(
-      icon: const Icon(Icons.assignment_return_outlined, size: 20),
-      tooltip: AppStrings.purchaseReturnAction,
-      visualDensity: VisualDensity.compact,
-      onPressed: () async {
-        final changed = await Navigator.of(context).push<bool>(
-          MaterialPageRoute(
-            builder: (_) => PurchaseReturnPage(
-                purchaseId: inv.purchaseId, invoiceNumber: inv.invoiceNumber),
-          ),
-        );
-        if (changed == true && mounted) {
-          ref.invalidate(
-              purchasesGridProvider(_period.startUtcIso, _period.endUtcIso));
-        }
-      },
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        // الفاتورة PDF بهوية الصيدلية — كما في تقرير الموبايل.
+        IconButton(
+          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
+          tooltip: 'تصدير PDF',
+          visualDensity: VisualDensity.compact,
+          onPressed: () async {
+            try {
+              await sharePurchaseInvoicePdf(inv,
+                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+            } catch (e) {
+              if (context.mounted) showFailureSnackbar(context, e);
+            }
+          },
+        ),
+        IconButton(
+          icon: const Icon(Icons.assignment_return_outlined, size: 20),
+          tooltip: AppStrings.purchaseReturnAction,
+          visualDensity: VisualDensity.compact,
+          onPressed: () async {
+            final changed = await Navigator.of(context).push<bool>(
+              MaterialPageRoute(
+                builder: (_) => PurchaseReturnPage(
+                    purchaseId: inv.purchaseId,
+                    invoiceNumber: inv.invoiceNumber),
+              ),
+            );
+            if (changed == true && mounted) {
+              ref.invalidate(purchasesGridProvider(
+                  _period.startUtcIso, _period.endUtcIso));
+            }
+          },
+        ),
+      ],
     );
   }
 
