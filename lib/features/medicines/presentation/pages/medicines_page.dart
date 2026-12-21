@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:saydaliati/shared/widgets/buttons/add_entity_button.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
@@ -9,12 +8,16 @@ import 'package:saydaliati/features/medicines/presentation/pages/medicine_detail
 import 'package:saydaliati/features/medicines/presentation/pages/medicine_form_page.dart';
 import 'package:saydaliati/features/medicines/presentation/pages/quick_pricing_page.dart';
 import 'package:saydaliati/features/medicines/presentation/price_sync_action.dart';
+import 'package:saydaliati/features/medicines/presentation/providers/medicine_stock_summary.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/notifications/presentation/widgets/notification_bell.dart';
 import 'package:saydaliati/features/onboarding/onboarding_coach.dart';
 import 'package:saydaliati/features/onboarding/onboarding_controller.dart';
+import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/async_value_widget.dart';
+import 'package:saydaliati/shared/widgets/buttons/add_entity_button.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
@@ -286,12 +289,23 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   static const _fUnit = 'unit';
   static const _fPrice = 'price';
   static const _fCost = 'cost';
+  static const _fQty = 'qty';
+  static const _fExpiry = 'expiry';
   static const _fActions = 'actions';
+
+  /// الكمية وأقرب صلاحية لكل دواء — من جدول المخزون، كما في قائمة الموبايل.
+  Map<String, MedicineStockSummary> _stock = const {};
 
   Widget _medicinesGrid(List<Medicine> items) {
     final byId = {for (final m in items) m.id: m};
+    final stocks = ref.watch(stockListProvider).value;
+    _stock = stocks == null
+        ? const {}
+        : MedicineStockSummary.fromStocks(stocks);
     return AppGrid(
-      key: ValueKey(items.length ^ items.hashCode),
+      // المخزون جزءٌ من المفتاح: وصوله بعد الأدوية يُعيد بناء الشبكة بأعمدته.
+      key: ValueKey(Object.hash(items.length, items.hashCode, stocks?.length,
+          stocks?.hashCode)),
       columns: _columns(byId),
       rows: [for (final m in items) _row(m)],
       onLoaded: (m) => _gridManager = m,
@@ -461,6 +475,52 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ),
       appGridNumberColumn(AppStrings.costShort, _fCost,
           width: 110, hide: true),
+      // الكمية المتوفّرة (بالوحدة الأساسية): «نفد» حين تنتهي.
+      appGridNumberColumn('الكمية', _fQty, width: 100, renderer: (ctx) {
+        final s = _stock[ctx.row.cells[_fId]?.value];
+        final q = s?.quantity ?? 0;
+        final theme = Theme.of(context);
+        return Text(
+          q <= 0 ? 'نفد' : Formatters.qty(q),
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            fontWeight: FontWeight.w600,
+            color: q <= 0 ? theme.colorScheme.error : null,
+          ),
+        );
+      }),
+      // أقرب صلاحية بين الدفعات المتوفّرة — أحمر إن انقضت، برتقالي خلال ٣٠ يوماً.
+      TrinaColumn(
+        title: 'أقرب صلاحية',
+        field: _fExpiry,
+        type: TrinaColumnType.text(),
+        width: 120,
+        textAlign: TrinaColumnTextAlign.center,
+        enableEditingMode: false,
+        renderer: (ctx) {
+          final s = _stock[ctx.row.cells[_fId]?.value];
+          final e = s?.nearestExpiry;
+          if (s == null || e == null) {
+            return Text('—',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Theme.of(context).hintColor));
+          }
+          final color = s.expired()
+              ? Theme.of(context).colorScheme.error
+              : s.expiringSoon()
+                  ? Colors.orange.shade800
+                  : null;
+          return Text(
+            ExpiryMonth.format(e),
+            textAlign: TextAlign.center,
+            textDirection: TextDirection.ltr,
+            style: TextStyle(
+              color: color,
+              fontWeight: color == null ? null : FontWeight.w700,
+            ),
+          );
+        },
+      ),
       TrinaColumn(
         title: '',
         field: _fActions,
@@ -520,6 +580,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         _fPrice: TrinaCell(
             value: _pendingPrices[m.id] ?? unit?.salePrice ?? 0),
         _fCost: TrinaCell(value: m.purchaseCost),
+        // القيم الخام للفرز: الكمية رقماً، والصلاحية بتاريخٍ قابلٍ للترتيب
+        // (ما بلا تاريخ في الآخر).
+        _fQty: TrinaCell(value: _stock[m.id]?.quantity ?? 0),
+        _fExpiry: TrinaCell(
+            value: _stock[m.id]?.nearestExpiry?.toIso8601String() ?? '9999'),
       },
     );
   }
