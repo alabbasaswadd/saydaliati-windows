@@ -114,6 +114,13 @@ const _mainSections = <_NavSection>[
       route: AppRoutes.purchaseInvoices,
     ),
     _NavItem(
+      index: 32,
+      label: 'الجرد',
+      icon: Icons.fact_check_outlined,
+      selectedIcon: Icons.fact_check,
+      route: AppRoutes.stocktake,
+    ),
+    _NavItem(
       index: 27,
       label: 'أول المدة',
       icon: Icons.account_balance_wallet_outlined,

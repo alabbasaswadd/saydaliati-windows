@@ -34,6 +34,7 @@ import 'package:saydaliati/features/purchases/presentation/pages/opening_balance
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_returns_list_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchases_list_page.dart';
+import 'package:saydaliati/features/purchases/presentation/pages/stocktake_entry_page.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/pages/account_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/balance_sheet_report_page.dart';
@@ -335,6 +336,9 @@ GoRouter goRouter(Ref ref) {
           // ── تقرير الذكاء الاصطناعي (index 31) ───────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.aiReport, const AiReportPage()),
+          // ── الجرد (index 32) ─────────────────────────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.stocktake, const StocktakeEntryPage()),
         ],
       ),
     ],

@@ -5,6 +5,7 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_detail_page.dart';
+import 'package:saydaliati/features/purchases/presentation/pages/stocktake_entry_page.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/cards/invoice_card.dart';
@@ -55,6 +56,18 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
           AppRefreshButton(
             onRefresh: () => ref.refresh(purchasesListProvider.future),
           ),
+          // الجرد السريع: صنف ← انتهاء (شهر/سنة) ← كمية — الطريق الأسرع
+          // لإدخال مخزون الرفّ. الفاتورة الكاملة أدناه للتسعير التفصيلي.
+          SizedBox(
+            height: 36,
+            child: OutlinedButton.icon(
+              icon: const Icon(Icons.fact_check_outlined, size: 18),
+              label: const Text('جرد سريع'),
+              onPressed: () =>
+                  _open(context, ref, const StocktakeEntryPage()),
+            ),
+          ),
+          const SizedBox(width: 8),
           Padding(
             padding: const EdgeInsetsDirectional.only(end: 12),
             child: SizedBox(
