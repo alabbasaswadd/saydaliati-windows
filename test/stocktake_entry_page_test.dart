@@ -46,14 +46,28 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
-Future<void> _enter(WidgetTester tester, String expiry, String qty) async {
+/// يختار الصنف، فيظهر منتقي الشهر/السنة من تلقائه.
+Future<void> _pickMedicine(WidgetTester tester) async {
   await tester.tap(find.text('اضغط Enter للبحث عن صنف…'));
   await tester.pumpAndSettle();
   await tester.tap(find.text('بنادول').last);
   await tester.pumpAndSettle();
-  await tester.enterText(find.byType(TextField).at(0), expiry);
-  await tester.testTextInput.receiveAction(TextInputAction.done);
+  expect(find.text('انتهاء بنادول'), findsOneWidget);
+}
+
+/// يختار [year] ثم [month] من المنتقي، ثم يكتب الكمية و Enter.
+Future<void> _enter(
+    WidgetTester tester, int year, String month, String qty) async {
+  await _pickMedicine(tester);
+  // السنة المعروضة ±١ ظاهرة؛ نقفز إليها بالأسهم إن لزم.
+  while (find.text('$year').evaluate().isEmpty) {
+    await tester.tap(find.byTooltip('السنة التالية'));
+    await tester.pump();
+  }
+  await tester.tap(find.text('$year'));
   await tester.pump();
+  await tester.tap(find.text(month));
+  await tester.pumpAndSettle();
   await tester.enterText(find.byType(TextField).at(1), qty);
   await tester.testTextInput.receiveAction(TextInputAction.done);
   await tester.pumpAndSettle(const Duration(seconds: 1));
@@ -62,39 +76,49 @@ Future<void> _enter(WidgetTester tester, String expiry, String qty) async {
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
 
-  testWidgets('pick → month/year → qty adds a batch, same batch merges',
+  testWidgets('pick → month/year picker → qty adds a batch, same batch merges',
       (tester) async {
     await _pump(tester);
     expect(find.text('لم يُجرَد شيء بعد'), findsOneWidget);
 
-    await _enter(tester, '5/27', '10');
+    await _enter(tester, 2027, '05', '10');
     expect(find.text('لم يُجرَد شيء بعد'), findsNothing);
-    // الانتهاء يُعرض بالصيغة الموحَّدة.
     expect(find.widgetWithText(TextField, '05/2027'), findsOneWidget);
     expect(find.widgetWithText(TextField, '10'), findsOneWidget);
 
     // الدفعة نفسها (صنف + وحدة + انتهاء) تُجمَع ولا تُكرَّر.
-    await _enter(tester, '05/2027', '5');
+    await _enter(tester, 2027, '05', '5');
     expect(find.widgetWithText(TextField, '15'), findsOneWidget);
     expect(find.widgetWithText(TextField, '05/2027'), findsOneWidget);
 
     // انتهاءٌ آخر = دفعة مستقلّة.
-    await _enter(tester, '11/2028', '3');
+    await _enter(tester, 2028, '11', '3');
     expect(find.widgetWithText(TextField, '11/2028'), findsOneWidget);
     expect(find.widgetWithText(TextField, '15'), findsOneWidget);
 
-    // المسودة محفوظة محلياً.
     final prefs = await SharedPreferences.getInstance();
     final draft = jsonDecode(prefs.getString('stocktake_entry_draft_v1')!)
         as List;
     expect(draft, hasLength(2));
   });
 
-  testWidgets('an unreadable expiry is refused', (tester) async {
+  testWidgets('«بلا تاريخ» adds an undated batch', (tester) async {
     await _pump(tester);
-    await tester.tap(find.text('اضغط Enter للبحث عن صنف…'));
+    await _pickMedicine(tester);
+    await tester.tap(find.text('بلا تاريخ'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('بنادول').last);
+    await tester.enterText(find.byType(TextField).at(1), '4');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle(const Duration(seconds: 1));
+    expect(find.widgetWithText(TextField, '4'), findsOneWidget);
+    expect(find.text('لم يُجرَد شيء بعد'), findsNothing);
+  });
+
+  testWidgets('manual typing still works and an unreadable expiry is refused',
+      (tester) async {
+    await _pump(tester);
+    await _pickMedicine(tester);
+    await tester.tap(find.text('كتابة يدوية'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byType(TextField).at(0), '13/27');
     await tester.testTextInput.receiveAction(TextInputAction.done);
