@@ -77,4 +77,10 @@ void main() {
         500);
     expect(catalogSalePriceInBase(_item(price: 0), syp, const [syp]), 0);
   });
+
+  test('same generic + company is NOT the same medicine', () {
+    // كلاهما Paracetamol من GSK لكن باسمين تجاريين مختلفين.
+    final owned = [_med('a', brand: 'Panadol Extra')];
+    expect(matchOwnedMedicine(_item(brand: 'Panadol Night'), owned), isNull);
+  });
 }

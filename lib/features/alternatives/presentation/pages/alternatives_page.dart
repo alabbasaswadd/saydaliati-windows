@@ -3,7 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/alternatives/alternatives_providers.dart';
+import 'package:saydaliati/features/alternatives/alternatives_split.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
+import 'package:saydaliati/features/medicines/presentation/providers/medicine_stock_summary.dart';
+import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -12,15 +16,32 @@ import 'package:trina_grid/trina_grid.dart';
 /// Alternatives of a medicine (same active ingredient). Clean, scannable list:
 /// a header that states the active ingredient, then one card per alternative
 /// showing brand name, manufacturer (الشركة) and price at a glance.
-class AlternativesPage extends ConsumerWidget {
+class AlternativesPage extends ConsumerStatefulWidget {
   const AlternativesPage({required this.medicine, super.key});
 
   final Medicine medicine;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AlternativesPage> createState() => _AlternativesPageState();
+}
+
+/// أيّ البدائل تُعرض.
+enum _Show { all, mine, notMine }
+
+class _AlternativesPageState extends ConsumerState<AlternativesPage> {
+  _Show _show = _Show.all;
+
+  Medicine get medicine => widget.medicine;
+
+  @override
+  Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final async = ref.watch(medicineAlternativesProvider(medicine.id));
+    final owned = ref.watch(medicineCatalogProvider).value ?? const <Medicine>[];
+    final stocks = ref.watch(stockListProvider).value;
+    final stock = stocks == null
+        ? const <String, MedicineStockSummary>{}
+        : MedicineStockSummary.fromStocks(stocks);
 
     return Scaffold(
       appBar: AppBar(title: const Text('البدائل')),
@@ -42,9 +63,62 @@ class AlternativesPage extends ConsumerWidget {
                     message: 'لا توجد بدائل مسجّلة لهذا الدواء',
                   );
                 }
+                final entries =
+                    splitAlternatives(items, owned, selfId: medicine.id);
+                final mineCount = entries.where((e) => e.isOwned).length;
+                final shown = switch (_show) {
+                  _Show.all => entries,
+                  _Show.mine => entries.where((e) => e.isOwned).toList(),
+                  _Show.notMine => entries.where((e) => !e.isOwned).toList(),
+                };
                 return Padding(
                   padding: const EdgeInsets.all(AppSpacing.lg),
-                  child: _AlternativesGrid(items: items),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: SegmentedButton<_Show>(
+                          showSelectedIcon: false,
+                          segments: [
+                            ButtonSegment(
+                                value: _Show.all,
+                                label: Text('الكل (${entries.length})')),
+                            ButtonSegment(
+                                value: _Show.mine,
+                                icon: const Icon(Icons.inventory_2_outlined,
+                                    size: 16),
+                                label: Text('موجود عندي ($mineCount)')),
+                            ButtonSegment(
+                                value: _Show.notMine,
+                                icon: const Icon(Icons.menu_book_outlined,
+                                    size: 16),
+                                label: Text(
+                                    'غير موجود (${entries.length - mineCount})')),
+                          ],
+                          selected: {_show},
+                          onSelectionChanged: (s) =>
+                              setState(() => _show = s.first),
+                        ),
+                      ),
+                      const SizedBox(height: AppSpacing.md),
+                      Expanded(
+                        child: shown.isEmpty
+                            ? EmptyState(
+                                icon: Icons.swap_horiz_rounded,
+                                message: _show == _Show.mine
+                                    ? 'لا يوجد عندك أيّ بديل لهذا الدواء'
+                                    : 'كل البدائل موجودة عندك',
+                              )
+                            : _AlternativesGrid(
+                                key: ValueKey(Object.hash(
+                                    _show, shown.length, stocks?.length)),
+                                entries: shown,
+                                stock: stock,
+                              ),
+                      ),
+                    ],
+                  ),
                 );
               },
             ),
@@ -107,11 +181,17 @@ class _Header extends StatelessWidget {
 /// شبكة البدائل — الأسلوب المعتمد: صف لكل بديل بأعمدة واضحة (الدواء، الشركة،
 /// الشكل الدوائي، السعر) مع فرز وفلترة لكل عمود.
 class _AlternativesGrid extends StatelessWidget {
-  const _AlternativesGrid({required this.items});
+  const _AlternativesGrid({
+    required this.entries,
+    required this.stock,
+    super.key,
+  });
 
-  final List<Medicine> items;
+  final List<AlternativeEntry> entries;
+  final Map<String, MedicineStockSummary> stock;
 
   static const _fName = 'name';
+  static const _fMine = 'mine';
   static const _fCompany = 'company';
   static const _fForm = 'form';
   static const _fForeign = 'foreign';
@@ -135,6 +215,32 @@ class _AlternativesGrid extends StatelessWidget {
     return AppGrid(
       columns: [
         appGridTextColumn(AppStrings.medicineName, _fName, width: 220),
+        // عندي: الكمية المتوفّرة إن كان البديل في أدويتي — ما يُعطى للزبون الآن.
+        appGridTextColumn('عندي', _fMine,
+            width: 120, textAlign: TrinaColumnTextAlign.center,
+            renderer: (ctx) {
+          final v = ctx.cell.value?.toString() ?? '';
+          if (v.isEmpty) {
+            return Text('غير موجود',
+                textAlign: TextAlign.center,
+                style: theme.textTheme.labelSmall
+                    ?.copyWith(color: theme.hintColor));
+          }
+          final out = v == 'نفد';
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(out ? Icons.remove_circle_outline : Icons.check_circle,
+                  size: 14,
+                  color: out ? theme.colorScheme.error : Colors.green.shade700),
+              const SizedBox(width: 4),
+              Text(v,
+                  style: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: out ? theme.colorScheme.error : null)),
+            ],
+          );
+        }),
         appGridTextColumn(AppStrings.manufacturer, _fCompany, width: 170),
         appGridTextColumn(AppStrings.dosageForm, _fForm, width: 120),
         appGridTextColumn('الاسم الأجنبي', _fForeign, width: 160, hide: true),
@@ -162,14 +268,23 @@ class _AlternativesGrid extends StatelessWidget {
         }),
       ],
       rows: [
-        for (final m in items)
+        for (final e in entries)
           TrinaRow(cells: {
-            _fName: TrinaCell(value: m.displayName),
-            _fCompany: TrinaCell(value: m.manufacturerName?.trim() ?? ''),
-            _fForm: TrinaCell(value: m.dosageForm.label),
+            _fName: TrinaCell(value: e.alternative.displayName),
+            _fMine: TrinaCell(value: () {
+              final o = e.owned;
+              if (o == null) return '';
+              final q = stock[o.id]?.quantity ?? 0;
+              return q <= 0 ? 'نفد' : Formatters.qty(q);
+            }()),
+            _fCompany: TrinaCell(
+                value: e.alternative.manufacturerName?.trim() ?? ''),
+            _fForm: TrinaCell(value: e.alternative.dosageForm.label),
             _fForeign: TrinaCell(
-                value: m.foreignName != m.brandName ? m.foreignName : ''),
-            _fPrice: TrinaCell(value: _priceOf(m)),
+                value: e.alternative.foreignName != e.alternative.brandName
+                    ? e.alternative.foreignName
+                    : ''),
+            _fPrice: TrinaCell(value: _priceOf(e.alternative)),
           }),
       ],
     );

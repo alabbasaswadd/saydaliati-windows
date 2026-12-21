@@ -38,8 +38,11 @@ double catalogSalePriceInBase(
   return v;
 }
 
-/// يطابق صنف الكاتلوغ بدواءٍ من أدويتي — بالقاعدة نفسها التي ترسم ✓ في
-/// الكاتلوغ ([isCatalogItemAdded]): الباركود ثم الاسم والشركة.
+/// يطابق صنف الكاتلوغ بدواءٍ من أدويتي: الباركود، ثم الاسم التجاري مع الشركة.
+///
+/// **بلا الاسم العلمي** — بخلاف إشارة ✓ في الكاتلوغ ([isCatalogItemAdded]):
+/// هنا المطابقة تقرّر على أيّ دواءٍ تُحجَز الكمية، وصنفان من الشركة نفسها
+/// بالمادة الفعّالة نفسها (باراسيتامول ٥٠٠ و١٠٠٠) دواءان مختلفان.
 Medicine? matchOwnedMedicine(CatalogItem item, List<Medicine> owned) {
   final tokens = item.barcode
       .split(',')
@@ -47,7 +50,7 @@ Medicine? matchOwnedMedicine(CatalogItem item, List<Medicine> owned) {
       .where((e) => e.isNotEmpty)
       .toSet();
   final keys = nameManufacturerKeys(
-    [item.brandName, item.brandNameArabic, item.foreignName, item.genericName],
+    [item.brandName, item.brandNameArabic, item.foreignName],
     item.manufacturerName,
   );
   for (final m in owned) {
@@ -60,7 +63,7 @@ Medicine? matchOwnedMedicine(CatalogItem item, List<Medicine> owned) {
   }
   for (final m in owned) {
     final mk = nameManufacturerKeys(
-      [m.brandName, m.brandNameArabic, m.foreignName, m.genericName],
+      [m.brandName, m.brandNameArabic, m.foreignName],
       m.manufacturerName ?? '',
     );
     if (mk.any(keys.contains)) return m;
