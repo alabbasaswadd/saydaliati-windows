@@ -58,66 +58,141 @@ class PosToolbar extends ConsumerWidget {
         color: pos.invoiceSurface,
         border: Border(bottom: pos.hairlineSide),
       ),
-      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      child: Row(
-        children: [
-          IconButton(
-            icon: Icon(sidebarOpen ? Icons.menu_open : Icons.menu),
-            tooltip: sidebarOpen ? 'إخفاء القائمة' : 'إظهار القائمة',
-            onPressed: ref.read(posSidebarVisibleProvider.notifier).toggle,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      // الشريط يتكيّف مع عرضه لا بمقاساتٍ ثابتة: كلّ ما فيه يبقى، لكن زرّ
+      // الاستيراد يصير أيقونةً حين يضيق المكان، وسعرُ الصرف يتصاغر ثم
+      // يختفي قبل أن يدفع الأزرار خارج الشاشة.
+      child: LayoutBuilder(
+        builder: (context, box) =>
+            _row(context, ref, box.maxWidth, online, sidebarOpen),
+      ),
+    );
+  }
+
+  Widget _row(
+    BuildContext context,
+    WidgetRef ref,
+    double width,
+    bool online,
+    bool sidebarOpen,
+  ) {
+    // الاستيراد بنصّه يحتاج نحو ثلث الشريط في نافذةٍ متوسطة؛ فإن ضاق
+    // الشريط عن ثلاثة أضعاف ذلك صار أيقونة.
+    final compactImport = width < 620;
+    // أضيق من ذلك: الاستيراد والإعدادات تنتقلان إلى قائمة «المزيد»، فيبقى
+    // في الشريط ما يُضغَط في كل بيعة.
+    final tight = width < 420;
+    return Row(
+      children: [
+        IconButton(
+          icon: Icon(sidebarOpen ? Icons.menu_open : Icons.menu),
+          tooltip: sidebarOpen ? 'إخفاء القائمة' : 'إظهار القائمة',
+          onPressed: ref.read(posSidebarVisibleProvider.notifier).toggle,
+        ),
+        AppSpacing.hSm,
+        // الشارة تتصاغر عند الضيق بدل أن تدفع ما بعدها.
+        const Flexible(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: _InvoiceCountBadge(),
           ),
-          AppSpacing.hSm,
-          const _InvoiceCountBadge(),
-          AppSpacing.hSm,
-          // مخرجٌ من انتظارٍ لا نهاية له: أول إقلاعٍ يُنزّل الكاتلوغ والمخزون،
-          // وإن تأخّر طلبٌ أو فشل صامتاً بقيت الشبكة فارغة بلا ما يُحرّكها.
-          if (refreshing)
-            // بمقاس الزرّ نفسه: استبدالٌ لا يُزحزح ما حوله، فلا يرتجف الشريط.
-            const SizedBox(
-              width: kMinInteractiveDimension,
-              height: kMinInteractiveDimension,
-              child: Center(
-                child: SizedBox(
-                  width: AppSizes.iconMd,
-                  height: AppSizes.iconMd,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                ),
+        ),
+        AppSpacing.hSm,
+        // مخرجٌ من انتظارٍ لا نهاية له: أول إقلاعٍ يُنزّل الكاتلوغ والمخزون،
+        // وإن تأخّر طلبٌ أو فشل صامتاً بقيت الشبكة فارغة بلا ما يُحرّكها.
+        if (refreshing)
+          // بمقاس الزرّ نفسه: استبدالٌ لا يُزحزح ما حوله، فلا يرتجف الشريط.
+          const SizedBox(
+            width: kMinInteractiveDimension,
+            height: kMinInteractiveDimension,
+            child: Center(
+              child: SizedBox(
+                width: AppSizes.iconMd,
+                height: AppSizes.iconMd,
+                child: CircularProgressIndicator(strokeWidth: 2),
               ),
-            )
-          else
-            IconButton(
-              icon: const Icon(Icons.refresh),
-              iconSize: AppSizes.iconMd,
-              tooltip: 'تحديث الأدوية والمخزون',
-              onPressed: onRefresh,
             ),
-          AppSpacing.hSm,
-          // الاستيراد في الشريط لا في قائمةٍ فرعية: الصيدلي يحتاجه وهو واقفٌ
-          // أمام زبون يحمل علبةً ليست في مخزونه — لحظةٌ لا تحتمل بحثاً عن زرّ.
-          OutlinedButton.icon(
+          )
+        else
+          IconButton(
+            icon: const Icon(Icons.refresh),
+            iconSize: AppSizes.iconMd,
+            tooltip: 'تحديث الأدوية والمخزون',
+            onPressed: onRefresh,
+          ),
+        AppSpacing.hSm,
+        // الاستيراد في الشريط لا في قائمةٍ فرعية: الصيدلي يحتاجه وهو واقفٌ
+        // أمام زبون يحمل علبةً ليست في مخزونه — لحظةٌ لا تحتمل بحثاً عن زرّ.
+        if (tight)
+          const SizedBox.shrink()
+        else if (compactImport)
+          IconButton(
             onPressed: onImportFromCatalog,
-            icon: const Icon(
-              Icons.library_books_outlined,
-              size: AppSizes.iconSm,
-            ),
-            label: const Text('استيراد من الكاتلوغ'),
-            style: OutlinedButton.styleFrom(
-              visualDensity: VisualDensity.compact,
-              textStyle: Theme.of(context).textTheme.labelMedium,
+            tooltip: 'استيراد من الكاتلوغ',
+            icon: const Icon(Icons.library_books_outlined),
+            iconSize: AppSizes.iconMd,
+          )
+        else
+          Flexible(
+            child: OutlinedButton.icon(
+              onPressed: onImportFromCatalog,
+              icon: const Icon(
+                Icons.library_books_outlined,
+                size: AppSizes.iconSm,
+              ),
+              label: const Text(
+                'استيراد من الكاتلوغ',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+              style: OutlinedButton.styleFrom(
+                visualDensity: VisualDensity.compact,
+                textStyle: Theme.of(context).textTheme.labelMedium,
+              ),
             ),
           ),
-          const Spacer(),
-          const ExchangeRateHeader(),
-          AppSpacing.hSm,
-          _ConnectionDot(online: online),
-          const _FullscreenButton(),
+        // سعر الصرف يأخذ ما تبقّى: يتصاغر ليتّسع، ويُخفى إن لم يبقَ له ما
+        // يُقرأ فيه — والأزرار على طرفه لا تُدفَع أبداً.
+        Expanded(
+          child: LayoutBuilder(
+            builder: (context, box) => box.maxWidth < 72
+                ? const SizedBox.shrink()
+                : const Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: ExchangeRateHeader(),
+                    ),
+                  ),
+          ),
+        ),
+        _ConnectionDot(online: online),
+        const _FullscreenButton(),
+        if (tight)
+          PopupMenuButton<String>(
+            tooltip: 'المزيد',
+            icon: const Icon(Icons.more_vert),
+            onSelected: (v) => v == 'import'
+                ? onImportFromCatalog()
+                : context.go(AppRoutes.settings),
+            itemBuilder: (_) => const [
+              PopupMenuItem(
+                value: 'import',
+                child: Text('استيراد من الكاتلوغ'),
+              ),
+              PopupMenuItem(
+                value: 'settings',
+                child: Text(AppStrings.settings),
+              ),
+            ],
+          )
+        else
           IconButton(
             icon: const Icon(Icons.settings_outlined),
             tooltip: AppStrings.settings,
             onPressed: () => context.go(AppRoutes.settings),
           ),
-        ],
-      ),
+      ],
     );
   }
 }
@@ -162,9 +237,12 @@ class PosInvoiceToolbar extends StatelessWidget {
         border: Border(bottom: pos.hairlineSide),
       ),
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      // نسبٌ لا عروضٌ ثابتة: العميل ثلاثة أخماس والعملة خُمسان، فيضيقان
+      // معاً مع لوحة الفاتورة بدل أن تأكل العملةُ الثابتة حقلَ العميل.
       child: Row(
         children: [
           Expanded(
+            flex: 3,
             child: CustomerPickerField(
               compact: true,
               label: AppStrings.customer,
@@ -177,8 +255,8 @@ class PosInvoiceToolbar extends StatelessWidget {
             ),
           ),
           AppSpacing.hSm,
-          SizedBox(
-            width: 128,
+          Expanded(
+            flex: 2,
             child: CurrencyPickerField(
               compact: true,
               label: AppStrings.currencyLabel,
@@ -234,31 +312,31 @@ class _InvoiceCountBadge extends ConsumerWidget {
         borderRadius: AppRadius.brSm,
         onTap: () => _openTodayInvoices(context, ref),
         child: Container(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        decoration: BoxDecoration(
-          color: theme.colorScheme.primary.withValues(alpha: 0.08),
-          borderRadius: AppRadius.brSm,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.receipt_long_outlined,
-              size: AppSizes.iconXs,
-              color: theme.colorScheme.primary,
-            ),
-            AppSpacing.gapXs,
-            Text(
-              Formatters.integer(count),
-              style: theme.textTheme.labelMedium?.copyWith(
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppSpacing.sm,
+            vertical: AppSpacing.xs,
+          ),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.primary.withValues(alpha: 0.08),
+            borderRadius: AppRadius.brSm,
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.receipt_long_outlined,
+                size: AppSizes.iconXs,
                 color: theme.colorScheme.primary,
-                fontWeight: FontWeight.w700,
               ),
-            ),
-          ],
+              AppSpacing.gapXs,
+              Text(
+                Formatters.integer(count),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.primary,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -276,8 +354,9 @@ class _ConnectionDot extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final semantic = context.semantic;
-    final color =
-        online ? semantic.success : Theme.of(context).colorScheme.error;
+    final color = online
+        ? semantic.success
+        : Theme.of(context).colorScheme.error;
     return Tooltip(
       message: online ? 'متّصل بالخادم' : 'غير متّصل — العمل دون اتصال',
       child: Padding(

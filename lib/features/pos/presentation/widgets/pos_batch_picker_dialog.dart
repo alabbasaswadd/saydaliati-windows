@@ -14,9 +14,11 @@ int? batchDaysLeft(MedicineBatch batch) {
   final expiry = batch.expiryDate;
   if (expiry == null) return null;
   final today = DateTime.now();
-  return DateTime(expiry.year, expiry.month, expiry.day)
-      .difference(DateTime(today.year, today.month, today.day))
-      .inDays;
+  return DateTime(
+    expiry.year,
+    expiry.month,
+    expiry.day,
+  ).difference(DateTime(today.year, today.month, today.day)).inDays;
 }
 
 /// منتقي دفعةٍ لسطر الفاتورة — يعيد المختارة، أو `null` إن أُغلق.
@@ -29,15 +31,14 @@ Future<MedicineBatch?> showBatchPickerDialog(
   required String medicineName,
   required List<MedicineBatch> batches,
   String? selectedStockId,
-}) =>
-    showDialog<MedicineBatch>(
-      context: context,
-      builder: (_) => _BatchPickerDialog(
-        medicineName: medicineName,
-        batches: batches,
-        selectedStockId: selectedStockId,
-      ),
-    );
+}) => showDialog<MedicineBatch>(
+  context: context,
+  builder: (_) => _BatchPickerDialog(
+    medicineName: medicineName,
+    batches: batches,
+    selectedStockId: selectedStockId,
+  ),
+);
 
 class _BatchPickerDialog extends StatelessWidget {
   const _BatchPickerDialog({
@@ -80,15 +81,17 @@ class _BatchPickerDialog extends StatelessWidget {
                       children: [
                         Text(
                           'اختيار الدفعة',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.w600),
+                          style: theme.textTheme.titleMedium?.copyWith(
+                            fontWeight: FontWeight.w600,
+                          ),
                         ),
                         Text(
                           medicineName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: semantic.textSecondary),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: semantic.textSecondary,
+                          ),
                         ),
                       ],
                     ),
@@ -173,8 +176,10 @@ class _BatchTile extends StatelessWidget {
             batch.expiryDate == null
                 ? 'بلا تاريخ صلاحية'
                 : Formatters.date(batch.expiryDate!),
-            style: theme.textTheme.bodyMedium
-                ?.copyWith(fontWeight: FontWeight.w600, color: expiryColor),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+              color: expiryColor,
+            ),
           ),
           if (isDefault) ...[
             AppSpacing.hSm,
@@ -189,8 +194,9 @@ class _BatchTile extends StatelessWidget {
               ),
               child: Text(
                 'الافتراضية',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: theme.colorScheme.primary),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.primary,
+                ),
               ),
             ),
           ],
@@ -198,8 +204,9 @@ class _BatchTile extends StatelessWidget {
       ),
       trailing: Text(
         'المتاح ${Formatters.qty(batch.quantityAvailable)}',
-        style: theme.textTheme.labelMedium
-            ?.copyWith(fontWeight: FontWeight.w600),
+        style: theme.textTheme.labelMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
       ),
     );
   }

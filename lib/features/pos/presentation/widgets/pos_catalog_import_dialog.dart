@@ -26,14 +26,11 @@ Future<void> showPosCatalogImportDialog(
   BuildContext context, {
   required Future<bool> Function(CatalogItem) onPick,
   String? initialQuery,
-}) =>
-    showDialog<void>(
-      context: context,
-      builder: (_) => _CatalogImportDialog(
-        initialQuery: initialQuery,
-        onPick: onPick,
-      ),
-    );
+}) => showDialog<void>(
+  context: context,
+  builder: (_) =>
+      _CatalogImportDialog(initialQuery: initialQuery, onPick: onPick),
+);
 
 class _CatalogImportDialog extends ConsumerStatefulWidget {
   const _CatalogImportDialog({required this.onPick, this.initialQuery});
@@ -172,8 +169,9 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
                   Expanded(
                     child: Text(
                       'استيراد من الكاتلوغ العام',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -197,8 +195,9 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
                 _browsing
                     ? 'تصفّح الكاتلوغ — انقر دواءً لإضافته وتحديد كميتك منه'
                     : 'نتائج البحث عن «$_query»',
-                style: theme.textTheme.labelSmall
-                    ?.copyWith(color: semantic.textSecondary),
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: semantic.textSecondary,
+                ),
               ),
               AppSpacing.vSm,
               Expanded(child: _results(semantic)),
@@ -223,10 +222,13 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
 
   Widget _results(AppSemanticColors semantic) {
     if (_error != null && _items.isEmpty) {
-      return ErrorState.fromError(_error!, onRetry: () {
-        setState(() => _exhausted = false);
-        _loadMore();
-      });
+      return ErrorState.fromError(
+        _error!,
+        onRetry: () {
+          setState(() => _exhausted = false);
+          _loadMore();
+        },
+      );
     }
     if (_items.isEmpty) {
       if (_loading) return const LoadingState();
@@ -292,8 +294,9 @@ class _ItemTile extends StatelessWidget {
         item.displayName,
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.bodyMedium
-            ?.copyWith(fontWeight: FontWeight.w600),
+        style: theme.textTheme.bodyMedium?.copyWith(
+          fontWeight: FontWeight.w600,
+        ),
       ),
       subtitle: Text(
         [
@@ -302,8 +305,9 @@ class _ItemTile extends StatelessWidget {
         ].join(' · '),
         maxLines: 1,
         overflow: TextOverflow.ellipsis,
-        style: theme.textTheme.labelSmall
-            ?.copyWith(color: semantic.textSecondary),
+        style: theme.textTheme.labelSmall?.copyWith(
+          color: semantic.textSecondary,
+        ),
       ),
       enabled: !added && !busy,
       trailing: Row(
@@ -314,7 +318,9 @@ class _ItemTile extends StatelessWidget {
               '${Formatters.number(price)} ${item.currencySymbol}',
               style: theme.textTheme.labelLarge?.copyWith(
                 fontWeight: FontWeight.w700,
-                color: added ? semantic.textSecondary : theme.colorScheme.primary,
+                color: added
+                    ? semantic.textSecondary
+                    : theme.colorScheme.primary,
               ),
             ),
           AppSpacing.hSm,

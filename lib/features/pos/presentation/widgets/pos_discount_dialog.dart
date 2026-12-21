@@ -17,16 +17,15 @@ Future<double?> showLineDiscountDialog(
   required double currentDiscount,
   required double lineGrossTotal,
   required String currencyCode,
-}) =>
-    showDialog<double>(
-      context: context,
-      builder: (_) => _LineDiscountDialog(
-        medicineName: medicineName,
-        currentDiscount: currentDiscount,
-        lineGrossTotal: lineGrossTotal,
-        currencyCode: currencyCode,
-      ),
-    );
+}) => showDialog<double>(
+  context: context,
+  builder: (_) => _LineDiscountDialog(
+    medicineName: medicineName,
+    currentDiscount: currentDiscount,
+    lineGrossTotal: lineGrossTotal,
+    currencyCode: currencyCode,
+  ),
+);
 
 class _LineDiscountDialog extends StatefulWidget {
   const _LineDiscountDialog({
@@ -94,8 +93,9 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
                   Expanded(
                     child: Text(
                       'خصم السطر',
-                      style: theme.textTheme.titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w600),
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                   IconButton(
@@ -108,7 +108,9 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
               ),
               Text(
                 widget.medicineName,
-                style: theme.textTheme.bodySmall?.copyWith(color: theme.hintColor),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.hintColor,
+                ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
               ),
@@ -116,8 +118,9 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
               TextField(
                 controller: _controller,
                 autofocus: true,
-                keyboardType:
-                    const TextInputType.numberWithOptions(decimal: true),
+                keyboardType: const TextInputType.numberWithOptions(
+                  decimal: true,
+                ),
                 inputFormatters: [numericInputFormatter],
                 onChanged: (_) => setState(() {}),
                 onSubmitted: (_) => _submit(),
@@ -126,7 +129,7 @@ class _LineDiscountDialogState extends State<_LineDiscountDialog> {
                   prefixIcon: const Icon(Icons.local_offer_outlined),
                   errorText: _exceedsLine
                       ? 'الخصم أكبر من إجمالي السطر '
-                          '(${Formatters.money(widget.lineGrossTotal, widget.currencyCode)})'
+                            '(${Formatters.money(widget.lineGrossTotal, widget.currencyCode)})'
                       : null,
                 ),
               ),

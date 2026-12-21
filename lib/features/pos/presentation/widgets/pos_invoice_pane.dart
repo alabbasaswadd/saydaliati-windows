@@ -89,21 +89,29 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       line.unitPrice = convertFromBase(line.unit.salePrice, base, to);
       // الخصم مبلغٌ بعملة الفاتورة، فيُحوَّل معها: خصمُ ٥٠٠ ليرة يبقى ٥٠٠
       // بعد التبديل إلى الدولار وكأنه صار ٥٠٠ دولاراً.
-      line.discount =
-          convertFromBase(convertToBase(line.discount, base, from), base, to);
+      line.discount = convertFromBase(
+        convertToBase(line.discount, base, from),
+        base,
+        to,
+      );
       line.syncPriceText();
     }
-    _invoiceDiscount =
-        convertFromBase(convertToBase(_invoiceDiscount, base, from), base, to);
-    _discountCtrl.text =
-        _invoiceDiscount > 0 ? Formatters.editable(_invoiceDiscount) : '';
+    _invoiceDiscount = convertFromBase(
+      convertToBase(_invoiceDiscount, base, from),
+      base,
+      to,
+    );
+    _discountCtrl.text = _invoiceDiscount > 0
+        ? Formatters.editable(_invoiceDiscount)
+        : '';
   }
 
   // ── الأسطر ───────────────────────────────────────────────────────────────
 
   /// يُضيف دواءً إلى **هذه** الفاتورة. ينادِيه الأب عن الكتالوج المشترك.
   void addMedicine(Medicine medicine) {
-    final unit = medicine.units.where((u) => u.isDefault).firstOrNull ??
+    final unit =
+        medicine.units.where((u) => u.isDefault).firstOrNull ??
         medicine.units.firstOrNull;
     if (unit == null) {
       AppSnackbar.error(context, 'هذا الدواء لا يملك وحدة مسعَّرة');
@@ -116,8 +124,9 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     // النقر على دواءٍ موجود يرفع كميّته: الكاشير الذي ينقر الدواء مرّتين
     // يقصد اثنتين منه لا سطرين متطابقين يجمعهما بعينه عند المراجعة.
     final existing = _lines
-        .where((l) =>
-            l.medicine.id == medicine.id && l.unit.unitId == unit.unitId)
+        .where(
+          (l) => l.medicine.id == medicine.id && l.unit.unitId == unit.unitId,
+        )
         .firstOrNull;
     if (existing != null) {
       setState(() {
@@ -263,8 +272,9 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   /// سطرٌ بوحدة «علبة» معاملُها ٢٠ يسحب عشرين حبّة لا علبةً واحدة؛ ومقارنةُ
   /// «٢» بالمتاح «١٥ حبة» كانت تُجيز بيعاً يُفرّغ الرفّ ويُبقي الرقم موجباً.
   double _baseQty(PosLine line) {
-    final factor =
-        line.unit.conversionFactor > 0 ? line.unit.conversionFactor : 1;
+    final factor = line.unit.conversionFactor > 0
+        ? line.unit.conversionFactor
+        : 1;
     return line.quantity * factor;
   }
 
@@ -362,7 +372,8 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     final foreign = selected != null && selected.id != base.id;
     // لا تُرسَل المبالغ بعملتها الأصلية إلا إلى خادمٍ يفهم العلم: خادمٌ أقدم
     // يتجاهله فيقرأ ١٠٠ دولار على أنها ١٠٠ ليرة.
-    final serverConverts = foreign &&
+    final serverConverts =
+        foreign &&
         ref.read(serverCapabilitiesProvider).value?.amountsInOriginalCurrency ==
             true;
     double toBase(double v) => convertToBase(v, base, selected);
@@ -381,8 +392,9 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
           : 1,
       amountsInOriginalCurrency: serverConverts,
       totalAmount: serverConverts ? _net : toBase(_net),
-      discountAmount:
-          serverConverts ? _invoiceDiscount : toBase(_invoiceDiscount),
+      discountAmount: serverConverts
+          ? _invoiceDiscount
+          : toBase(_invoiceDiscount),
       paymentMethod: PaymentMethod.cash,
       lines: [
         for (final l in _lines)
@@ -402,19 +414,16 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     if (!mounted) return;
     setState(() => _submitting = false);
 
-    result.fold(
-      (_) {
-        _clearInvoice();
-        setState(() => _customerId = null);
-        // المخزون وعدّاد فواتير اليوم تغيّرا بهذه البيعة — بلا إبطالٍ يبقى
-        // الكرت يعد المباع ضمن المتاح حتى المزامنة التالية.
-        ref
-          ..invalidate(stockListProvider)
-          ..invalidate(dashboardProvider);
-        AppSnackbar.success(context, 'تم حفظ الفاتورة بنجاح');
-      },
-      (failure) => showFailureSnackbar(context, failure),
-    );
+    result.fold((_) {
+      _clearInvoice();
+      setState(() => _customerId = null);
+      // المخزون وعدّاد فواتير اليوم تغيّرا بهذه البيعة — بلا إبطالٍ يبقى
+      // الكرت يعد المباع ضمن المتاح حتى المزامنة التالية.
+      ref
+        ..invalidate(stockListProvider)
+        ..invalidate(dashboardProvider);
+      AppSnackbar.success(context, 'تم حفظ الفاتورة بنجاح');
+    }, (failure) => showFailureSnackbar(context, failure));
   }
 
   // ── البناء ───────────────────────────────────────────────────────────────
@@ -422,7 +431,8 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   @override
   Widget build(BuildContext context) {
     final base = ref.watch(baseCurrencyProvider);
-    final currencies = ref.watch(currenciesProvider).value ?? const <Currency>[];
+    final currencies =
+        ref.watch(currenciesProvider).value ?? const <Currency>[];
     final customers = ref.watch(customersProvider).value ?? const <Customer>[];
     final selected = _selectedCurrency(base, currencies);
     final currencyCode = selected?.code ?? base?.code ?? '';

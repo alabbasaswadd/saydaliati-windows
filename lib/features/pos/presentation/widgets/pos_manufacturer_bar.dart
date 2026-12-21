@@ -135,8 +135,10 @@ class _PosManufacturerBarState extends State<PosManufacturerBar> {
     if (event.scrollDelta.dx != 0) return;
 
     final position = _scrollController.position;
-    final target = (_scrollController.offset + event.scrollDelta.dy)
-        .clamp(position.minScrollExtent, position.maxScrollExtent);
+    final target = (_scrollController.offset + event.scrollDelta.dy).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
     _scrollController.jumpTo(target);
   }
 }
@@ -150,11 +152,11 @@ class _DragWithMouseBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }
 
 class _Chip extends StatefulWidget {
@@ -207,7 +209,8 @@ class _ChipState extends State<_Chip> {
             child: AnimatedDefaultTextStyle(
               duration: PosMotion.control,
               curve: PosMotion.curve,
-              style: pos.chipLabel(accent: widget.accent, selected: active) ??
+              style:
+                  pos.chipLabel(accent: widget.accent, selected: active) ??
                   const TextStyle(),
               child: Text(widget.label, maxLines: 1),
             ),
