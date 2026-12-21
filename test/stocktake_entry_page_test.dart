@@ -35,11 +35,14 @@ Future<void> _pump(WidgetTester tester) async {
   await tester.pumpWidget(
     ProviderScope(
       overrides: [medicineCatalogProvider.overrideWith(_FakeCatalog.new)],
-      child: const MaterialApp(
-        home: Directionality(
+      // RTL فوق الـNavigator كله — كما في التطبيق العربي — فتشمل النوافذ
+      // المنبثقة أيضاً لا الصفحة وحدها.
+      child: MaterialApp(
+        builder: (context, child) => Directionality(
           textDirection: TextDirection.rtl,
-          child: StocktakeEntryPage(),
+          child: child!,
         ),
+        home: const StocktakeEntryPage(),
       ),
     ),
   );
@@ -125,5 +128,36 @@ void main() {
     await tester.pump();
     expect(find.text('اكتب الشهر/السنة مثل 05/2027'), findsOneWidget);
     expect(find.text('لم يُجرَد شيء بعد'), findsOneWidget);
+  });
+
+  testWidgets('year arrows: next on the left pointing left, previous on the right',
+      (tester) async {
+    await _pump(tester);
+    await _pickMedicine(tester);
+    final next = find.byTooltip('السنة التالية');
+    final prev = find.byTooltip('السنة السابقة');
+    expect(tester.getCenter(next).dx, lessThan(tester.getCenter(prev).dx));
+
+    // الاتجاه المرسوم فعلاً: الأيقونة تُرسَم في سياق LTR فلا تنعكس.
+    void expectDrawn(Finder button, IconData icon) {
+      final iconFinder =
+          find.descendant(of: button, matching: find.byIcon(icon));
+      expect(iconFinder, findsOneWidget);
+      expect(Directionality.of(tester.element(iconFinder)), TextDirection.ltr);
+    }
+
+    expectDrawn(next, Icons.chevron_left);
+    expectDrawn(prev, Icons.chevron_right);
+
+    // التالية تزيد السنة فعلاً.
+    final before = int.parse((tester.widget<ChoiceChip>(find.byWidgetPredicate(
+            (w) => w is ChoiceChip && w.selected)).label as Text)
+        .data!);
+    await tester.tap(next);
+    await tester.pump();
+    final after = int.parse((tester.widget<ChoiceChip>(find.byWidgetPredicate(
+            (w) => w is ChoiceChip && w.selected)).label as Text)
+        .data!);
+    expect(after, before + 1);
   });
 }

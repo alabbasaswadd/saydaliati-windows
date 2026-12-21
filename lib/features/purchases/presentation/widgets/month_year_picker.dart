@@ -138,9 +138,16 @@ class _MonthYearDialogState extends State<_MonthYearDialog> {
               Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
+                  // في العربية الزمن يتقدّم نحو اليسار: السابقة على اليمين
+                  // وسهمها يشير يميناً، والتالية على اليسار وسهمها يساراً.
+                  // `chevron_*` تنعكس من تلقائها في RTL، فيُثبَّت اتجاهها
+                  // هنا لتُرسَم كما كُتبت.
                   IconButton(
                     tooltip: 'السنة السابقة',
-                    icon: const Icon(Icons.chevron_right),
+                    icon: const Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Icon(Icons.chevron_right),
+                    ),
                     onPressed: _year > _minYear ? () => _shiftYear(-1) : null,
                   ),
                   Flexible(
@@ -157,7 +164,10 @@ class _MonthYearDialogState extends State<_MonthYearDialog> {
                   ),
                   IconButton(
                     tooltip: 'السنة التالية',
-                    icon: const Icon(Icons.chevron_left),
+                    icon: const Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Icon(Icons.chevron_left),
+                    ),
                     onPressed: _year < _maxYear ? () => _shiftYear(1) : null,
                   ),
                 ],
