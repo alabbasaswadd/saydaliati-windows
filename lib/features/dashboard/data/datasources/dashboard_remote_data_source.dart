@@ -9,9 +9,13 @@ class DashboardRemoteDataSource {
 
   final ApiClient _api;
 
-  Future<DashboardDto> getDashboard() async {
+  Future<DashboardDto> getDashboard() async =>
+      DashboardDto.fromJson(await getDashboardJson());
+
+  /// الردّ خاماً — ليُحفَظ كما هو لقطةً لما بعد انقطاع الاتصال.
+  Future<Map<String, dynamic>> getDashboardJson() async {
     final data = await _api.get(ApiEndpoints.dashboard);
-    return DashboardDto.fromJson((data as Map).cast<String, dynamic>());
+    return (data as Map).cast<String, dynamic>();
   }
 
   Future<DashboardProfitDto> getProfit(String period) async {
