@@ -6,6 +6,7 @@ import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
@@ -71,6 +72,10 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
       appBar: AppBar(
         title: const Text(AppStrings.stocktakeReport),
         actions: [
+          ExcelExportButton(
+            onExport: () =>
+                exportStocktakeExcel(ref.read(stocktakeProvider).value),
+          ),
           AppGridColumnsButton(managerGetter: () => _gridManager),
           AppRefreshButton(
             onRefresh: () => ref.refresh(stocktakeProvider.future),

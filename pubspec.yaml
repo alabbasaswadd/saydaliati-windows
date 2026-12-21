@@ -74,6 +74,8 @@ dependencies:
 
   # Dashboard charts (sales trend / top medicines).
   fl_chart: ^0.69.0
+  # كتابة ملفات Excel (.xlsx) — حزمة zip صغيرة بلا مكتبة excel.
+  archive: ^4.5.1
 
 dev_dependencies:
   flutter_test:

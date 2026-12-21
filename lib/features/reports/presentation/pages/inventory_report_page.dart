@@ -9,6 +9,7 @@ import 'package:saydaliati/features/currencies/presentation/providers/currencies
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/sales/presentation/providers/sales_provider.dart';
@@ -66,7 +67,13 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
 
     return ReportScaffold(
       title: AppStrings.inventoryReport,
-      actions: [AppGridColumnsButton(managerGetter: () => _gridManager)],
+      actions: [
+        ExcelExportButton(
+          onExport: () =>
+              exportInventoryExcel(ref.read(inventoryReportProvider).value),
+        ),
+        AppGridColumnsButton(managerGetter: () => _gridManager),
+      ],
       onRefresh: () => ref.refresh(inventoryReportProvider.future),
       body: async.when(
         loading: () => const LoadingState(),
