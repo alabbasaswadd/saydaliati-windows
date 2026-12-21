@@ -10,6 +10,8 @@ import 'package:saydaliati/app/shell/widgets/desktop_title_bar.dart';
 import 'package:saydaliati/app/shell/widgets/new_tab_page.dart';
 import 'package:saydaliati/app/sync/data_sync_controller.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
+import 'package:saydaliati/core/update/app_update.dart';
+import 'package:saydaliati/core/update/update_dialog.dart';
 import 'package:saydaliati/features/announcements/announcements_providers.dart';
 import 'package:saydaliati/features/announcements/domain/announcement.dart';
 import 'package:saydaliati/features/announcements/presentation/widgets/announcement_dialog.dart';
@@ -46,6 +48,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
   /// آخر مسار سُجِّل تابّاً — يمنع جدولة نداء في كل إعادة بناء للقشرة
   /// (تُبنى مع كل تغيّر في المزامنة أو الاتصال، لا عند التنقّل فقط).
   String? _syncedLocation;
+
+  /// نافذة التحديث تُعرَض مرّةً في الجلسة — لا مع كل إعادة بناء.
+  bool _updatePrompted = false;
 
   @override
   void initState() {
@@ -222,6 +227,17 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // تُقرأ قدرات الخادم عند الإقلاع لا عند أول حفظ: قراءتها كسولةً تعني أن
     // أول فاتورة بعد التشغيل تأخذ المسار القديم دوماً لأن النتيجة لم تصل بعد.
     ref.watch(serverCapabilitiesProvider);
+
+    // التحديث: الفحص يبدأ مع أول قراءة للمزوِّد، ونافذته تظهر مرّةً حين يصل
+    // ردٌّ يقول إن ثمّة إصداراً أحدث.
+    ref.listen<UpdateState>(appUpdateProvider, (prev, next) {
+      if (_updatePrompted || !next.hasUpdate || next.info == null) return;
+      _updatePrompted = true;
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        showUpdateDialog(context, next.info!, mandatory: next.isMandatory);
+      });
+    });
 
     final location = GoRouterState.of(context).uri.path;
     final activeTab = ref.watch(openTabsProvider).active;

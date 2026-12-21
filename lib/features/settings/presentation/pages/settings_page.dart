@@ -1,12 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/app/sync/data_sync_controller.dart';
+import 'package:saydaliati/core/config/app_version.dart';
 import 'package:saydaliati/core/constants/app_constants.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/update/app_update.dart';
+import 'package:saydaliati/core/update/update_dialog.dart';
 import 'package:saydaliati/features/auth/presentation/pages/account_page.dart';
+import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
@@ -58,6 +62,10 @@ class SettingsPage extends ConsumerWidget {
             children: [_AllowNegativeSaleTile()],
           ),
           const _Section(
+            title: 'المظهر',
+            children: [_ThemeModeTile()],
+          ),
+          const _Section(
             title: AppStrings.connectivitySection,
             children: [
               _OfflineModeTile(),
@@ -74,6 +82,10 @@ class SettingsPage extends ConsumerWidget {
                     number: AppConstants.supportWhatsAppNumbers[i]),
               ],
             ],
+          ),
+          const _Section(
+            title: 'حول التطبيق',
+            children: [_UpdateTile()],
           ),
         ],
       ),
@@ -381,6 +393,98 @@ class _WhatsAppSupportTile extends StatelessWidget {
       ),
       trailing: const Icon(Icons.chevron_left),
       onTap: () => openWhatsApp(context, number),
+    );
+  }
+}
+
+// ═══════════════════════ المظهر ═══════════════════════
+
+/// فاتح / داكن / يتبع النظام — يُحفَظ ويُطبَّق فوراً.
+class _ThemeModeTile extends ConsumerWidget {
+  const _ThemeModeTile();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    return ListTile(
+      leading: const Icon(Icons.brightness_6_outlined),
+      title: const Text('مظهر التطبيق'),
+      trailing: SegmentedButton<ThemeMode>(
+        showSelectedIcon: false,
+        segments: const [
+          ButtonSegment(
+              value: ThemeMode.system,
+              icon: Icon(Icons.brightness_auto_outlined),
+              label: Text('النظام')),
+          ButtonSegment(
+              value: ThemeMode.light,
+              icon: Icon(Icons.light_mode_outlined),
+              label: Text('فاتح')),
+          ButtonSegment(
+              value: ThemeMode.dark,
+              icon: Icon(Icons.dark_mode_outlined),
+              label: Text('داكن')),
+        ],
+        selected: {mode},
+        onSelectionChanged: (s) =>
+            ref.read(themeModeProvider.notifier).set(s.first),
+      ),
+    );
+  }
+}
+
+// ═══════════════════════ حول التطبيق ═══════════════════════
+
+/// الإصدار المثبَّت، وفحصٌ يدويّ للتحديث.
+class _UpdateTile extends ConsumerStatefulWidget {
+  const _UpdateTile();
+
+  @override
+  ConsumerState<_UpdateTile> createState() => _UpdateTileState();
+}
+
+class _UpdateTileState extends ConsumerState<_UpdateTile> {
+  bool _checking = false;
+
+  Future<void> _check() async {
+    setState(() => _checking = true);
+    try {
+      final st =
+          await ref.read(appUpdateProvider.notifier).check(manual: true);
+      if (!mounted) return;
+      if (st.hasUpdate && st.info != null) {
+        await showUpdateDialog(context, st.info!, mandatory: st.isMandatory);
+      } else {
+        AppSnackbar.success(context, 'لديك أحدث إصدار');
+      }
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.error(context, 'تعذّر التحقّق من التحديثات — تحقّق من الاتصال');
+      }
+    } finally {
+      if (mounted) setState(() => _checking = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final st = ref.watch(appUpdateProvider);
+    return ListTile(
+      leading: const Icon(Icons.info_outline),
+      title: const Text('الإصدار $kAppVersionName'),
+      subtitle: Text(st.hasUpdate && st.info != null
+          ? 'يتوفّر الإصدار ${st.info!.versionName}'
+          : 'رقم البناء $kAppBuildNumber'),
+      trailing: _checking
+          ? const SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2))
+          : OutlinedButton.icon(
+              onPressed: _check,
+              icon: const Icon(Icons.system_update_alt, size: 18),
+              label: const Text('التحقّق من التحديثات'),
+            ),
     );
   }
 }

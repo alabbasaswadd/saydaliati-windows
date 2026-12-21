@@ -32,12 +32,48 @@ param(
 # baked into AppConfig.apiBaseUrl (lib\core\config\app_config.dart).
 $DevApiBaseUrl = 'http://169.58.139.217:5010'
 
+# Auto-update channel: where Setup.exe + latest.json are uploaded on the site.
+# The app reads <base>/latest.json at startup (lib\core\update\app_update.dart).
+$ProdUpdateBase = 'https://builds.codetechsyria.com/saydaliati_windows_prod'
+$DevUpdateBase  = 'https://builds.codetechsyria.com/saydaliati_windows_dev'
+$UpdateBase = if ($Dev) { $DevUpdateBase } else { $ProdUpdateBase }
+
 $ErrorActionPreference = 'Stop'
 
 # Project root = parent of this script's folder.
 $root = Split-Path -Parent $PSScriptRoot
 Set-Location $root
 Write-Host "==> Project: $root"
+
+# ---------------------------------------------------------------------------
+#  Version: pubspec.yaml is the single source. It is written into
+#  lib\core\config\app_version.dart (what the app compares against
+#  latest.json) and into the installer version, so the three never drift.
+# ---------------------------------------------------------------------------
+$pubVersion = (Select-String -Path (Join-Path $root 'pubspec.yaml') -Pattern '^version:\s*(\S+)').Matches[0].Groups[1].Value.Trim()
+if ($pubVersion -notmatch '^(\d+\.\d+\.\d+)\+(\d+)$') {
+    throw "pubspec version '$pubVersion' must look like 1.2.3+45"
+}
+$versionName = $Matches[1]
+$buildNumber = [int]$Matches[2]
+Write-Host "==> Version $versionName (build $buildNumber)"
+
+$versionFile = Join-Path $root 'lib\core\config\app_version.dart'
+$versionDart = @"
+// يُكتَب هذا الملف من ``pubspec.yaml`` بسكربت البناء
+// (scripts/build_windows_installer.ps1) — لا تعدّله يدوياً.
+// واختبار ``test/app_version_test.dart`` يفشل إن اختلف عن pubspec.
+
+/// الإصدار المعروض ($versionName).
+const String kAppVersionName = '$versionName';
+
+/// رقم البناء — يزداد مع كل إصدار، وبه تُقارَن النسخ.
+const int kAppBuildNumber = $buildNumber;
+
+/// الصيغة الكاملة كما في pubspec (``$pubVersion``).
+const String kAppVersion = '`$kAppVersionName+`$kAppBuildNumber';
+"@
+[System.IO.File]::WriteAllText($versionFile, $versionDart, (New-Object System.Text.UTF8Encoding($false)))
 
 # ---------------------------------------------------------------------------
 #  Visual C++ runtime
@@ -112,7 +148,7 @@ dart run build_runner build --delete-conflicting-outputs
 
 if ($Dev) {
     Write-Host "==> flutter build windows --release (DEV -> $DevApiBaseUrl)"
-    flutter build windows --release --dart-define=API_BASE_URL=$DevApiBaseUrl
+    flutter build windows --release --dart-define=API_BASE_URL=$DevApiBaseUrl --dart-define=UPDATE_MANIFEST_URL=$DevUpdateBase/latest.json
 }
 else {
     Write-Host "==> flutter build windows --release"
@@ -145,10 +181,10 @@ if (-not $iscc) {
 Write-Host "==> Inno Setup: $iscc"
 
 if ($Dev) {
-    & $iscc "/DDEV=1" "windows\installer\saydaliati.iss"
+    & $iscc "/DDEV=1" "/DMyAppVersion=$versionName" "windows\installer\saydaliati.iss"
 }
 else {
-    & $iscc "windows\installer\saydaliati.iss"
+    & $iscc "/DMyAppVersion=$versionName" "windows\installer\saydaliati.iss"
 }
 if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE" }
 
@@ -157,6 +193,29 @@ $setup = Join-Path $root "dist\$setupName"
 Write-Host ""
 Write-Host "==> Done. Installer at: $setup"
 Get-Item $setup | Format-List Name, Length, LastWriteTime
+
+# ---------------------------------------------------------------------------
+#  latest.json - the auto-update manifest. Upload it together with the
+#  installer to $UpdateBase/ ; every installed app compares its build number
+#  with versionCode at startup and offers the update. sha256 lets the app
+#  refuse a corrupted or tampered download before running it as admin.
+#
+#  minVersionCode / mandatory: raise them by hand (in this file, after the
+#  build) only when older builds must stop working - e.g. a breaking API change.
+# ---------------------------------------------------------------------------
+$hash = (Get-FileHash -Path $setup -Algorithm SHA256).Hash.ToLower()
+$manifest = [ordered]@{
+    versionCode    = $buildNumber
+    versionName    = $versionName
+    minVersionCode = 0
+    mandatory      = $false
+    installerUrl   = "$UpdateBase/$setupName"
+    sha256         = $hash
+    notes          = ''
+}
+$manifestPath = Join-Path $root 'dist\latest.json'
+[System.IO.File]::WriteAllText($manifestPath, ($manifest | ConvertTo-Json), (New-Object System.Text.UTF8Encoding($false)))
+Write-Host "==> Update manifest: $manifestPath  (upload with $setupName to $UpdateBase/)"
 
 # ---------------------------------------------------------------------------
 #  Portable package (optional)
