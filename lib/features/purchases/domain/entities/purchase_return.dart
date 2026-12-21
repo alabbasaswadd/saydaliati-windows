@@ -15,7 +15,8 @@ class PurchaseReturnableLine {
     required this.returnedQuantity,
     required this.remainingQuantity,
     required this.availableInStock,
-  });
+    double? netUnitPrice,
+  }) : netUnitPrice = netUnitPrice ?? unitPrice;
 
   final String purchaseItemId;
   final String medicineId;
@@ -23,6 +24,10 @@ class PurchaseReturnableLine {
   final String unitId;
   final String unitName;
   final double unitPrice;
+
+  /// صافي كلفة الوحدة بعد الحسم — ما يُقيَّد فعلاً. يُرجَع إلى [unitPrice]
+  /// مع خادمٍ لا يرسله.
+  final double netUnitPrice;
   final double originalQuantity;
   final double returnedQuantity;
   final double remainingQuantity;
@@ -30,6 +35,9 @@ class PurchaseReturnableLine {
 
   double get maxReturnable =>
       remainingQuantity < availableInStock ? remainingQuantity : availableInStock;
+
+  /// القيمة التي تُقيَّد لإرجاع [quantity].
+  double refundFor(double quantity) => quantity * netUnitPrice;
 }
 
 /// The request payload for `POST pharmacy-api/PurchaseReturn` — a partial,

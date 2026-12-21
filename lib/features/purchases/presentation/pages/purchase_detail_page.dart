@@ -5,6 +5,7 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
+import 'package:saydaliati/features/sales/presentation/quick_return.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -39,6 +40,17 @@ class PurchaseDetailPage extends StatelessWidget {
             ? 'تفاصيل فاتورة أول المدة'
             : AppStrings.purchaseDetails),
         actions: [
+          // أول المدة بلا مورّد يُرَدّ إليه — فلا مرتجع منها.
+          if (!purchase.isOpeningBalance)
+            TextButton.icon(
+              icon: const Icon(Icons.assignment_return_outlined),
+              label: const Text('مرتجع سريع'),
+              onPressed: () => showQuickPurchaseReturnDialog(
+                context,
+                purchaseId: purchase.id,
+                invoiceNumber: purchase.invoiceNumber,
+              ),
+            ),
           IconButton(
             tooltip: purchase.isOpeningBalance
                 ? 'تعديل فاتورة أول المدة'
