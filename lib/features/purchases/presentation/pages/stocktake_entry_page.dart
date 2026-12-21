@@ -19,6 +19,7 @@ import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
 import 'package:saydaliati/features/purchases/domain/opening_balance_pricing.dart';
 import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
+import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/save_shortcut.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
@@ -94,7 +95,10 @@ class _CountLine {
 /// الجرد عملٌ طويل، فالأسطر تُحفظ **مسودةً محلية** بعد كل تعديل وتُستعاد عند
 /// العودة إلى الشاشة — إغلاق التطبيق أو انقطاع الكهرباء لا يُضيّع ساعة عدّ.
 class StocktakeEntryPage extends ConsumerStatefulWidget {
-  const StocktakeEntryPage({super.key});
+  const StocktakeEntryPage({this.embedded = false, super.key});
+
+  /// داخل شاشة «الجرد» الموحّدة — بلا شريط عنوانٍ خاص.
+  final bool embedded;
 
   @override
   ConsumerState<StocktakeEntryPage> createState() => _StocktakeEntryPageState();
@@ -465,6 +469,9 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       ref.invalidate(purchasesListProvider);
       ref.invalidate(dashboardProvider);
       ref.invalidate(medicineCatalogProvider);
+      // تبويب «عرض الجرد» وتقرير المخزون يعرضان ما حُفظ للتوّ.
+      ref.invalidate(stocktakeProvider);
+      ref.invalidate(inventoryReportProvider);
       final old = List<_CountLine>.of(_lines);
       setState(() {
         _lines.clear();
@@ -508,18 +515,11 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
         enabled: !_saving && _lines.isNotEmpty,
         onSave: _save,
         child: Scaffold(
-          appBar: AppBar(
-            title: const Text('الجرد'),
-            actions: [
-              if (_lines.isNotEmpty)
-                TextButton.icon(
-                  onPressed: _saving ? null : _clearAll,
-                  icon: const Icon(Icons.delete_sweep_outlined),
-                  label: const Text('مسح الكل'),
-                ),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-          ),
+          // داخل شاشة «الجرد» الموحّدة العنوانُ للشاشة الأم؛ و«مسح الكل» في
+          // التذييل بجانب الحفظ في الحالتين.
+          appBar: widget.embedded
+              ? null
+              : AppBar(title: const Text('إدخال الجرد')),
           body: Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
@@ -948,7 +948,6 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
   }
 
   Widget _footer() {
-    final theme = Theme.of(context);
     final items = _lines.map((l) => l.medicine.id).toSet().length;
     return Card(
       margin: EdgeInsets.zero,
@@ -957,36 +956,63 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
           horizontal: AppSpacing.lg,
           vertical: AppSpacing.md,
         ),
-        child: Row(
+        // التفاف لا صفٌّ جامد: في نافذةٍ ضيّقة تنزل الأزرار تحت الأرقام بدل
+        // أن تُدفَع خارج الشاشة.
+        child: Wrap(
+          alignment: WrapAlignment.spaceBetween,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          runSpacing: AppSpacing.sm,
           children: [
-            _Stat(label: 'الأصناف', value: Formatters.integer(items)),
-            _Stat(label: 'الدفعات', value: Formatters.integer(_lines.length)),
-            _Stat(label: 'الكمية', value: Formatters.qty(_totalQty)),
-            _Stat(label: 'القيمة (كلفة)', value: Formatters.money(_totalValue)),
-            const Spacer(),
-            TextButton.icon(
-              onPressed: _saving ? null : _pickDate,
-              icon: const Icon(Icons.event_outlined, size: 18),
-              label: Text(AppDate.ymd(_date)),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              runSpacing: AppSpacing.xs,
+              children: [
+                _Stat(label: 'الأصناف', value: Formatters.integer(items)),
+                _Stat(
+                  label: 'الدفعات',
+                  value: Formatters.integer(_lines.length),
+                ),
+                _Stat(label: 'الكمية', value: Formatters.qty(_totalQty)),
+                _Stat(
+                  label: 'القيمة (كلفة)',
+                  value: Formatters.money(_totalValue),
+                ),
+              ],
             ),
-            const SizedBox(width: AppSpacing.sm),
-            Text(
-              'يُحفظ فاتورةَ أول مدة',
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.hintColor,
-              ),
-            ),
-            const SizedBox(width: AppSpacing.md),
-            FilledButton.icon(
-              onPressed: _saving || _lines.isEmpty ? null : _save,
-              icon: _saving
-                  ? const SizedBox(
-                      width: 16,
-                      height: 16,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    )
-                  : const Icon(Icons.save_outlined),
-              label: const Text('حفظ الجرد (Ctrl+S)'),
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.sm,
+              runSpacing: AppSpacing.xs,
+              children: [
+                if (_lines.isNotEmpty)
+                  TextButton.icon(
+                    onPressed: _saving ? null : _clearAll,
+                    icon: const Icon(Icons.delete_sweep_outlined, size: 18),
+                    label: const Text('مسح الكل'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: Theme.of(context).colorScheme.error,
+                    ),
+                  ),
+                TextButton.icon(
+                  onPressed: _saving ? null : _pickDate,
+                  icon: const Icon(Icons.event_outlined, size: 18),
+                  label: Text(AppDate.ymd(_date)),
+                ),
+                Tooltip(
+                  message: 'يُحفظ الجرد فاتورةَ أول مدة',
+                  child: FilledButton.icon(
+                    onPressed: _saving || _lines.isEmpty ? null : _save,
+                    icon: _saving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.save_outlined),
+                    label: const Text('حفظ الجرد (Ctrl+S)'),
+                  ),
+                ),
+              ],
             ),
           ],
         ),

@@ -53,7 +53,6 @@ const List<NavEntry> navCatalog = [
   NavEntry(AppRoutes.purchasesReport, 'تقرير المشتريات', Icons.shopping_bag_outlined),
   NavEntry(AppRoutes.inventoryReport, 'تقرير المخزون', Icons.inventory_outlined),
   NavEntry(AppRoutes.expiryReport, 'تقرير الصلاحية', Icons.event_busy_outlined),
-  NavEntry(AppRoutes.stocktakeReport, 'الجرد', Icons.fact_check_outlined),
   NavEntry(AppRoutes.prescriptionsReport, 'الوصفات الطبية', Icons.medical_services_outlined),
   NavEntry(AppRoutes.accountReport, 'كشف حساب', Icons.account_balance_wallet_outlined),
   NavEntry(AppRoutes.balanceSheetReport, 'الميزانية العمومية', Icons.account_balance_outlined),

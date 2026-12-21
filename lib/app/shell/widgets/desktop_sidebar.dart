@@ -255,13 +255,6 @@ const _mainSections = <_NavSection>[
     ),
     _NavItem(
       index: 14,
-      label: 'الجرد',
-      icon: Icons.fact_check_outlined,
-      selectedIcon: Icons.fact_check,
-      route: AppRoutes.stocktakeReport,
-    ),
-    _NavItem(
-      index: 14,
       label: 'تقرير الوصفات',
       icon: Icons.medical_services_outlined,
       selectedIcon: Icons.medical_services,

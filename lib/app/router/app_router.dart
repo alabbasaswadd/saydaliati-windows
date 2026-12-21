@@ -35,7 +35,7 @@ import 'package:saydaliati/features/purchases/presentation/pages/opening_balance
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_returns_list_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchases_list_page.dart';
-import 'package:saydaliati/features/purchases/presentation/pages/stocktake_entry_page.dart';
+import 'package:saydaliati/features/purchases/presentation/pages/stocktake_page.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/pages/account_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/balance_sheet_report_page.dart';
@@ -45,7 +45,6 @@ import 'package:saydaliati/features/reports/presentation/pages/prescriptions_rep
 import 'package:saydaliati/features/reports/presentation/pages/profit_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/purchases_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/sales_report_page.dart';
-import 'package:saydaliati/features/reports/presentation/pages/stocktake_report_page.dart';
 import 'package:saydaliati/features/roles/presentation/pages/users_permissions_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_returns_list_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sales_list_page.dart';
@@ -240,9 +239,11 @@ GoRouter goRouter(Ref ref) {
                 path: AppRoutes.expiryReport,
                 builder: (c, s) => const ExpiryReportPage(),
               ),
+              // تقرير الجرد صار تبويب «عرض الجرد» في شاشة الجرد الموحّدة؛
+              // المسار القديم (تابٌ محفوظ، رابط) يُحوَّل إليها لا يفتح نسخةً ثانية.
               GoRoute(
                 path: AppRoutes.stocktakeReport,
-                builder: (c, s) => const StocktakeReportPage(),
+                redirect: (c, s) => AppRoutes.stocktake,
               ),
               GoRoute(
                 path: AppRoutes.prescriptionsReport,
@@ -339,7 +340,7 @@ GoRouter goRouter(Ref ref) {
           branch(AppRoutes.aiReport, const AiReportPage()),
           // ── الجرد (index 32) ─────────────────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
-          branch(AppRoutes.stocktake, const StocktakeEntryPage()),
+          branch(AppRoutes.stocktake, const StocktakePage()),
           // ── تغيّرات الأسعار (index 33) ──────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.priceChanges, const CatalogPriceChangesPage()),
