@@ -37,16 +37,28 @@ class PosPage extends ConsumerStatefulWidget {
   ConsumerState<PosPage> createState() => _PosPageState();
 }
 
-/// لسانٌ مفتوح: معرّفه، وعنوانه، ومفتاحُ حالته.
+/// لسانٌ مفتوح: معرّفه، وعنوانه، ومفتاحُ حالته، وما على فاتورته.
 class _InvoiceTab {
   _InvoiceTab({required this.id, required this.title});
 
   final String id;
   final String title;
 
-  /// المفتاح هو الصِّلة بالحالة: به يُضاف الدواء إلى **هذا** اللسان، وبه
-  /// تُقرأ «أفيها أسطر؟». وثباتُه عبر إعادات البناء هو ما يُبقي الحالة.
+  /// المفتاح هو الصِّلة بالحالة: به يُضاف الدواء إلى **هذا** اللسان.
+  /// وثباتُه عبر إعادات البناء هو ما يُبقي الحالة.
   final GlobalKey<PosInvoicePaneState> key = GlobalKey<PosInvoicePaneState>();
+
+  /// معرّف الدواء ← كميّته على هذه الفاتورة. تكتبه اللوحة وتقرؤه الصفحة.
+  ///
+  /// مُبلِّغٌ لا مصدرُ حقيقة: الحقيقة أسطرُ [PosInvoicePaneState]. والغرض أن
+  /// يُعاد بناءُ ما **خارج** اللوحة حين تتبدّل أسطرُها — كروتُ الكتالوج
+  /// المميَّزة، ونقطةُ اللسان. وقراءتُهما من `key.currentState` (كما كانت
+  /// النقطة) لا تُعيد بناء شيء: اللوحة تُعيد بناء نفسها وحدها، فتبقى النقطة
+  /// على حالها حتى تُعاد الصفحةُ لسببٍ آخر.
+  final ValueNotifier<Map<String, double>> lines =
+      ValueNotifier<Map<String, double>>(const {});
+
+  void dispose() => lines.dispose();
 }
 
 class _PosPageState extends ConsumerState<PosPage> {
@@ -69,6 +81,14 @@ class _PosPageState extends ConsumerState<PosPage> {
   void initState() {
     super.initState();
     _activeId = _newTab().id;
+  }
+
+  @override
+  void dispose() {
+    for (final tab in _tabs) {
+      tab.dispose();
+    }
+    super.dispose();
   }
 
   _InvoiceTab _newTab() {
@@ -95,7 +115,7 @@ class _PosPageState extends ConsumerState<PosPage> {
 
     // فاتورةٌ فيها أسطر تُغلَق بتأكيد: إغلاقٌ بنقرةٍ واحدة يمحو عملاً لا
     // سبيل إلى استرجاعه، وزرُّ الإغلاق يقع بجوار زرّ الانتقال.
-    if (_tabs[index].key.currentState?.hasLines ?? false) {
+    if (_tabs[index].lines.value.isNotEmpty) {
       final ok = await showConfirmationDialog(
         context,
         title: 'إغلاق الفاتورة',
@@ -107,6 +127,7 @@ class _PosPageState extends ConsumerState<PosPage> {
       if (!ok || !mounted) return;
     }
 
+    final closed = _tabs[index];
     setState(() {
       _tabs.removeAt(index);
       if (_activeId == id) {
@@ -114,6 +135,9 @@ class _PosPageState extends ConsumerState<PosPage> {
         _activeId = _tabs[index > 0 ? index - 1 : 0].id;
       }
     });
+    // بعد الإطار: لوحةُ اللسان ما تزال مركَّبةً في شجرة هذا الإطار، وقد
+    // تكتب في المُبلِّغ وهي تُفكَّك.
+    WidgetsBinding.instance.addPostFrameCallback((_) => closed.dispose());
   }
 
   // ── التحديث ──────────────────────────────────────────────────────────────
@@ -251,11 +275,19 @@ class _PosPageState extends ConsumerState<PosPage> {
                     refreshing: _refreshing,
                   ),
                   Expanded(
-                    child: PosCatalogPanel(
-                      currencyCode: catalogCode,
-                      priceOf: _catalogPriceOf,
-                      onPick: _onPick,
-                      onImport: _importFromCatalog,
+                    // الكتالوج يُعاد بناؤه حين تتبدّل أسطرُ **اللسان النشط**
+                    // وحده: الكروت تُميَّز بما عليه، وإعادةُ بناء الصفحة
+                    // كلّها لأجل ذلك كانت ستُعيد بناء كل الفواتير المفتوحة
+                    // عند كل ضغطةٍ على كرت.
+                    child: ValueListenableBuilder<Map<String, double>>(
+                      valueListenable: _tabs[_activeIndex].lines,
+                      builder: (context, onInvoice, _) => PosCatalogPanel(
+                        currencyCode: catalogCode,
+                        priceOf: _catalogPriceOf,
+                        onInvoice: onInvoice,
+                        onPick: _onPick,
+                        onImport: _importFromCatalog,
+                      ),
                     ),
                   ),
                 ],
@@ -269,19 +301,27 @@ class _PosPageState extends ConsumerState<PosPage> {
               width: invoiceW,
               child: Column(
                 children: [
-                  PosInvoiceTabs(
-                    tabs: [
-                      for (final t in _tabs)
-                        PosInvoiceTabInfo(
-                          id: t.id,
-                          title: t.title,
-                          hasLines: t.key.currentState?.hasLines ?? false,
-                        ),
-                    ],
-                    activeId: _activeId,
-                    onSelect: (id) => setState(() => _activeId = id),
-                    onClose: _tabs.length > 1 ? _closeTab : null,
-                    onAdd: _addTab,
+                  // الشريط يُعيد رسم نقاطه حين تتبدّل أسطرُ **أيّ** لسان —
+                  // لا النشط وحده: النقطة تقول «فيها شيء» عن فواتير مخفيّة
+                  // أيضاً، وهي أهمّ ما يُقال عنها وهي غائبة عن النظر.
+                  AnimatedBuilder(
+                    animation: Listenable.merge([
+                      for (final t in _tabs) t.lines,
+                    ]),
+                    builder: (context, _) => PosInvoiceTabs(
+                      tabs: [
+                        for (final t in _tabs)
+                          PosInvoiceTabInfo(
+                            id: t.id,
+                            title: t.title,
+                            hasLines: t.lines.value.isNotEmpty,
+                          ),
+                      ],
+                      activeId: _activeId,
+                      onSelect: (id) => setState(() => _activeId = id),
+                      onClose: _tabs.length > 1 ? _closeTab : null,
+                      onAdd: _addTab,
+                    ),
                   ),
                   Expanded(
                     // IndexedStack لا PageView: الألسنة المخفيّة تبقى
@@ -290,7 +330,8 @@ class _PosPageState extends ConsumerState<PosPage> {
                     child: IndexedStack(
                       index: _activeIndex,
                       children: [
-                        for (final t in _tabs) PosInvoicePane(key: t.key),
+                        for (final t in _tabs)
+                          PosInvoicePane(key: t.key, lineQuantities: t.lines),
                       ],
                     ),
                   ),

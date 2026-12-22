@@ -6,27 +6,29 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 
 /// كرت دواء في كتالوج نقطة البيع.
 ///
-/// ثلاث معلومات لا أكثر — الاسم، المتاح، السعر — لأنّ الكرت يُقرأ بلمحة لا
-/// يُدرَس: الكاشير يمسح الشبكة بعينه بحثاً عن اسم، ثم ينقر. وكلّ سطرٍ رابع
-/// كان يُبطئ المسح لا يُثريه.
+/// **لا صورة ولا حاجة إليها.** صورةُ علبةٍ لا تُفرّق دواءً عن دواء في
+/// صيدلية — العلب كلّها مستطيلاتٌ بيضاء — وما يُفرّق فعلاً هو الشكل
+/// الصيدلاني: قرصٌ أم شرابٌ أم حقنة. فمربّعُ الأيقونة يحمله بلونه وأيقونته،
+/// ويُقرأ من طرف الشاشة قبل أن تقع العين على حرف.
 ///
-/// الكرت كلّه هدفُ نقر: مساحة 254×168 تُصيبها الفأرة بلا تصويب، وهو ما
-/// يُفرّق بين واجهة بيعٍ وواجهة عرض.
+/// أربع معلومات مرتّبة بترتيب القراءة: التصنيف (أيقونة ملوّنة) ← الاسم
+/// (عريض، سطران) ← السعر (أخضر) ← المتاح (شارةٌ لونُها حالته). وكلّ خامسةٍ
+/// كانت تُبطئ المسح لا تُثريه.
 ///
-/// **الاسم يأخذ العرض كلّه في الأعلى، والأيقونة تحته لا بجانبه**: أسماء
-/// الأدوية العربية طويلة، وأيقونةٌ بعرض ٨٨ تقتطع ثلث السطر فتُقصّ كلَّ اسم
-/// تقريباً. فالصفّ العلويّ خالصٌ للاسم، والأيقونة تنزل إلى صفّ الأرقام حيث
-/// الفراغ موجودٌ أصلاً.
+/// الكرت كلّه هدفُ نقر: مساحةٌ تُصيبها الفأرة بلا تصويب، وهو ما يُفرّق بين
+/// واجهة بيعٍ وواجهة عرض.
 ///
-/// [accent] لون الشركة المصنِّعة — يصبغ الكرت وحدَّه وأيقونته، فتُفرَّق
-/// كروتُ شركةٍ عن أخرى بطرف العين.
+/// **الأرضية بيضاء موحَّدة في كل الكروت**، والحالةُ في الحدّ لا في الخلفية:
+/// ساكنٌ (حدٌّ شعري) · تحت الفأرة (حدٌّ أخضر وظلٌّ يرفعه) · مُختار (حدٌّ
+/// أخضر صريح وأرضيةٌ نعناعية وشارةٌ بالكمية). وصبغُ الكروت بألوان شركاتها
+/// كان يجعل الشبكة لوحةَ ألوانٍ يصعب مسحُها بحثاً عن اسم.
 class PosProductCard extends StatefulWidget {
   const PosProductCard({
     required this.medicine,
     required this.available,
     required this.currencyCode,
     required this.price,
-    required this.accent,
+    required this.onInvoiceQuantity,
     required this.onTap,
     super.key,
   });
@@ -41,8 +43,16 @@ class PosProductCard extends StatefulWidget {
 
   final String currencyCode;
 
-  /// لون الشركة المصنِّعة — ثابتٌ لكل شركة عبر [PosPalette].
-  final Color accent;
+  /// كميّة هذا الدواء على **الفاتورة المفتوحة الآن**، و`null` إن لم يكن
+  /// عليها أصلاً.
+  ///
+  /// هي ما يجعل حالة «مُختار» معلومةً لا زينة: الكاشير يرى بلمحةٍ ما أضافه
+  /// وكم، فلا يعود إلى لوحة الفاتورة ليتأكّد، ولا يُضيف الدواء مرّتين.
+  ///
+  /// والتفريق بين `null` و`0` مقصود: مَن مسح حقلَ الكمية ليكتب غيرها تصير
+  /// كميّتُه صفراً للحظة — ولو قيس «مُختار» بالكمية وحدها لومض الكرتُ خارجاً
+  /// من حالته وعائداً إليها عند كل تعديل.
+  final double? onInvoiceQuantity;
 
   final VoidCallback? onTap;
 
@@ -57,7 +67,10 @@ class _PosProductCardState extends State<PosProductCard> {
   Widget build(BuildContext context) {
     final pos = context.pos;
     final enabled = widget.onTap != null;
+    final selected = widget.onInvoiceQuantity != null;
     final level = PosStockLevel.of(widget.available);
+    final form = widget.medicine.dosageForm;
+    final accent = PosCategory.colorOf(form);
     final unit =
         widget.medicine.units.where((u) => u.isDefault).firstOrNull ??
         widget.medicine.units.firstOrNull;
@@ -70,8 +83,8 @@ class _PosProductCardState extends State<PosProductCard> {
         duration: PosMotion.control,
         curve: PosMotion.curve,
         decoration: pos.cardDecoration(
-          accent: widget.accent,
           hovered: _hovered && enabled,
+          selected: selected,
           enabled: enabled,
         ),
         child: Material(
@@ -86,7 +99,17 @@ class _PosProductCardState extends State<PosProductCard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // الصفّ العلويّ للاسم وحده — بعرض الكرت كاملاً.
+                    // الصفّ العلويّ: التصنيف يمين، وشارةُ «على الفاتورة»
+                    // يسار. كان فارغاً والأيقونةُ تحته بعرض ٨٨ — فراغٌ في
+                    // الأعلى وازدحامٌ في الأسفل.
+                    _TopRow(
+                      icon: PosCategory.iconOf(form),
+                      accent: accent,
+                      label: form.label,
+                      selected: selected,
+                      onInvoiceQuantity: widget.onInvoiceQuantity,
+                    ),
+                    AppSpacing.vSm,
                     Text(
                       widget.medicine.displayName,
                       style: pos.cardTitle,
@@ -94,52 +117,13 @@ class _PosProductCardState extends State<PosProductCard> {
                       overflow: TextOverflow.ellipsis,
                     ),
                     const Spacer(),
-                    Row(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      children: [
-                        Expanded(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                _stockLabel(unit),
-                                style: pos.cardStock(level),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              AppSpacing.gapXs,
-                              Text(
-                                unit == null
-                                    ? 'بلا سعر'
-                                    : Formatters.money(
-                                        widget.price,
-                                        widget.currencyCode,
-                                      ),
-                                style: unit == null
-                                    ? pos.cardStock(PosStockLevel.out)
-                                    : pos.cardPrice,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ],
-                          ),
-                        ),
-                        AppSpacing.hMd,
-                        Container(
-                          width: AppPosSizes.productIconBox,
-                          height: AppPosSizes.productIconBox,
-                          decoration: pos.cardIconBox(widget.accent),
-                          // دواء لا صندوق: الشاشة كلّها مخزون، فأيقونة
-                          // الصندوق لا تُميّز شيئاً — والحبّة تُقرأ على
-                          // أنها «مادة دوائية» قبل قراءة الاسم.
-                          child: Icon(
-                            Icons.medication_outlined,
-                            size: AppSizes.iconLg,
-                            color: widget.accent,
-                          ),
-                        ),
-                      ],
+                    Divider(height: AppSpacing.md, color: pos.hairline),
+                    _BottomRow(
+                      price: widget.price,
+                      currencyCode: widget.currencyCode,
+                      hasPrice: unit != null,
+                      level: level,
+                      stockLabel: _stockLabel(unit),
                     ),
                   ],
                 ),
@@ -156,5 +140,225 @@ class _PosProductCardState extends State<PosProductCard> {
     final unitName = unit?.unitName ?? '';
     final qty = Formatters.qty(widget.available);
     return unitName.isEmpty ? qty : '$qty $unitName';
+  }
+}
+
+/// أيقونةُ التصنيف واسمُه، وشارةُ الكمية على الفاتورة.
+class _TopRow extends StatelessWidget {
+  const _TopRow({
+    required this.icon,
+    required this.accent,
+    required this.label,
+    required this.selected,
+    required this.onInvoiceQuantity,
+  });
+
+  final IconData icon;
+  final Color accent;
+  final String label;
+  final bool selected;
+  final double? onInvoiceQuantity;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Container(
+            width: AppPosSizes.productIconBox,
+            height: AppPosSizes.productIconBox,
+            decoration: pos.cardIconBox(accent, selected: selected),
+            child: Icon(icon, size: AppSizes.iconMd, color: accent),
+          ),
+          AppSpacing.hSm,
+          // اسم الشكل الصيدلاني — يشرح لونَ الأيقونة في أول مرّة، ثم يصير
+          // اللونُ وحدَه كافياً. يُختصَر بالنقاط ولا يتصاغر: هو أقلُّ ما في
+          // الكرت أهميةً (الأيقونة تقوله)، وتصغيرُه إلى حجمٍ لا يُقرأ يُبقي
+          // أثراً بصرياً بلا معنى.
+          Expanded(
+            child: Text(
+              label,
+              style: pos.cardCategory(accent),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          if (selected) ...[
+            AppSpacing.hSm,
+            _OnInvoiceBadge(
+              quantity: onInvoiceQuantity,
+              maxWidth: _badgeCap(box.maxWidth, AppPosSizes.cardBadgeMaxWidth),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// سقفُ عرض شارةٍ داخل صفٍّ — **نسبيٌّ قبل أن يكون ثابتاً**.
+///
+/// السقف الثابت وحده كان يفيض عن كرتٍ أضيق منه: شبكةُ الكروت تُضيّق الكرت
+/// ليقسم عرضَ الصفّ، فيهبط محتواه إلى ١٠٦ بكسلاً في نافذةٍ مصغَّرة — وشارةٌ
+/// بسقف ١١٢ تلتهمه كلّه وتترك لجارها عرضاً سالباً.
+///
+/// فالسقفُ أقلُّ الاثنين: الثابت (في كرتٍ طبيعي) أو ٦٠٪ من الصفّ (في كرتٍ
+/// ضيّق) — فيبقى لجارها أربعون بالمئة على الأقلّ مهما ضاق الكرت.
+double _badgeCap(double rowWidth, double absolute) {
+  final relative = rowWidth * 0.6;
+  return relative < absolute ? relative : absolute;
+}
+
+/// «على الفاتورة × كذا» — شارةٌ خضراء في زاوية الكرت.
+///
+/// الكميةُ تُحذَف من الشارة حين تكون صفراً (حقلٌ مُسِح للتوّ) ويبقى علمُ
+/// الصحّ: «هذا على الفاتورة» صحيحٌ حينها، و«صفر» ليس كميةً يُخبَر عنها.
+class _OnInvoiceBadge extends StatelessWidget {
+  const _OnInvoiceBadge({required this.quantity, required this.maxWidth});
+
+  final double? quantity;
+
+  /// سقفُ عرضها — يحسبه الأب من عرض الصفّ، انظر [_badgeCap].
+  final double maxWidth;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    final qty = quantity ?? 0;
+    return Tooltip(
+      message: 'على الفاتورة المفتوحة',
+      // سقفٌ لعرض الشارة: الصفّ العلويّ يقتسمه اسمُ التصنيف معها، وكميةٌ
+      // بستّ خانات (يكتبها مَن أخطأ في الحقل) كانت ستدفع الاسمَ إلى عرضٍ
+      // سالب فتفيض الشارةُ عن الكرت.
+      child: ConstrainedBox(
+        constraints: BoxConstraints(maxWidth: maxWidth),
+        // بلا `alignment`: هو يجعل الـContainer يملأ قيدَه الأقصى (٦٤) بدل
+        // أن يحتضن نصّه، فتصير الشارةُ عريضةً دائماً وتدفع اسمَ التصنيف
+        // خارج الصفّ. والتوسيطُ يتكفّل به الصفُّ داخلها.
+        child: Container(
+          height: AppPosSizes.cardBadgeHeight,
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+          decoration: pos.cardSelectedBadge,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.check_rounded,
+                size: AppSizes.iconXs - 4,
+                color: pos.onPrimary,
+              ),
+              if (qty > 0) ...[
+                AppSpacing.gapXs,
+                Flexible(
+                  child: Text(
+                    Formatters.qty(qty),
+                    style: pos.cardBadgeLabel,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// السعر (أخضر) وشارةُ المتاح (لونُها حالتُه).
+class _BottomRow extends StatelessWidget {
+  const _BottomRow({
+    required this.price,
+    required this.currencyCode,
+    required this.hasPrice,
+    required this.level,
+    required this.stockLabel,
+  });
+
+  final double price;
+  final String currencyCode;
+  final bool hasPrice;
+  final PosStockLevel level;
+  final String stockLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    // الشارةُ تأخذ ما تحتاجه (بسقف)، والسعرُ يأخذ الباقي ويتصاغر عند اللزوم.
+    //
+    // قسمةُ الصفّ بحصصٍ ثابتة (٣:٢) كانت تُقصّ «نفد المخزون» إلى «نفد الم…»
+    // في كرتٍ عرضه ٢١٢ — وهي أهمّ حالةٍ تقولها الشارة، فقصُّها يُبطل غرضها.
+    // والسعرُ أقدرُ على التصاغر منها: رقمٌ أصغر يبقى مقروءاً، ونصٌّ مقصوصٌ لا.
+    return LayoutBuilder(
+      builder: (context, box) => Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              // يتصاغر ولا يُقصّ: رقمٌ مقصوصٌ أسوأ من رقمٍ صغير.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(
+                  hasPrice ? Formatters.money(price, currencyCode) : 'بلا سعر',
+                  style: hasPrice ? pos.cardPrice : pos.cardNoPrice,
+                  maxLines: 1,
+                ),
+              ),
+            ),
+          ),
+          AppSpacing.hSm,
+          ConstrainedBox(
+            constraints: BoxConstraints(
+              maxWidth: _badgeCap(box.maxWidth, AppPosSizes.stockBadgeMaxWidth),
+            ),
+            child: _StockBadge(level: level, label: stockLabel),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// المتاح في المستودع — شارةٌ لا نصٌّ عارٍ: الحالة (كافٍ/منخفض/نافد) تُقرأ
+/// من أرضيّتها قبل أن يُقرأ رقمها.
+class _StockBadge extends StatelessWidget {
+  const _StockBadge({required this.level, required this.label});
+
+  final PosStockLevel level;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    return Container(
+      height: AppPosSizes.stockBadgeHeight,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
+      decoration: pos.stockBadge(level),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 6,
+            height: 6,
+            decoration: BoxDecoration(
+              color: pos.stockColor(level),
+              shape: BoxShape.circle,
+            ),
+          ),
+          AppSpacing.gapXs,
+          Flexible(
+            child: Text(
+              label,
+              style: pos.cardStock(level),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

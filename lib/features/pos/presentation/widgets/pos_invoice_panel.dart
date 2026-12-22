@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
-import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/pos/presentation/models/pos_line.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
@@ -15,8 +14,16 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 /// لا نافذة تُفتَح لتعديل سعرٍ ولا حوار للكمية. فاتورةُ صيدليةٍ تُعدَّل خمس
 /// مرّات قبل أن تُحفَظ، وكلّ نافذةٍ كانت تكلّف نقرتين وفقدانَ سياق السطر.
 ///
+/// **الشاشة ثلاث طبقات لا طبقة**: رأسُ الجدول والملخّص على أرضيةٍ رمادية
+/// خافتة، والأسطرُ بينهما على الأبيض. فيُقرأ ما هو «بيانات» وما هو «إطار»
+/// بلمحة، بلا خطوطٍ ثقيلة تقطع اللوحة.
+///
+/// **زرّ الحفظ مثبَّتٌ في الأسفل** خارج قائمة الأسطر: فاتورةٌ بعشرين سطراً
+/// كانت تدفعه خارج الشاشة لو كان في القائمة، فيُمرَّر إليه في كل بيعة.
+///
 /// العرض ثابتٌ يُمرّره الأب (نتيجةَ سحب المقبض)، فالأعمدة تعرف عرضها ولا
-/// تتفاوض عليه مع الجدول.
+/// تتفاوض عليه مع الجدول. ودون [AppPosSizes.invoiceCompactWidth] تنزوي
+/// اللوحة إلى وضعٍ مضغوط — انظر [_compactAt].
 class PosInvoicePanel extends StatelessWidget {
   const PosInvoicePanel({
     required this.lines,
@@ -66,79 +73,93 @@ class PosInvoicePanel extends StatelessWidget {
 
   double get _itemCount => lines.fold(0.0, (sum, l) => sum + l.quantity);
 
+  /// هل تضيق اللوحة عن عرضها الكامل؟
+  ///
+  /// فوق الحدّ: زرُّ حذفٍ مستقلّ وعدّادٌ مريح. وتحته: يُطوى الحذف في قائمة
+  /// «⋮» (حيث هو موجودٌ أصلاً) ويضيق العدّاد — فلا تختفي وظيفةٌ ولا يُقصّ
+  /// اسمُ دواء. والقرارُ من عرض اللوحة لا من عرض النافذة: المقبض يُضيّقها
+  /// في نافذةٍ عريضة أيضاً.
+  static bool _compactAt(double width) =>
+      width < AppPosSizes.invoiceCompactWidth;
+
   @override
   Widget build(BuildContext context) {
     final pos = context.pos;
     return ColoredBox(
       color: pos.invoiceSurface,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const _Header(),
-          Expanded(
-            child: lines.isEmpty
-                ? const _EmptyInvoice()
-                : ListView.separated(
-                    padding: EdgeInsets.zero,
-                    itemCount: lines.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1, color: pos.hairline),
-                    itemBuilder: (_, i) => _LineRow(
-                      line: lines[i],
-                      currencyCode: currencyCode,
-                      onQuantityChanged: onQuantityChanged,
-                      onPriceChanged: onPriceChanged,
-                      onStep: onStep,
-                      onRemove: onRemove,
-                      onLineDiscount: onLineDiscount,
-                      onPickBatch: onPickBatch,
-                    ),
-                  ),
-          ),
-          Divider(height: 1, color: pos.hairline),
-          _Summary(
-            itemCount: _itemCount,
-            total: _total,
-            invoiceDiscount: invoiceDiscount,
-            discountController: discountController,
-            onDiscountChanged: onInvoiceDiscountChanged,
-            currencyCode: currencyCode,
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(
-              AppPosSizes.invoicePadding,
-              0,
-              AppPosSizes.invoicePadding,
-              AppPosSizes.invoicePadding,
-            ),
-            child: SizedBox(
-              height: AppSizes.buttonHeight,
-              child: FilledButton.icon(
-                onPressed: submitting ? null : onSave,
-                icon: submitting
-                    ? const SizedBox(
-                        width: AppSizes.iconSm,
-                        height: AppSizes.iconSm,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : const Icon(Icons.check_circle_outline),
-                label: Text(
-                  submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final compact = _compactAt(box.maxWidth);
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _Header(compact: compact),
+              Expanded(
+                child: lines.isEmpty
+                    ? const _EmptyInvoice()
+                    : ListView.separated(
+                        padding: EdgeInsets.zero,
+                        itemCount: lines.length,
+                        separatorBuilder: (_, _) =>
+                            Divider(height: 1, color: pos.hairline),
+                        itemBuilder: (_, i) => _LineRow(
+                          line: lines[i],
+                          currencyCode: currencyCode,
+                          compact: compact,
+                          onQuantityChanged: onQuantityChanged,
+                          onPriceChanged: onPriceChanged,
+                          onStep: onStep,
+                          onRemove: onRemove,
+                          onLineDiscount: onLineDiscount,
+                          onPickBatch: onPickBatch,
+                        ),
+                      ),
               ),
-            ),
-          ),
-        ],
+              // الملخّص والحفظ كتلةٌ واحدة مثبَّتة: هما ما يُختَم به البيع،
+              // فيبقيان في مكانٍ واحد لا يتحرّك مهما طالت الفاتورة.
+              _Footer(
+                itemCount: _itemCount,
+                total: _total,
+                invoiceDiscount: invoiceDiscount,
+                discountController: discountController,
+                onDiscountChanged: onInvoiceDiscountChanged,
+                currencyCode: currencyCode,
+                submitting: submitting,
+                onSave: onSave,
+              ),
+            ],
+          );
+        },
       ),
     );
   }
 }
 
+// ── قياسات الأعمدة ───────────────────────────────────────────────────────
+
+/// عرضُ خليّة الكمية = زرّان + الحقل + فاصلاهما.
+///
+/// دالّةٌ واحدة يقرؤها الرأسُ والسطر معاً: لو حسب كلٌّ منهما عرضَه بنفسه،
+/// انزاح رأسُ عمودٍ عن عموده بأربعة بكسلات في الوضع المضغوط وحده — وهو
+/// أسوأ من انزياحٍ ظاهرٍ في الحالتين، لأنه لا يُلاحَظ حتى تُصغَّر النافذة.
+double _stepperCellWidth(bool compact) {
+  final button = compact
+      ? AppPosSizes.stepperButtonCompact
+      : AppPosSizes.stepperButton;
+  return button * 2 + AppPosSizes.qtyFieldWidth + AppSpacing.xs * 2;
+}
+
+/// عرضُ ذيل السطر — قائمةُ «⋮»، ومعها زرُّ الحذف في الوضع الكامل.
+double _trailingWidth(bool compact) => compact
+    ? AppPosSizes.lineMenuButton
+    : AppPosSizes.lineDeleteButton + AppSpacing.xs + AppPosSizes.lineMenuButton;
+
 // ── رأس الجدول ───────────────────────────────────────────────────────────
 
 class _Header extends StatelessWidget {
-  const _Header();
+  const _Header({required this.compact});
+
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -158,14 +179,7 @@ class _Header extends StatelessWidget {
             child: Text(AppStrings.medicineName, style: pos.columnHeader),
           ),
           const SizedBox(width: AppPosSizes.columnGap),
-          const _HeaderCell(
-            AppStrings.qtyLabel,
-            // عرض خليّة الكمية = زرّان + الحقل + فاصلاهما.
-            width:
-                AppPosSizes.stepperButton * 2 +
-                AppPosSizes.qtyFieldWidth +
-                AppSpacing.xs * 2,
-          ),
+          _HeaderCell(AppStrings.qtyLabel, width: _stepperCellWidth(compact)),
           const SizedBox(width: AppPosSizes.columnGap),
           const _HeaderCell(
             AppStrings.unitPriceColumn,
@@ -177,7 +191,7 @@ class _Header extends StatelessWidget {
             width: AppPosSizes.totalColumnWidth,
           ),
           const SizedBox(width: AppPosSizes.columnGap),
-          const SizedBox(width: AppPosSizes.lineMenuButton),
+          SizedBox(width: _trailingWidth(compact)),
         ],
       ),
     );
@@ -212,6 +226,7 @@ class _LineRow extends StatefulWidget {
   const _LineRow({
     required this.line,
     required this.currencyCode,
+    required this.compact,
     required this.onQuantityChanged,
     required this.onPriceChanged,
     required this.onStep,
@@ -222,6 +237,7 @@ class _LineRow extends StatefulWidget {
 
   final PosLine line;
   final String currencyCode;
+  final bool compact;
   final void Function(PosLine, String) onQuantityChanged;
   final void Function(PosLine, String) onPriceChanged;
   final void Function(PosLine, double) onStep;
@@ -240,6 +256,9 @@ class _LineRowState extends State<_LineRow> {
   Widget build(BuildContext context) {
     final pos = context.pos;
     final line = widget.line;
+    final stepper = widget.compact
+        ? AppPosSizes.stepperButtonCompact
+        : AppPosSizes.stepperButton;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -252,7 +271,7 @@ class _LineRowState extends State<_LineRow> {
         color: _hovered ? pos.rowHoverColor : null,
         child: Row(
           children: [
-            // المادة — الاسم فوق الوحدة.
+            // المادة — الاسم فوق تفاصيله.
             Expanded(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
@@ -264,6 +283,7 @@ class _LineRowState extends State<_LineRow> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
+                  AppSpacing.gapXs,
                   Row(
                     children: [
                       Flexible(
@@ -310,6 +330,7 @@ class _LineRowState extends State<_LineRow> {
                 PosStepperButton(
                   icon: Icons.remove,
                   tooltip: 'إنقاص',
+                  size: stepper,
                   onPressed: () => widget.onStep(line, -1),
                 ),
                 AppSpacing.gapXs,
@@ -322,6 +343,7 @@ class _LineRowState extends State<_LineRow> {
                 PosStepperButton(
                   icon: Icons.add,
                   tooltip: 'زيادة',
+                  size: stepper,
                   onPressed: () => widget.onStep(line, 1),
                 ),
               ],
@@ -339,71 +361,132 @@ class _LineRowState extends State<_LineRow> {
             // الإجمالي — محسوب، لا يُحرَّر.
             SizedBox(
               width: AppPosSizes.totalColumnWidth,
-              child: Text(
-                // بلا رمز عملة: عملةُ الفاتورة واحدة ومكتوبةٌ في الملخّص،
-                // وتكرارُها في كل سطر كان يقتطع عرضاً ويقصّ الرقم نفسه.
-                Formatters.number(line.total),
-                style: pos.lineValue,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
+              // يتصاغر ولا يُقصّ: إجماليُّ سطرٍ مقطوعُ الخانات («…414.88»)
+              // يُراجَع مرّتين ولا يُقرأ مرّة.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  // بلا رمز عملة: عملةُ الفاتورة واحدة ومكتوبةٌ في الملخّص،
+                  // وتكرارُها في كل سطر كان يقتطع عرضاً ويقصّ الرقم نفسه.
+                  Formatters.number(line.total),
+                  style: pos.lineValue,
+                  maxLines: 1,
+                ),
               ),
             ),
             const SizedBox(width: AppPosSizes.columnGap),
 
-            // قائمة السطر — خصمه وحذفه. زرٌّ واحد بدل أيقونتين: الصفّ
-            // مزدحم بأربعة أعمدة، وكل أيقونةٍ إضافية فيه تُزاحم الاسم.
-            SizedBox(
-              width: AppPosSizes.lineMenuButton,
-              child: PopupMenuButton<_LineAction>(
-                tooltip: 'خيارات السطر',
-                icon: const Icon(Icons.more_vert),
-                iconSize: AppSizes.iconSm,
-                padding: EdgeInsets.zero,
-                position: PopupMenuPosition.under,
-                onSelected: (action) {
-                  switch (action) {
-                    case _LineAction.batch:
-                      widget.onPickBatch(line);
-                    case _LineAction.discount:
-                      widget.onLineDiscount(line);
-                    case _LineAction.remove:
-                      widget.onRemove(line);
-                  }
-                },
-                // صفوفٌ بسيطة لا `ListTile`: الأخير يتجاوز ارتفاع
-                // `PopupMenuItem` (٤٨) بحشوته الخاصة، فيُرسَم نصّه **خارج**
-                // منطقة النقر — يُرى البند ولا يستجيب لضغطةٍ عليه.
-                itemBuilder: (_) => [
-                  const PopupMenuItem(
-                    value: _LineAction.batch,
-                    child: _MenuRow(
-                      icon: Icons.event_outlined,
-                      label: 'اختيار الدفعة',
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _LineAction.discount,
-                    child: _MenuRow(
-                      icon: Icons.local_offer_outlined,
-                      label: line.discount > 0
-                          ? 'تعديل خصم السطر'
-                          : 'خصم على السطر',
-                    ),
-                  ),
-                  PopupMenuItem(
-                    value: _LineAction.remove,
-                    child: _MenuRow(
-                      icon: Icons.delete_outline,
-                      label: AppStrings.delete,
-                      color: Theme.of(context).colorScheme.error,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            // الذيل — الحذف ظاهراً (في الوضع الكامل) وقائمةُ السطر.
+            if (!widget.compact) ...[
+              _DeleteButton(onPressed: () => widget.onRemove(line)),
+              AppSpacing.gapXs,
+            ],
+            _LineMenu(line: line, parent: widget),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// زرّ حذف السطر — **ظاهرٌ بذاته**.
+///
+/// كان الحذف بنداً ثالثاً في قائمة «⋮»: نقرةٌ لفتح القائمة وأخرى للبند، في
+/// أكثر ما يُفعَل بسطرٍ بعد تعديل كميّته. وهو هنا بلونه الأحمر المخفَّف —
+/// يُرى ولا يصرخ — ويبقى في القائمة أيضاً فلا يفقده مَن تعوّده هناك.
+class _DeleteButton extends StatefulWidget {
+  const _DeleteButton({required this.onPressed});
+
+  final VoidCallback onPressed;
+
+  @override
+  State<_DeleteButton> createState() => _DeleteButtonState();
+}
+
+class _DeleteButtonState extends State<_DeleteButton> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    return Tooltip(
+      message: AppStrings.delete,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onPressed,
+          child: AnimatedContainer(
+            duration: PosMotion.control,
+            curve: PosMotion.curve,
+            width: AppPosSizes.lineDeleteButton,
+            height: AppPosSizes.lineDeleteButton,
+            decoration: pos.deleteButtonDecoration(hovered: _hovered),
+            child: Icon(
+              Icons.delete_outline,
+              size: AppSizes.iconXs,
+              color: pos.dangerColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// قائمة السطر (⋮) — دفعتُه وخصمُه وحذفُه.
+class _LineMenu extends StatelessWidget {
+  const _LineMenu({required this.line, required this.parent});
+
+  final PosLine line;
+  final _LineRow parent;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    return SizedBox(
+      width: AppPosSizes.lineMenuButton,
+      child: PopupMenuButton<_LineAction>(
+        tooltip: 'خيارات السطر',
+        icon: Icon(Icons.more_vert, color: pos.textMuted),
+        iconSize: AppSizes.iconSm,
+        padding: EdgeInsets.zero,
+        position: PopupMenuPosition.under,
+        onSelected: (action) {
+          switch (action) {
+            case _LineAction.batch:
+              parent.onPickBatch(line);
+            case _LineAction.discount:
+              parent.onLineDiscount(line);
+            case _LineAction.remove:
+              parent.onRemove(line);
+          }
+        },
+        // صفوفٌ بسيطة لا `ListTile`: الأخير يتجاوز ارتفاع
+        // `PopupMenuItem` (٤٨) بحشوته الخاصة، فيُرسَم نصّه **خارج**
+        // منطقة النقر — يُرى البند ولا يستجيب لضغطةٍ عليه.
+        itemBuilder: (_) => [
+          const PopupMenuItem(
+            value: _LineAction.batch,
+            child: _MenuRow(icon: Icons.event_outlined, label: 'اختيار الدفعة'),
+          ),
+          PopupMenuItem(
+            value: _LineAction.discount,
+            child: _MenuRow(
+              icon: Icons.local_offer_outlined,
+              label: line.discount > 0 ? 'تعديل خصم السطر' : 'خصم على السطر',
+            ),
+          ),
+          PopupMenuItem(
+            value: _LineAction.remove,
+            child: _MenuRow(
+              icon: Icons.delete_outline,
+              label: AppStrings.delete,
+              color: pos.dangerColor,
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -421,25 +504,43 @@ class _EmptyInvoice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(Icons.receipt_long_outlined, size: 48, color: pos.hairline),
-          AppSpacing.vSm,
-          Text('انقر دواءً لإضافته', style: pos.lineSubtitle),
+          Container(
+            width: AppSizes.iconLg * 2.2,
+            height: AppSizes.iconLg * 2.2,
+            decoration: BoxDecoration(
+              color: pos.invoiceMuted,
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              Icons.receipt_long_outlined,
+              size: AppSizes.iconLg,
+              color: pos.textMuted,
+            ),
+          ),
+          AppSpacing.vMd,
+          Text('انقر دواءً لإضافته', style: pos.summaryLabel),
         ],
       ),
     );
   }
 }
 
-// ── الملخّص ──────────────────────────────────────────────────────────────
+// ── الملخّص وزرّ الحفظ ───────────────────────────────────────────────────
 
-class _Summary extends StatelessWidget {
-  const _Summary({
+/// كتلةُ الختم المثبَّتة أسفل اللوحة: الملخّص ثمّ زرّ الحفظ.
+///
+/// الاثنان معاً على أرضيةٍ واحدة خافتة لأنهما شيءٌ واحد في ذهن مَن يُغلق
+/// البيع: يقرأ الصافي ثمّ يضغط. وفصلُهما بلونين كان يُقرأ خطوتين.
+class _Footer extends StatelessWidget {
+  const _Footer({
     required this.itemCount,
     required this.total,
     required this.invoiceDiscount,
     required this.discountController,
     required this.onDiscountChanged,
     required this.currencyCode,
+    required this.submitting,
+    required this.onSave,
   });
 
   final double itemCount;
@@ -451,6 +552,8 @@ class _Summary extends StatelessWidget {
   final TextEditingController discountController;
   final ValueChanged<String> onDiscountChanged;
   final String currencyCode;
+  final bool submitting;
+  final VoidCallback? onSave;
 
   /// الصافي لا يهبط دون الصفر: خصمٌ يفوق الإجمالي يُقرأ كمبلغٍ مستحقٍّ
   /// للزبون، وهو ما لا تعنيه فاتورة بيع.
@@ -462,12 +565,13 @@ class _Summary extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final pos = context.pos;
-    return Padding(
+    return Container(
+      decoration: pos.summaryDecoration,
       padding: const EdgeInsets.fromLTRB(
         AppPosSizes.invoicePadding,
         AppSpacing.sm,
         AppPosSizes.invoicePadding,
-        AppSpacing.sm,
+        AppSpacing.md,
       ),
       child: Column(
         children: [
@@ -503,12 +607,67 @@ class _Summary extends StatelessWidget {
               ],
             ),
           ),
-          Divider(height: AppSpacing.md, color: pos.hairline),
-          _row(
-            context,
-            label: 'المبلغ الصافي',
-            value: Formatters.money(_net, currencyCode),
-            emphasized: true,
+          AppSpacing.vSm,
+          // الصافي في صندوقه الأخضر — الرقم الوحيد الذي يُقرأ من بعيد،
+          // ويُقارَن بما في يد الزبون. وسطرٌ عادي بخطٍّ أثقل كان يذوب في
+          // السطرين فوقه.
+          Container(
+            decoration: pos.netTotalDecoration,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Flexible(
+                  child: Text(
+                    'المبلغ الصافي',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: pos.netTotalLabel,
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        Formatters.money(_net, currencyCode),
+                        style: pos.netTotalValue,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          AppSpacing.vMd,
+          SizedBox(
+            height: AppSizes.buttonHeight,
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: submitting ? null : onSave,
+              style: FilledButton.styleFrom(
+                backgroundColor: pos.primary,
+                foregroundColor: pos.onPrimary,
+              ),
+              icon: submitting
+                  ? SizedBox(
+                      width: AppSizes.iconSm,
+                      height: AppSizes.iconSm,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: pos.onPrimary,
+                      ),
+                    )
+                  : const Icon(Icons.check_circle_outline),
+              label: Text(
+                submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
+                style: const TextStyle(fontWeight: FontWeight.w700),
+              ),
+            ),
           ),
         ],
       ),
@@ -519,7 +678,6 @@ class _Summary extends StatelessWidget {
     BuildContext context, {
     required String label,
     required String value,
-    bool emphasized = false,
   }) {
     final pos = context.pos;
     return SizedBox(
@@ -533,7 +691,7 @@ class _Summary extends StatelessWidget {
               label,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: emphasized ? pos.netTotalLabel : pos.summaryLabel,
+              style: pos.summaryLabel,
             ),
           ),
           const SizedBox(width: AppSpacing.sm),
@@ -542,10 +700,7 @@ class _Summary extends StatelessWidget {
               alignment: AlignmentDirectional.centerEnd,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: Text(
-                  value,
-                  style: emphasized ? pos.netTotalValue : pos.summaryValue,
-                ),
+                child: Text(value, style: pos.summaryValue),
               ),
             ),
           ),
@@ -569,18 +724,18 @@ class _ExpiryChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semantic = context.semantic;
+    final pos = context.pos;
     final days = batchDaysLeft(batch);
 
     final Color color;
     if (batch.expiryDate == null) {
-      color = semantic.textSecondary;
+      color = pos.textMuted;
     } else if (days != null && days < 0) {
-      color = theme.colorScheme.error;
+      color = pos.dangerColor;
     } else if (days != null && days <= 90) {
-      color = semantic.warning;
+      color = pos.warningColor;
     } else {
-      color = semantic.textSecondary;
+      color = pos.textMuted;
     }
 
     return Tooltip(

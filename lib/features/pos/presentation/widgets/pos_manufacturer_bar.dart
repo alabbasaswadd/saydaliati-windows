@@ -5,15 +5,19 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 
-/// شريط تصفية الشركات — شريحةٌ لكل شركة بلونها الثابت.
+/// شريط تصفية الشركات — شريحةٌ لكل شركة، **المختارة وحدها خضراء**.
 ///
-/// اللون هو ما يُصفَّى به فعلاً: الكاشير يتعلّم بعد يومٍ أن «الزرقاء شركة
-/// كذا»، فيقصد الشريحةَ بلونها قبل أن يقرأ اسمها، وكروتُ تلك الشركة في
-/// الشبكة تحمل اللون نفسه فيتأكّد من إصابته بلا قراءةٍ ثانية.
+/// كانت لكلّ شركةٍ لونُها من لوحةٍ من ثمانية، فكان الشريط قوسَ قزح تحت شبكةٍ
+/// يُراد لها الهدوء. الفكرة كانت معقولة (يُعرَف الرفّ بلونه) لكنّ ثمنها كان
+/// أن يسرق الشريطُ الانتباهَ من الأدوية نفسها، وأن يصير لونُ الدواء على
+/// الكرت علامةَ شركةٍ لا علامةَ شكلٍ صيدلاني — وهو ما يُفرّق فعلاً عند البيع.
+///
+/// فصار اللون هويّةً واحدة: الخضراءُ هي المفتوحة، والبيضاءُ متاحة. والتصنيف
+/// انتقل إلى أيقونة الكرت حيث يُفيد ([PosCategory]).
 ///
 /// شرائح مبنيّة يدوياً لا [FilterChip]: الأخير يأخذ ألوانه من `chipTheme`
-/// العام، ولا سبيل إلى إعطاء كل شريحةٍ لونها دون تجاوز الثيم بـ`copyWith`
-/// عند كل عنصر — وهو ما يُفرّق المظهر عن مصدره.
+/// العام، ولا سبيل إلى ضبط حالاته الثلاث (ساكن/تحت الفأرة/مختار) دون تجاوز
+/// الثيم بـ`copyWith` عند كل عنصر — وهو ما يُفرّق المظهر عن مصدره.
 ///
 /// الشريط **يلاحق المختارة**: الاختيار قد يأتي من البحث لا من نقرةٍ عليها،
 /// فتصير شركةٌ خارج مجال الرؤية مختارةً بلا أن يُرى ذلك.
@@ -25,17 +29,12 @@ import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 class PosManufacturerBar extends StatefulWidget {
   const PosManufacturerBar({
     required this.manufacturers,
-    required this.accents,
     required this.selectedId,
     required this.onSelected,
     super.key,
   });
 
   final List<Manufacturer> manufacturers;
-
-  /// معرّف الشركة ← لونها. يُحسَب مرّةً في الأب ويُمرَّر إلى الشريط والكروت
-  /// معاً — فلا يختلف لونُ الشريحة عن لون كروتها بحال.
-  final Map<String, Color> accents;
 
   /// `null` = «الكل».
   final String? selectedId;
@@ -107,7 +106,6 @@ class _PosManufacturerBarState extends State<PosManufacturerBar> {
                 return _Chip(
                   key: _keyFor(_allKey),
                   label: AppStrings.all,
-                  accent: PosPalette.neutral(context),
                   selected: widget.selectedId == null,
                   onTap: () => widget.onSelected(null),
                 );
@@ -116,7 +114,6 @@ class _PosManufacturerBarState extends State<PosManufacturerBar> {
               return _Chip(
                 key: _keyFor(m.id),
                 label: m.name,
-                accent: widget.accents[m.id] ?? PosPalette.neutral(context),
                 selected: widget.selectedId == m.id,
                 onTap: () =>
                     widget.onSelected(widget.selectedId == m.id ? null : m.id),
@@ -162,14 +159,12 @@ class _DragWithMouseBehavior extends MaterialScrollBehavior {
 class _Chip extends StatefulWidget {
   const _Chip({
     required this.label,
-    required this.accent,
     required this.selected,
     required this.onTap,
     super.key,
   });
 
   final String label;
-  final Color accent;
   final bool selected;
   final VoidCallback onTap;
 
@@ -183,9 +178,10 @@ class _ChipState extends State<_Chip> {
   @override
   Widget build(BuildContext context) {
     final pos = context.pos;
-    // التمرير يُعامَل كاختيارٍ مؤقّت: الشريحة تمتلئ بلونها تحت الفأرة، فيرى
-    // المستخدم أثر النقرة قبل أن ينقر.
-    final active = widget.selected || _hovered;
+    // ثلاث حالات لا حالتان: الساكنةُ بيضاء، وتحت الفأرة نعناعيةٌ خفيفة،
+    // والمختارةُ خضراء مملوءة. وملءُ الشريحة تحت الفأرة (كما كان) يُوهم
+    // أنها اختيرت فعلاً، فتُترك الفأرةُ عليها ظنّاً أن التصفية طُبّقت.
+    final hovered = _hovered && !widget.selected;
 
     return Center(
       child: MouseRegion(
@@ -202,15 +198,15 @@ class _ChipState extends State<_Chip> {
               horizontal: AppPosSizes.chipPaddingX,
             ),
             alignment: Alignment.center,
-            decoration: pos.manufacturerChip(
-              accent: widget.accent,
-              selected: active,
+            decoration: pos.filterChip(
+              selected: widget.selected,
+              hovered: hovered,
             ),
             child: AnimatedDefaultTextStyle(
               duration: PosMotion.control,
               curve: PosMotion.curve,
               style:
-                  pos.chipLabel(accent: widget.accent, selected: active) ??
+                  pos.chipLabel(selected: widget.selected, hovered: hovered) ??
                   const TextStyle(),
               child: Text(widget.label, maxLines: 1),
             ),

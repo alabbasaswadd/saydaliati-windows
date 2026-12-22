@@ -102,17 +102,26 @@ class _PosInlineFieldState extends State<PosInlineField> {
 }
 
 /// زرّ «−» أو «+» بجانب حقل الكمية.
+///
+/// مربّعٌ بأرضيةٍ خضراء خفيفة **وحدٍّ يُحدّده**: الأرضيةُ وحدها (كما كان) لا
+/// تُرى على سطرٍ أبيض إلا بتدقيق، فكان الزرّان يُقرآن أيقونتين عائمتين لا
+/// زرّين — ومَن لم يرهما زرّين كتب الكمية بلوحة المفاتيح في كل مرّة.
+///
+/// [size] يُمرّره السطر: الوضع المضغوط يسترجع بكسلات لصالح اسم الدواء —
+/// انظر [AppPosSizes.stepperButtonCompact].
 class PosStepperButton extends StatelessWidget {
   const PosStepperButton({
     required this.icon,
     required this.onPressed,
     this.tooltip,
+    this.size = AppPosSizes.stepperButton,
     super.key,
   });
 
   final IconData icon;
   final VoidCallback? onPressed;
   final String? tooltip;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
@@ -126,14 +135,10 @@ class PosStepperButton extends StatelessWidget {
           onTap: onPressed,
           borderRadius: AppRadius.brXs,
           child: Container(
-            width: AppPosSizes.stepperButton,
-            height: AppPosSizes.stepperButton,
+            width: size,
+            height: size,
             decoration: pos.stepperDecoration,
-            child: Icon(
-              icon,
-              size: AppSizes.iconXs,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            child: Icon(icon, size: AppSizes.iconXs, color: pos.primary),
           ),
         ),
       ),

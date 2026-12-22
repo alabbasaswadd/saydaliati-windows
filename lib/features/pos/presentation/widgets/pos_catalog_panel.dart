@@ -1,8 +1,5 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
@@ -13,6 +10,7 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_manufacturer_ba
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
@@ -28,6 +26,7 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
   const PosCatalogPanel({
     required this.currencyCode,
     required this.priceOf,
+    required this.onInvoice,
     required this.onPick,
     required this.onImport,
     super.key,
@@ -38,6 +37,12 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
 
   /// سعر الدواء بعملة الفاتورة (التحويل يملكه الأب، فالكرت لا يعرف العملات).
   final double Function(Medicine) priceOf;
+
+  /// معرّف الدواء ← كميّته على **الفاتورة المفتوحة الآن**.
+  ///
+  /// بها تُرسَم حالة «مُختار» على الكرت. تأتي من اللسان النشط لا من الكتالوج:
+  /// الرفّ واحدٌ والفواتير عدّة، فما هو «مُختار» يتبدّل بتبديل اللسان.
+  final Map<String, double> onInvoice;
 
   final ValueChanged<Medicine> onPick;
 
@@ -70,9 +75,10 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     final manufacturers =
         ref.watch(manufacturersProvider).value ?? const <Manufacturer>[];
     final available = _availabilityByMedicine();
-    // خريطةٌ واحدة للشريط وللكروت: مصدرٌ واحد للون يمنع أن تُصبغ الشريحة
-    // بلونٍ وكروتُها بآخر.
-    final accents = PosPalette.assign(manufacturers.map((m) => m.id));
+    // تصفيةٌ واحدة لعدّاد النتائج وللشبكة معاً: الكتالوج يبلغ آلاف الأصناف،
+    // ومسحُه مرّتين في كل ضغطة حرفٍ يُحَسّ في سرعة الكتابة.
+    final items = catalog.value;
+    final filtered = items == null ? null : _filter(items);
 
     return ColoredBox(
       color: pos.catalogBackground,
@@ -86,15 +92,35 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
               AppSpacing.lg,
               AppSpacing.sm,
             ),
-            child: AppSearchField(
-              hint: 'ابحث باسم الدواء أو الباركود…',
-              autofocus: true,
-              onChanged: (v) => _onQueryChanged(v, manufacturers),
+            child: Row(
+              children: [
+                Expanded(
+                  // الحقل يأخذ مظهرَ الشاشة لا مظهرَ النماذج: أبيضُ على
+                  // أرضيةٍ رمادية بحدٍّ يخضرّ عند التركيز. والتجاوز بالثيم
+                  // لا بودجةٍ جديدة — فمنطق البحث والمسح يبقى في مكانٍ واحد
+                  // تشترك فيه الشاشات كلّها.
+                  child: Theme(
+                    data: Theme.of(context)
+                        .copyWith(inputDecorationTheme: pos.searchFieldTheme),
+                    child: AppSearchField(
+                      hint: 'ابحث باسم الدواء أو الباركود…',
+                      autofocus: true,
+                      onChanged: (v) => _onQueryChanged(v, manufacturers),
+                    ),
+                  ),
+                ),
+                // عدّاد النتائج بجانب الحقل لا تحته: العرض متوفّر في لوحة
+                // الكتالوج والارتفاع ليس كذلك، وسطرٌ كامل لرقمٍ واحد كان
+                // يأكل صفّ كروتٍ من الشبكة.
+                if (filtered != null) ...[
+                  AppSpacing.hMd,
+                  _ResultCount(count: filtered.length),
+                ],
+              ],
             ),
           ),
           PosManufacturerBar(
             manufacturers: manufacturers,
-            accents: accents,
             selectedId: _manufacturerId,
             onSelected: (id) => _select(id, manufacturers, byUser: true),
           ),
@@ -112,7 +138,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
               // والبديل هو ما تنتقل به صفحةٌ إلى صفحة: القديمة تخفت
               // والجديدة تظهر مع تقرّبٍ طفيف. يقول «هذه قائمة أخرى» بلا
               // أن يُحرّك شيئاً عبر الشاشة.
-              data: (items) => ClipRect(
+              data: (_) => ClipRect(
                 child: AnimatedSwitcher(
                   duration: PosMotion.panelSwitch,
                   switchInCurve: PosMotion.curve,
@@ -140,7 +166,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
                   // الشبكةَ نفسها فلا يُحرّك شيئاً.
                   child: KeyedSubtree(
                     key: ValueKey(_manufacturerId ?? '*'),
-                    child: _grid(_filter(items), available, accents),
+                    child: _grid(filtered ?? const [], available),
                   ),
                 ),
               ),
@@ -198,7 +224,6 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
 
     _select(target, manufacturers, byUser: false);
   }
-
 
   /// شركةُ أفضل دواءٍ مطابق — أو `null` إن لم يُطابق شيء.
   ///
@@ -265,11 +290,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
 
   // ── العرض ────────────────────────────────────────────────────────────────
 
-  Widget _grid(
-    List<Medicine> items,
-    Map<String, double> available,
-    Map<String, Color> accents,
-  ) {
+  Widget _grid(List<Medicine> items, Map<String, double> available) {
     if (items.isEmpty) {
       // طريقٌ إلى الأمام لا رسالةُ نفي: الدواء غالباً موجودٌ في الكاتلوغ
       // العام، والمنتهى هو إضافته وإتمام البيع — لا إغلاق الشاشة.
@@ -295,13 +316,53 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
           available: available[m.id] ?? 0,
           price: widget.priceOf(m),
           currencyCode: widget.currencyCode,
-          // دواءٌ بلا شركة يأخذ لوناً محايداً لا لونَ أوّل شركة.
-          accent: accents[m.manufacturerId] ?? PosPalette.neutral(context),
+          onInvoiceQuantity: widget.onInvoice[m.id],
           // دواء بلا وحدة مسعَّرة لا يُباع — الكرت يُعطَّل بدل أن يُقبل ثم
           // يُرفض برسالة خطأ بعد النقر.
           onTap: m.units.isEmpty ? null : () => widget.onPick(m),
         );
       },
+    );
+  }
+}
+
+/// عدد الأدوية المعروضة الآن — شارةٌ بجانب حقل البحث.
+///
+/// تُجيب سؤالاً يُطرَح عند كل كتابة: «هل ضيّق بحثي بما يكفي؟». ورؤيةُ العدد
+/// ينزل من ٢٢٠٠ إلى ٣ تُغني عن تمرير الشبكة للتأكّد.
+class _ResultCount extends StatelessWidget {
+  const _ResultCount({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    return Container(
+      height: AppPosSizes.chipHeight,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: pos.cardSurface,
+        borderRadius: AppRadius.brSm,
+        border: Border.all(color: pos.hairline),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(
+            Icons.inventory_2_outlined,
+            size: AppSizes.iconXs,
+            color: pos.textMuted,
+          ),
+          AppSpacing.gapSm,
+          Text(
+            '${Formatters.integer(count)} دواء',
+            style: pos.columnHeader,
+            maxLines: 1,
+          ),
+        ],
+      ),
     );
   }
 }
@@ -322,16 +383,25 @@ class _EmptyWithCatalogAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final semantic = context.semantic;
+    final pos = context.pos;
 
     return Center(
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.medication_outlined,
-            size: AppSizes.iconLg * 2,
-            color: semantic.border,
+          Container(
+            width: AppSizes.iconLg * 2.4,
+            height: AppSizes.iconLg * 2.4,
+            decoration: BoxDecoration(
+              color: pos.cardSurface,
+              shape: BoxShape.circle,
+              border: Border.all(color: pos.hairline),
+            ),
+            child: Icon(
+              Icons.medication_outlined,
+              size: AppSizes.iconLg,
+              color: pos.textMuted,
+            ),
           ),
           AppSpacing.vMd,
           Text(
@@ -339,20 +409,22 @@ class _EmptyWithCatalogAction extends StatelessWidget {
                 ? 'لا توجد أدوية في مخزونك بعد'
                 : 'لا دواء في مخزونك باسم «$query»',
             textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: semantic.textSecondary,
-            ),
+            style: theme.textTheme.bodyMedium?.copyWith(color: pos.textMuted),
           ),
           AppSpacing.vLg,
           SizedBox(
             height: AppSizes.buttonHeightSm,
-            child: FilledButton.tonalIcon(
+            child: FilledButton.icon(
               onPressed: onSearchCatalog,
               icon: const Icon(
                 Icons.library_books_outlined,
                 size: AppSizes.iconSm,
               ),
               label: const Text('ابحث في الكاتلوغ العام'),
+              style: FilledButton.styleFrom(
+                backgroundColor: pos.primary,
+                foregroundColor: pos.onPrimary,
+              ),
             ),
           ),
         ],

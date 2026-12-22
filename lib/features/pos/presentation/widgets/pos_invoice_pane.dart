@@ -36,8 +36,31 @@ import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 ///
 /// الكتالوج **ليس** هنا: الرفّ واحدٌ مهما تعدّدت الفواتير، ونسخُه مع كل لسان
 /// كان سيحمّل ٢٢ ألف صنفٍ مرّةً لكل فاتورة.
+/// نتيجةُ محاولة جلب دفعات دواء — تُفرّق العلل الثلاث التي تنتهي كلّها
+/// بقائمةٍ فارغة، ولكلٍّ منها إصلاحٌ مختلف عند المستخدم.
+enum _BatchLoad {
+  /// وصلت القائمة (وقد تكون فارغة فعلاً — مخزونه صفر).
+  loaded,
+
+  /// لا مستودع افتراضي في الإعدادات، فلا سبيل إلى سؤال الخادم أصلاً.
+  noWarehouse,
+
+  /// الطلب فشل (شبكة أو خادم)، أو زالت اللوحة قبل وصوله.
+  failed,
+}
+
 class PosInvoicePane extends ConsumerStatefulWidget {
-  const PosInvoicePane({super.key});
+  const PosInvoicePane({required this.lineQuantities, super.key});
+
+  /// معرّف الدواء ← كميّته على **هذه** الفاتورة. تكتبه اللوحة ويقرؤه الأب.
+  ///
+  /// مُبلِّغٌ لا حالة: الحالةُ هي [_lines] وتبقى هنا. والغرض أن يرى الكتالوج
+  /// المشترك ما على الفاتورة المفتوحة فيُميّز كروتَه — ولو قُرئ ذلك من
+  /// `GlobalKey.currentState` لما أُعيد بناءُ الكتالوج حين تتبدّل الأسطر،
+  /// فتبقى الكروت بلا تمييزٍ حتى يُعاد بناء الصفحة لسببٍ آخر.
+  ///
+  /// يملكه الأب ويتخلّص منه: اللسان قد يُغلَق وهذه اللوحة معه.
+  final ValueNotifier<Map<String, double>> lineQuantities;
 
   @override
   ConsumerState<PosInvoicePane> createState() => PosInvoicePaneState();
@@ -58,6 +81,24 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
 
   /// فيها أسطر؟ يقرؤه الأب لنقطة اللسان ولتأكيد الإغلاق.
   bool get hasLines => _lines.isNotEmpty;
+
+  /// يُبلّغ الأبَ بما على الفاتورة الآن — بعد كل تغيّرٍ في الأسطر أو كمياتها.
+  ///
+  /// لا يُعيد النشر إن لم تتبدّل الخريطة فعلاً: الكتابة في حقل الكمية تُنادِيه
+  /// عند كل حرف، وإعادةُ بناء شبكةٍ من الكروت عند كل ضغطةٍ لا تُغيّر شيئاً
+  /// هدرٌ يُحَسّ في سرعة الكتابة.
+  void _publishLines() {
+    final next = <String, double>{};
+    for (final line in _lines) {
+      next[line.medicine.id] = (next[line.medicine.id] ?? 0) + line.quantity;
+    }
+    final current = widget.lineQuantities.value;
+    if (current.length == next.length &&
+        next.entries.every((e) => current[e.key] == e.value)) {
+      return;
+    }
+    widget.lineQuantities.value = next;
+  }
 
   @override
   void dispose() {
@@ -133,6 +174,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
         existing.quantity += 1;
         existing.syncQuantityText();
       });
+      _publishLines();
       return;
     }
 
@@ -142,29 +184,40 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       price: convertFromBase(unit.salePrice, base, selected),
     );
     setState(() => _lines.add(line));
+    _publishLines();
     // بعد الإضافة لا قبلها: السطر يظهر فوراً، والدفعة تلحق به.
     unawaited(_loadBatches(line));
   }
 
   /// يجلب دفعات الدواء ويختار أقربَها انتهاءً افتراضاً.
   ///
-  /// الفشل يُبتلَع عمداً: اختيار الدفعة **تحسينٌ** لا شرط — الخادم يطبّق
+  /// الفشل لا يُوقف البيع: اختيار الدفعة **تحسينٌ** لا شرط — الخادم يطبّق
   /// FEFO بنفسه حين لا يصله `stockId`. وإيقافُ البيع لأن قائمة الدفعات لم
   /// تصل يُعطّل الصندوق على عطلٍ لا أثر له في النتيجة.
-  Future<void> _loadBatches(PosLine line) async {
+  ///
+  /// لكنّه **يُبلَّغ** لا يُبتلَع: تُعاد علّةُ الفشل إلى المنادي ليقولها إن
+  /// كان المستخدم ينتظر نتيجة. الابتلاع الصامت كان يجعل «اختيار الدفعة»
+  /// بنداً يُنقَر فلا يحدث شيء — لا نافذة ولا رسالة — فيُقرأ عطلاً في
+  /// البرنامج وهو إعدادٌ ناقص أو شبكةٌ منقطعة.
+  Future<_BatchLoad> _loadBatches(PosLine line) async {
     final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
-    if (!mounted || warehouseId == null || warehouseId.isEmpty) return;
+    if (!mounted) return _BatchLoad.failed;
+    if (warehouseId == null || warehouseId.isEmpty) {
+      return _BatchLoad.noWarehouse;
+    }
     try {
       final batches = await ref
           .read(batchRepositoryProvider)
           .forMedicine(line.medicine.id, warehouseId);
-      if (!mounted) return;
+      if (!mounted) return _BatchLoad.failed;
       setState(() {
         line.batches = batches;
         line.selectedBatch = batches.isNotEmpty ? batches.first : null;
       });
+      return _BatchLoad.loaded;
     } catch (_) {
       // تُترك الدفعة بلا اختيار — انظر التوثيق أعلاه.
+      return _BatchLoad.failed;
     }
   }
 
@@ -173,13 +226,23 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   /// يُحاول الجلب أوّلاً حين تكون القائمة فارغة: الجلبُ الأول قد يكون فشل
   /// (الشبكة، أو مستودعٌ لم يصل بعد)، ورفضُ الفتح حينها يترك المستخدم أمام
   /// بندٍ لا يفعل شيئاً بلا سبب ظاهر.
+  ///
+  /// وحين لا تُفتَح النافذة **تُقال العلّة بعينها**: «لا مستودع» يُصلَح من
+  /// الإعدادات، و«تعذّر الجلب» يُعاد المحاولة، و«لا دفعات» يُقبل كما هو —
+  /// وثلاثتها كانت رسالةً واحدة غامضة أو لا رسالة أصلاً.
   Future<void> pickBatch(PosLine line) async {
+    var outcome = _BatchLoad.loaded;
     if (line.batches.isEmpty) {
-      await _loadBatches(line);
+      outcome = await _loadBatches(line);
       if (!mounted) return;
     }
     if (line.batches.isEmpty) {
-      AppSnackbar.error(context, 'لا توجد دفعات متاحة لهذا الدواء');
+      AppSnackbar.error(context, switch (outcome) {
+        _BatchLoad.noWarehouse =>
+          'لم يُحدَّد المستودع الافتراضي — حدّده من الإعدادات',
+        _BatchLoad.failed => 'تعذّر جلب الدفعات — تحقّق من الاتصال',
+        _BatchLoad.loaded => 'لا دفعات لهذا الدواء — مخزونه صفر',
+      });
       return;
     }
     final picked = await showBatchPickerDialog(
@@ -196,6 +259,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     // لا `syncQuantityText` هنا: الكتابة مصدرُها الحقل نفسه، وإعادةُ كتابته
     // أثناء الكتابة تقفز بالمؤشّر إلى آخر النصّ عند كل حرف.
     setState(() => line.quantity = Formatters.parse(raw) ?? 0);
+    _publishLines();
   }
 
   void _onPriceChanged(PosLine line, String raw) {
@@ -212,10 +276,12 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       line.quantity = next;
       line.syncQuantityText();
     });
+    _publishLines();
   }
 
   void _removeLine(PosLine line) {
     setState(() => _lines.remove(line));
+    _publishLines();
     // التخلّص بعد الإطار: المتحكّم ما يزال مربوطاً بحقلٍ معروضٍ في شجرة هذا
     // الإطار، والتخلّصُ منه الآن يرمي أثناء البناء التالي.
     WidgetsBinding.instance.addPostFrameCallback((_) => line.dispose());
@@ -249,6 +315,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       _invoiceDiscount = 0;
       _discountCtrl.clear();
     });
+    _publishLines();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       for (final line in removed) {
         line.dispose();

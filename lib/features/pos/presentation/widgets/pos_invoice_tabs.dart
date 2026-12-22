@@ -1,6 +1,5 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 
@@ -53,7 +52,7 @@ class PosInvoiceTabs extends StatelessWidget {
     return Container(
       height: AppPosSizes.toolbarHeight,
       decoration: BoxDecoration(
-        color: pos.catalogBackground,
+        color: pos.invoiceMuted,
         border: Border(bottom: pos.hairlineSide),
       ),
       child: Row(
@@ -84,6 +83,9 @@ class PosInvoiceTabs extends StatelessWidget {
             child: IconButton(
               icon: const Icon(Icons.add),
               iconSize: AppSizes.iconMd,
+              // أخضرُ وحدَه في شريطٍ رماديّ: «افتح فاتورةً أخرى» هو الفعل
+              // الوحيد فيه، وبقيّتُه ألسنةٌ تُنقَر لا أفعال.
+              color: context.pos.primary,
               tooltip: 'فاتورة جديدة',
               onPressed: onAdd,
             ),
@@ -118,8 +120,7 @@ class _TabState extends State<_Tab> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final pos = context.pos;
-    final semantic = context.semantic;
-    final primary = theme.colorScheme.primary;
+    final primary = pos.primary;
     final selected = widget.selected;
 
     return Center(
@@ -142,14 +143,11 @@ class _TabState extends State<_Tab> {
               // فوقها؛ وغيرُها تبقى على لون الأرضية.
               color: selected
                   ? pos.invoiceSurface
-                  : (_hovered
-                        ? primary.withValues(alpha: 0.06)
-                        : Colors.transparent),
+                  : (_hovered ? pos.primarySoft : Colors.transparent),
               borderRadius: AppPosSizes.chipRadius,
               border: Border.all(
-                color: selected
-                    ? primary.withValues(alpha: 0.45)
-                    : pos.hairline,
+                color: selected ? primary : pos.hairline,
+                width: selected ? 1.4 : 1,
               ),
             ),
             child: Row(
@@ -172,9 +170,7 @@ class _TabState extends State<_Tab> {
                   widget.info.title,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected
-                        ? theme.colorScheme.onSurface
-                        : semantic.textSecondary,
+                    color: selected ? pos.textPrimary : pos.textMuted,
                   ),
                 ),
                 AppSpacing.gapXs,
@@ -187,7 +183,7 @@ class _TabState extends State<_Tab> {
                     padding: EdgeInsets.zero,
                     visualDensity: VisualDensity.compact,
                     tooltip: 'إغلاق الفاتورة',
-                    color: semantic.textSecondary,
+                    color: pos.textMuted,
                     onPressed: widget.onClose,
                   ),
                 ),
