@@ -1,7 +1,7 @@
 name: saydaliati
 description: "صيدليتي — تطبيق إدارة صيدلية (نقطة بيع ومخزون)."
 publish_to: 'none'
-version: 1.2.1+16
+version: 1.4.1+19
 
 environment:
   sdk: ^3.13.0
@@ -74,6 +74,10 @@ dependencies:
 
   # Dashboard charts (sales trend / top medicines).
   fl_chart: ^0.69.0
+  # كتابة ملفات Excel (.xlsx) — حزمة zip صغيرة بلا مكتبة excel.
+  archive: ^4.5.1
+  # التحقّق من بصمة SHA-256 لملف التحديث قبل تشغيله.
+  crypto: ^3.0.7
 
 dev_dependencies:
   flutter_test:

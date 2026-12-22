@@ -154,12 +154,15 @@ class _Header extends StatelessWidget {
       ),
       child: Row(
         children: [
-          Expanded(child: Text(AppStrings.medicineName, style: pos.columnHeader)),
+          Expanded(
+            child: Text(AppStrings.medicineName, style: pos.columnHeader),
+          ),
           const SizedBox(width: AppPosSizes.columnGap),
           const _HeaderCell(
             AppStrings.qtyLabel,
             // عرض خليّة الكمية = زرّان + الحقل + فاصلاهما.
-            width: AppPosSizes.stepperButton * 2 +
+            width:
+                AppPosSizes.stepperButton * 2 +
                 AppPosSizes.qtyFieldWidth +
                 AppSpacing.xs * 2,
           ),
@@ -189,15 +192,15 @@ class _HeaderCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => SizedBox(
-        width: width,
-        child: Text(
-          label,
-          style: context.pos.columnHeader,
-          textAlign: TextAlign.center,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-      );
+    width: width,
+    child: Text(
+      label,
+      style: context.pos.columnHeader,
+      textAlign: TextAlign.center,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    ),
+  );
 }
 
 // ── سطر ──────────────────────────────────────────────────────────────────
@@ -418,11 +421,7 @@ class _EmptyInvoice extends StatelessWidget {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(
-            Icons.receipt_long_outlined,
-            size: 48,
-            color: pos.hairline,
-          ),
+          Icon(Icons.receipt_long_outlined, size: 48, color: pos.hairline),
           AppSpacing.vSm,
           Text('انقر دواءً لإضافته', style: pos.lineSubtitle),
         ],
@@ -472,11 +471,7 @@ class _Summary extends StatelessWidget {
       ),
       child: Column(
         children: [
-          _row(
-            context,
-            label: 'عدد الأقلام',
-            value: Formatters.qty(itemCount),
-          ),
+          _row(context, label: 'عدد الأقلام', value: Formatters.qty(itemCount)),
           _row(
             context,
             label: 'المبلغ الإجمالي',
@@ -489,11 +484,15 @@ class _Summary extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text(
-                  'خصم الفاتورة',
-                  style: invoiceDiscount > 0
-                      ? pos.summaryLabel?.copyWith(color: pos.discountColor)
-                      : pos.summaryLabel,
+                Flexible(
+                  child: Text(
+                    'خصم الفاتورة',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: invoiceDiscount > 0
+                        ? pos.summaryLabel?.copyWith(color: pos.discountColor)
+                        : pos.summaryLabel,
+                  ),
                 ),
                 PosInlineField(
                   controller: discountController,
@@ -525,16 +524,30 @@ class _Summary extends StatelessWidget {
     final pos = context.pos;
     return SizedBox(
       height: AppPosSizes.summaryRowHeight,
+      // التسمية تُختصَر والمبلغ يتصاغر: لوحةٌ ضيّقة أو مبلغٌ بعشرة أرقام لا
+      // يدفعان السطر خارج حدوده، والمبلغ لا يُقطَع أبداً.
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
-          Text(
-            label,
-            style: emphasized ? pos.netTotalLabel : pos.summaryLabel,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: emphasized ? pos.netTotalLabel : pos.summaryLabel,
+            ),
           ),
-          Text(
-            value,
-            style: emphasized ? pos.netTotalValue : pos.summaryValue,
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  value,
+                  style: emphasized ? pos.netTotalValue : pos.summaryValue,
+                ),
+              ),
+            ),
           ),
         ],
       ),
@@ -585,9 +598,11 @@ class _ExpiryChip extends StatelessWidget {
             child: Text(
               batch.expiryDate == null
                   ? 'بلا صلاحية'
-                  : Formatters.date(batch.expiryDate!),
-              style: theme.textTheme.labelSmall
-                  ?.copyWith(color: color, fontWeight: FontWeight.w600),
+                  : Formatters.expiry(batch.expiryDate!),
+              style: theme.textTheme.labelSmall?.copyWith(
+                color: color,
+                fontWeight: FontWeight.w600,
+              ),
               maxLines: 1,
             ),
           ),
@@ -617,10 +632,7 @@ class _MenuRow extends StatelessWidget {
       children: [
         Icon(icon, size: AppSizes.iconSm, color: color),
         AppSpacing.hSm,
-        Text(
-          label,
-          style: theme.textTheme.bodyMedium?.copyWith(color: color),
-        ),
+        Text(label, style: theme.textTheme.bodyMedium?.copyWith(color: color)),
       ],
     );
   }

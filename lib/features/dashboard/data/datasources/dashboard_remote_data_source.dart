@@ -9,9 +9,20 @@ class DashboardRemoteDataSource {
 
   final ApiClient _api;
 
-  Future<DashboardDto> getDashboard() async {
-    final data = await _api.get(ApiEndpoints.dashboard);
-    return DashboardDto.fromJson((data as Map).cast<String, dynamic>());
+  Future<DashboardDto> getDashboard() async =>
+      DashboardDto.fromJson(await getDashboardJson());
+
+  /// الردّ خاماً — ليُحفَظ كما هو لقطةً لما بعد انقطاع الاتصال.
+  Future<Map<String, dynamic>> getDashboardJson() async {
+    // «اليوم» بتوقيت الجهاز: الخادم لا يعرف منطقة الصيدلي، وبلا dayStart
+    // يحسب يوم UTC فيُنسب بيع ما بعد منتصف الليل المحلي إلى الأمس.
+    final now = DateTime.now();
+    final dayStart = DateTime(now.year, now.month, now.day).toUtc();
+    final data = await _api.get(
+      ApiEndpoints.dashboard,
+      queryParameters: {'dayStart': dayStart.toIso8601String()},
+    );
+    return (data as Map).cast<String, dynamic>();
   }
 
   Future<DashboardProfitDto> getProfit(String period) async {

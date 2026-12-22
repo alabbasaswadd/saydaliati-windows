@@ -135,6 +135,7 @@ class AppGrid extends StatefulWidget {
     this.rowColorCallback,
     this.onRowDoubleTap,
     this.onChanged,
+    this.onRowChecked,
     this.showColumnFilter = false,
     this.searchable = true,
     this.searchHint,
@@ -144,6 +145,9 @@ class AppGrid extends StatefulWidget {
 
   /// تغيّرت قيمة خلية قابلة للتعديل (بعد الخروج منها/Enter).
   final void Function(TrinaGridOnChangedEvent event)? onChanged;
+
+  /// تغيّر تحديد صفٍّ (أو الكل) في عمودٍ بـ`enableRowChecked`.
+  final void Function(TrinaGridOnRowCheckedEvent event)? onRowChecked;
 
   final List<TrinaColumn> columns;
   final List<TrinaRow<dynamic>> rows;
@@ -271,6 +275,7 @@ class _AppGridState extends State<AppGrid> {
         rowColorCallback: widget.rowColorCallback,
         onRowDoubleTap: widget.onRowDoubleTap,
         onChanged: widget.onChanged,
+        onRowChecked: widget.onRowChecked,
         onLoaded: (TrinaGridOnLoadedEvent event) {
           final m = event.stateManager;
           _manager = m;
@@ -356,6 +361,8 @@ TrinaColumn appGridTextColumn(
   bool hide = false,
   TrinaColumnTextAlign textAlign = TrinaColumnTextAlign.right,
   Widget Function(TrinaColumnRendererContext ctx)? renderer,
+  // مربّع تحديدٍ في رأس العمود وكل صف (تحديد جماعي).
+  bool enableRowChecked = false,
 }) {
   return TrinaColumn(
     title: title,
@@ -367,6 +374,7 @@ TrinaColumn appGridTextColumn(
     minWidth: flexible ? width : 60,
     hide: hide,
     renderer: renderer,
+    enableRowChecked: enableRowChecked,
   );
 }
 

@@ -46,10 +46,13 @@ class PurchaseReturnRepositoryImpl implements PurchaseReturnRepository {
         unitId: (j['unitId'] ?? '').toString(),
         unitName: (j['unitName'] ?? '').toString(),
         unitPrice: ((j['unitPrice'] ?? 0) as num).toDouble(),
+        // صافي الوحدة بعد حسم السطر ونصيبه من حسم الفاتورة — ما يُقيَّد فعلاً.
+        netUnitPrice: (j['netUnitPrice'] as num?)?.toDouble(),
         originalQuantity: ((j['originalQuantity'] ?? 0) as num).toDouble(),
         returnedQuantity: ((j['returnedQuantity'] ?? 0) as num).toDouble(),
         remainingQuantity: ((j['remainingQuantity'] ?? 0) as num).toDouble(),
         availableInStock: ((j['availableInStock'] ?? 0) as num).toDouble(),
+        maxReturnable: (j['maxReturnable'] as num?)?.toDouble(),
       );
 
   PurchaseReturnSummary _summaryFromJson(Map<String, dynamic> j) {

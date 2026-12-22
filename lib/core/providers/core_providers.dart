@@ -5,6 +5,7 @@ import 'package:logger/logger.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/dio_factory.dart';
+import 'package:saydaliati/core/network/interceptors/app_version_interceptor.dart';
 import 'package:saydaliati/core/network/interceptors/auth_interceptor.dart';
 import 'package:saydaliati/core/storage/key_value_store.dart';
 import 'package:saydaliati/core/storage/secure_key_value_store.dart';
@@ -33,6 +34,7 @@ Dio dio(Ref ref) {
   final dio = DioFactory.create();
   // Auth header + 401 handling. The interceptor reads the session lazily at
   // request time, so there is no build-time cycle between dio and the session.
+  dio.interceptors.add(const AppVersionInterceptor());
   dio.interceptors.add(AuthInterceptor(ref));
   if (kDebugMode) {
     dio.interceptors.add(LogInterceptor(

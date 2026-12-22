@@ -7,6 +7,7 @@ import 'package:saydaliati/features/sales/presentation/pages/sale_return_picker_
 import 'package:saydaliati/features/sales/sale_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
+import 'package:saydaliati/shared/widgets/cards/returns_summary_bar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
@@ -17,7 +18,8 @@ class SaleReturnsListPage extends ConsumerStatefulWidget {
   const SaleReturnsListPage({super.key});
 
   @override
-  ConsumerState<SaleReturnsListPage> createState() => _SaleReturnsListPageState();
+  ConsumerState<SaleReturnsListPage> createState() =>
+      _SaleReturnsListPageState();
 }
 
 class _SaleReturnsListPageState extends ConsumerState<SaleReturnsListPage> {
@@ -54,8 +56,10 @@ class _SaleReturnsListPageState extends ConsumerState<SaleReturnsListPage> {
       ),
       body: async.when(
         loading: () => const LoadingState(),
-        error: (e, _) =>
-            ErrorState.fromError(e, onRetry: () => ref.invalidate(saleReturnsListProvider)),
+        error: (e, _) => ErrorState.fromError(
+          e,
+          onRetry: () => ref.invalidate(saleReturnsListProvider),
+        ),
         data: (returns) => _content(context, returns),
       ),
     );
@@ -71,38 +75,79 @@ class _SaleReturnsListPageState extends ConsumerState<SaleReturnsListPage> {
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
-      child: AppGrid(
-        showColumnFilter: false,
-        columns: [
-          appGridNumberColumn('رقم الفاتورة الأصلية', _fInvoice, width: 150, format: '#'),
-          appGridTextColumn('تاريخ الإرجاع', _fDate,
-              width: 150, textAlign: TrinaColumnTextAlign.center),
-          appGridNumberColumn('عدد الأصناف', _fItems, width: 100, format: '#'),
-          appGridTextColumn('السبب', _fReason, width: 200, flexible: true),
-          appGridNumberColumn('الإجمالي', _fTotal, width: 130, renderer: (ctx) {
-            final v = ctx.cell.value;
-            final n = v is num ? v.toDouble() : 0.0;
-            return Directionality(
-              textDirection: TextDirection.ltr,
-              child: Text(
-                Formatters.number(n),
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: FontWeight.w700),
-              ),
-            );
-          }),
-        ],
-        rows: [
-          for (final r in returns)
-            TrinaRow(cells: {
-              _fInvoice: TrinaCell(value: r.saleInvoiceNumber),
-              _fDate: TrinaCell(value: AppDate.ymdHm(r.returnDate)),
-              _fItems: TrinaCell(value: r.itemsCount),
-              _fReason: TrinaCell(value: r.reason ?? ''),
-              _fTotal: TrinaCell(value: r.totalAmount),
-            }),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ReturnsSummaryBar(
+            rows: [
+              for (final r in returns)
+                (date: r.returnDate, amount: r.totalAmount),
+            ],
+          ),
+          const SizedBox(height: AppSpacing.md),
+          Expanded(
+            child: AppGrid(
+              showColumnFilter: false,
+              columns: [
+                appGridNumberColumn(
+                  'رقم الفاتورة الأصلية',
+                  _fInvoice,
+                  width: 150,
+                  format: '#',
+                ),
+                appGridTextColumn(
+                  'تاريخ الإرجاع',
+                  _fDate,
+                  width: 150,
+                  textAlign: TrinaColumnTextAlign.center,
+                ),
+                appGridNumberColumn(
+                  'عدد الأصناف',
+                  _fItems,
+                  width: 100,
+                  format: '#',
+                ),
+                appGridTextColumn(
+                  'السبب',
+                  _fReason,
+                  width: 200,
+                  flexible: true,
+                ),
+                appGridNumberColumn(
+                  'الإجمالي',
+                  _fTotal,
+                  width: 130,
+                  renderer: (ctx) {
+                    final v = ctx.cell.value;
+                    final n = v is num ? v.toDouble() : 0.0;
+                    return Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Text(
+                        Formatters.number(n),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Theme.of(context).colorScheme.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ],
+              rows: [
+                for (final r in returns)
+                  TrinaRow(
+                    cells: {
+                      _fInvoice: TrinaCell(value: r.saleInvoiceNumber),
+                      _fDate: TrinaCell(value: AppDate.ymdHm(r.returnDate)),
+                      _fItems: TrinaCell(value: r.itemsCount),
+                      _fReason: TrinaCell(value: r.reason ?? ''),
+                      _fTotal: TrinaCell(value: r.totalAmount),
+                    },
+                  ),
+              ],
+            ),
+          ),
         ],
       ),
     );

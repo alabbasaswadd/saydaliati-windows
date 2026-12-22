@@ -6,6 +6,8 @@ import 'package:saydaliati/app/sync/data_sync_controller.dart';
 import 'package:saydaliati/core/constants/app_constants.dart';
 import 'package:saydaliati/core/refresh/auto_refresh_service.dart';
 import 'package:saydaliati/core/theme/app_theme.dart';
+import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
+
 /// The root widget. Applies the app theme and forces Arabic / RTL app-wide via
 /// the Arabic locale + Material localizations (which set `TextDirection.rtl` for
 /// the whole widget tree — no manual `Directionality` needed).
@@ -29,7 +31,7 @@ class SaydaliatiApp extends ConsumerWidget {
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
       darkTheme: AppTheme.dark,
-      themeMode: ThemeMode.system,
+      themeMode: ref.watch(themeModeProvider),
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [

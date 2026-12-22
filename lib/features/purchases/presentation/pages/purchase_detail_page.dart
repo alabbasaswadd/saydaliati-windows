@@ -1,12 +1,17 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
+import 'package:saydaliati/features/reports/presentation/utils/invoice_grid_pdf.dart';
+import 'package:saydaliati/features/sales/presentation/quick_return.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:trina_grid/trina_grid.dart';
 
@@ -39,6 +44,34 @@ class PurchaseDetailPage extends StatelessWidget {
             ? 'تفاصيل فاتورة أول المدة'
             : AppStrings.purchaseDetails),
         actions: [
+          // PDF الفاتورة بهوية الصيدلية — كانت فاتورة البيع وحدها تُطبَع.
+          Consumer(
+            builder: (context, ref, _) => IconButton(
+              tooltip: 'تصدير PDF',
+              icon: const Icon(Icons.picture_as_pdf_outlined),
+              onPressed: () async {
+                try {
+                  await sharePurchaseInvoicePdf(
+                    purchaseToGridInvoice(purchase),
+                    pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                  );
+                } catch (e) {
+                  if (context.mounted) showFailureSnackbar(context, e);
+                }
+              },
+            ),
+          ),
+          // أول المدة بلا مورّد يُرَدّ إليه — فلا مرتجع منها.
+          if (!purchase.isOpeningBalance)
+            TextButton.icon(
+              icon: const Icon(Icons.assignment_return_outlined),
+              label: const Text('مرتجع سريع'),
+              onPressed: () => showQuickPurchaseReturnDialog(
+                context,
+                purchaseId: purchase.id,
+                invoiceNumber: purchase.invoiceNumber,
+              ),
+            ),
           IconButton(
             tooltip: purchase.isOpeningBalance
                 ? 'تعديل فاتورة أول المدة'
@@ -192,7 +225,7 @@ class PurchaseDetailPage extends StatelessWidget {
                         _fDiscount: TrinaCell(value: line.discount),
                       _fExpiry: TrinaCell(
                           value: line.expiryDate != null
-                              ? AppDate.ymd(line.expiryDate!)
+                              ? Formatters.expiry(line.expiryDate!)
                               : ''),
                       _fTotal: TrinaCell(value: line.subTotal),
                       _fIsBonusLine:

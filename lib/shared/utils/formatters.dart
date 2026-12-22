@@ -36,6 +36,13 @@ abstract final class Formatters {
 
   static final DateFormat _date = DateFormat('yyyy-MM-dd');
 
+  /// تاريخ صلاحية `MM/yyyy` — كما هو مطبوع على العلبة (`EXP 05/2027`).
+  ///
+  /// الصلاحية في كل البرنامج شهرٌ وسنة: العلبة لا تحمل يوماً، والدواء صالحٌ
+  /// حتى نهاية الشهر المطبوع (يُخزَّن آخر يومٍ فيه، راجع `ExpiryMonth`).
+  static String expiry(DateTime value) =>
+      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+
   /// رقمٌ مُعدٌّ **للتحرير** — بلا فواصل آلاف.
   ///
   /// [number] للعرض لا للكتابة: فاصلة الآلاف تجعل `1000` تُكتب `1,000`، وهي
@@ -60,8 +67,11 @@ abstract final class Formatters {
         buffer.write(rune - 0x06F0);
       } else if (rune == 0x066B) {
         buffer.write('.'); // الفاصلة العشرية العربية
-      } else if (rune == 0x002C || rune == 0x060C || rune == 0x066C ||
-          rune == 0x2009 || rune == 0x0020) {
+      } else if (rune == 0x002C ||
+          rune == 0x060C ||
+          rune == 0x066C ||
+          rune == 0x2009 ||
+          rune == 0x0020) {
         continue; // فواصل آلاف ومسافات — تُطرح
       } else {
         buffer.write(String.fromCharCode(rune));

@@ -14,9 +14,11 @@ import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_detail_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_returns_list_page.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/vouchers/domain/entities/voucher.dart';
 import 'package:saydaliati/features/vouchers/presentation/pages/voucher_entry_page.dart';
 import 'package:saydaliati/features/vouchers/presentation/pages/voucher_form_dialog.dart';
+import 'package:saydaliati/features/vouchers/presentation/utils/voucher_pdf.dart';
 import 'package:saydaliati/features/vouchers/voucher_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
@@ -240,7 +242,7 @@ class _VouchersGrid extends ConsumerWidget {
           title: '',
           field: VouchersListPage._fActions,
           type: TrinaColumnType.text(),
-          width: 120,
+          width: 150,
           enableEditingMode: false,
           enableContextMenu: false,
           enableFilterMenuItem: false,
@@ -251,6 +253,23 @@ class _VouchersGrid extends ConsumerWidget {
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                // السند PDF بهوية الصيدلية — للطباعة أو الإرسال، كما في الموبايل.
+                IconButton(
+                  icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'تصدير PDF',
+                  onPressed: () async {
+                    try {
+                      await shareVoucherPdf(
+                        v,
+                        pharmacyName:
+                            ref.read(pharmacyNameProvider).value ?? '',
+                      );
+                    } catch (e) {
+                      if (context.mounted) showFailureSnackbar(context, e);
+                    }
+                  },
+                ),
                 if (v.hasOrigin)
                   IconButton(
                     icon: const Icon(Icons.open_in_new, size: 16),

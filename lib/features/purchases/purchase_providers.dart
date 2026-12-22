@@ -25,6 +25,14 @@ Future<List<Purchase>> purchasesList(Ref ref) async {
   return result.fold((list) => list, (failure) => throw failure);
 }
 
+/// فواتير أول المدة — من `GET /OpeningBalance` (لا تظهر في [purchasesList]).
+@riverpod
+Future<List<Purchase>> openingBalancesList(Ref ref) async {
+  final result =
+      await ref.watch(purchaseRepositoryProvider).getOpeningBalances();
+  return result.fold((list) => list, (failure) => throw failure);
+}
+
 @riverpod
 PurchaseReturnRemoteDataSource purchaseReturnRemoteDataSource(Ref ref) =>
     PurchaseReturnRemoteDataSource(ref.watch(apiClientProvider));

@@ -25,7 +25,11 @@
 #define MyAppId "{{A3F1C9E2-5D47-4B8A-9E6C-1F2B3C4D5E6F}"
 #define MyOutputBaseFilename "Setup"
 #endif
-#define MyAppVersion "1.2.1"
+; Passed by the build script from pubspec.yaml (/DMyAppVersion=...); the value
+; below is only a fallback for compiling this file by hand.
+#ifndef MyAppVersion
+#define MyAppVersion "1.4.0"
+#endif
 #define MyAppPublisher "CodeTech Syria"
 #define MyAppExeName "saydaliati.exe"
 ; Release output of `flutter build windows --release`, relative to this file
@@ -89,6 +93,12 @@ Name: "{group}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"
 Name: "{autodesktop}\{#MyAppName}"; Filename: "{app}\{#MyAppExeName}"; Tasks: desktopicon
 ; Optional "Uninstall" entry inside the Start-menu group.
 Name: "{group}\{cm:UninstallProgram,{#MyAppName}}"; Filename: "{uninstallexe}"
+
+[Run]
+; يُفتح التطبيق بعد التثبيت — ومنه التحديث التلقائي: التطبيق يُشغّل المثبِّت
+; بصمت (/SILENT) ثم يُغلق نفسه، فبلا هذا السطر يبقى مغلقاً بعد التحديث.
+; لا `skipifsilent` عمداً: التشغيل الصامت هو مسار التحديث بالذات.
+Filename: "{app}\{#MyAppExeName}"; Description: "{cm:LaunchProgram,{#MyAppName}}"; Flags: nowait postinstall
 
 [Tasks]
 ; Pre-checked by default (no `unchecked` flag) => desktop icon is created

@@ -114,6 +114,13 @@ const _mainSections = <_NavSection>[
       route: AppRoutes.purchaseInvoices,
     ),
     _NavItem(
+      index: 32,
+      label: 'الجرد',
+      icon: Icons.fact_check_outlined,
+      selectedIcon: Icons.fact_check,
+      route: AppRoutes.stocktake,
+    ),
+    _NavItem(
       index: 27,
       label: 'أول المدة',
       icon: Icons.account_balance_wallet_outlined,
@@ -155,6 +162,13 @@ const _mainSections = <_NavSection>[
       label: 'الكتالوغ',
       icon: Icons.menu_book_outlined,
       selectedIcon: Icons.menu_book,
+    ),
+    _NavItem(
+      index: 33,
+      label: 'تغيّرات الأسعار',
+      icon: Icons.price_change_outlined,
+      selectedIcon: Icons.price_change,
+      route: AppRoutes.priceChanges,
     ),
     _NavItem(
       index: 5,
@@ -238,13 +252,6 @@ const _mainSections = <_NavSection>[
       icon: Icons.event_busy_outlined,
       selectedIcon: Icons.event_busy,
       route: AppRoutes.expiryReport,
-    ),
-    _NavItem(
-      index: 14,
-      label: 'الجرد',
-      icon: Icons.fact_check_outlined,
-      selectedIcon: Icons.fact_check,
-      route: AppRoutes.stocktakeReport,
     ),
     _NavItem(
       index: 14,

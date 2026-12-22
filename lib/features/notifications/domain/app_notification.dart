@@ -8,7 +8,10 @@ enum NotificationType {
   expiry(5),
   account(6),
   general(7),
-  video(8);
+  video(8),
+  link(9),
+  telegram(10),
+  whatsApp(11);
 
   const NotificationType(this.value);
 
@@ -51,6 +54,19 @@ class AppNotification {
   String? get linkUrl {
     final d = data.trim();
     if (d.startsWith('http://') || d.startsWith('https://')) return d;
+    if (d.isEmpty) return null;
+    // تيليغرام: الخادم قد يرسل المعرّف (@name) أو t.me/name بلا بروتوكول.
+    if (type == NotificationType.telegram) {
+      if (d.startsWith('t.me/')) return 'https://$d';
+      final handle = d.startsWith('@') ? d.substring(1) : d;
+      return handle.isEmpty ? null : 'https://t.me/$handle';
+    }
+    // واتساب: رقم دولي (+963…) أو wa.me/… بلا بروتوكول.
+    if (type == NotificationType.whatsApp) {
+      if (d.startsWith('wa.me/')) return 'https://$d';
+      final digits = d.replaceAll(RegExp(r'[^0-9]'), '');
+      return digits.isEmpty ? null : 'https://wa.me/$digits';
+    }
     return null;
   }
 

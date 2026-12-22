@@ -6,6 +6,7 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale.dart';
+import 'package:saydaliati/features/sales/presentation/quick_return.dart';
 import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
@@ -59,6 +60,15 @@ class SaleDetailPage extends ConsumerWidget {
         title: Text('${AppStrings.saleDetails} — #${sale.invoiceNumber}'),
         actions: [
           const TutorialHelpButton(TutorialTopic.afterSale),
+          TextButton.icon(
+            icon: const Icon(Icons.assignment_return_outlined),
+            label: const Text('مرتجع سريع'),
+            onPressed: () => showQuickSaleReturnDialog(
+              context,
+              saleId: sale.id,
+              invoiceNumber: sale.invoiceNumber,
+            ),
+          ),
           IconButton(
             tooltip: AppStrings.exportPdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),

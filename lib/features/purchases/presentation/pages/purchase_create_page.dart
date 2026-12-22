@@ -9,6 +9,8 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/accounts/presentation/widgets/account_picker_field.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -20,9 +22,13 @@ import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/medicine_scan_actions.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/medicine_picker_field.dart';
+import 'package:saydaliati/features/medicines/presentation/widgets/medicine_source_picker.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_catalog_import_dialog.dart';
 import 'package:saydaliati/features/purchases/domain/entities/create_purchase_input.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
+import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchases_page.dart';
+import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
@@ -303,8 +309,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   void _prefillFromPurchase(Purchase p, List<Medicine> catalog) {
     _prefilled = true;
     // تاريخ الفاتورة الأصليّ لا تاريخ اليوم: تعديلُ فاتورةٍ لا يُغيّر يومها.
-    _purchaseDate = p.purchaseDate;
+    _purchaseDate = p.purchaseDate.toLocal();
     _currencyId = null; // base
+    // المورّد وطريقة الدفع الأصليّان — بدونهما تُفتح فاتورة آجلة «نقدية»
+    // بلا مورّد، فيطلب الحفظ حساب دفعٍ يتجاهله الخادم (الطريقة لا تتغيّر
+    // بالتعديل).
+    _supplierId = p.supplierId.isNotEmpty ? p.supplierId : null;
+    _payMethod = PaymentMethod.fromWire(p.paymentMethod);
     _paymentAccountId =
         p.paymentAccountId.isNotEmpty ? p.paymentAccountId : null;
     _lastSuggestedPaymentAccountId = null;
@@ -514,6 +525,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     result.fold(
       (_) {
         ref.invalidate(purchasesListProvider);
+        ref.invalidate(openingBalancesListProvider);
         ref.invalidate(dashboardProvider);
         // Mirror any scanned barcodes into the offline cache (safety net for the
         // offline-fallback case); the catalog invalidate below re-pulls the
@@ -616,6 +628,10 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         catalog: catalog,
         code: code,
         onFound: (m) => _add(m, fromScanner: true),
+        // علبةٌ ليست في «أدويتي»: تُبحث في الكاتلوغ وتصير سطراً هنا مباشرةً.
+        onCatalogItem: (item, scanned) async {
+          await _addFromCatalog(item, scannedCode: scanned, fromScanner: true);
+        },
       ),
       child: SaveShortcut(
       onSave: () => _save(warehouseId, base),
@@ -803,7 +819,19 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// دفعته أو صلاحيته. و[line] غير null يعني استبدال مادة صفٍّ قائم.
   Future<void> _pickMedicineForLine(
       List<Medicine> catalog, _PurLine? line) async {
-    final picked = await showMedicinePicker(context, catalog);
+    final Medicine? picked;
+    if (widget.isOpeningBalance) {
+      // أول المدة: «اختر المادة» بقسمين — أدويتي والكاتلوغ (كما في الموبايل).
+      final choice = await showMedicineSourcePicker(context, catalog);
+      if (!mounted) return;
+      picked = switch (choice) {
+        final Medicine m => m,
+        final CatalogItem item => await _medicineFromCatalog(item),
+        _ => null,
+      };
+    } else {
+      picked = await showMedicinePicker(context, catalog);
+    }
     if (picked == null || !mounted) return;
     if (line == null) {
       _add(picked);
@@ -820,6 +848,62 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         _lines[index] = fresh;
         line.dispose();
       });
+    }
+  }
+
+  /// يُنشَأ دواءٌ من الكاتلوغ الآن — يمنع ضغطاً مزدوجاً ويُظهر مؤشّراً.
+  bool _catalogBusy = false;
+
+  /// قائمة الكاتلوغ العام، وتبقى مفتوحةً لإضافة عدّة أصناف متتالية.
+  Future<void> _openCatalogPicker() => showPosCatalogImportDialog(
+        context,
+        onPick: (item) => _addFromCatalog(item),
+      );
+
+  /// صنفٌ من الكاتلوغ العام → دواءٌ في «أدويتي» (بلا مخزون) → سطرٌ هنا.
+  ///
+  /// الكمية لا تُسجَّل عند الإنشاء بل على سطر هذه الفاتورة، فتُقيَّد مرّةً
+  /// واحدة (مقابل رأس المال في أول المدة، أو المورّد في الشراء). صنفٌ
+  /// مُضاف سلفاً لا يتكرّر: الخادم يعيد الدواء نفسه.
+  ///
+  /// [scannedCode] باركودٌ ممسوح يُلحَق بالدواء إن لم يحمل الكاتلوغ باركوداً،
+  /// و[fromScanner] يُبقي سلوك المسح: مسحٌ ثانٍ يزيد الكمية لا سطراً جديداً.
+  Future<bool> _addFromCatalog(
+    CatalogItem item, {
+    String? scannedCode,
+    bool fromScanner = false,
+  }) async {
+    final created = await _medicineFromCatalog(item, scannedCode: scannedCode);
+    if (created == null || !mounted) return false;
+    _add(created, fromScanner: fromScanner);
+    return true;
+  }
+
+  /// صنف الكاتلوغ ← دواؤه في «أدويتي» (يُنشأ بلا مخزون، أو يُعاد القائم).
+  /// `null` إن تعذّر — والرسالة معروضة سلفاً.
+  Future<Medicine?> _medicineFromCatalog(
+    CatalogItem item, {
+    String? scannedCode,
+  }) async {
+    if (_catalogBusy) return null;
+    setState(() => _catalogBusy = true);
+    try {
+      final created = await createMedicineFromCatalog(
+        ref: ref,
+        item: item,
+        scannedBarcode: scannedCode,
+      );
+      if (!mounted) return null;
+      if (created == null) {
+        AppSnackbar.error(
+            context, 'تعذّر إضافة «${item.displayName}» من الكاتلوغ');
+      }
+      return created;
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+      return null;
+    } finally {
+      if (mounted) setState(() => _catalogBusy = false);
     }
   }
 
@@ -959,13 +1043,31 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
           enableEditingMode: false,
           renderer: (ctx) {
             if (isNewRow(ctx.row)) {
+              // الأزرار تتقاسم عرض الخليّة: حين يضيق العمود تُختصر
+              // العناوين (…) بدل أن يفيض الصفّ.
               return Row(
-                mainAxisSize: MainAxisSize.min,
                 children: [
-                  TextButton.icon(
-                    onPressed: () => _pickMedicineForLine(catalog, null),
-                    icon: const Icon(Icons.add_circle_outline, size: 16),
-                    label: const Text('اختر مادة…'),
+                  Flexible(
+                    child: TextButton.icon(
+                      onPressed: () => _pickMedicineForLine(catalog, null),
+                      icon: const Icon(Icons.add_circle_outline, size: 16),
+                      label: const Text('اختر مادة…',
+                          maxLines: 1, overflow: TextOverflow.ellipsis),
+                    ),
+                  ),
+                  // المصدر الثاني: الكاتلوغ العام. في أول المدة هو قسمٌ داخل
+                  // «اختر مادة…» نفسها، فلا زرّ مستقلّ له.
+                  if (!widget.isOpeningBalance)
+                  Flexible(
+                    child: Tooltip(
+                      message: 'إضافة صنف من الكاتلوغ العام',
+                      child: TextButton.icon(
+                        onPressed: _openCatalogPicker,
+                        icon: const Icon(Icons.travel_explore, size: 16),
+                        label: const Text('من الكاتلوغ…',
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                    ),
                   ),
                   // سطر بلا كمية مدفوعة — كلّه كمية مجّانية من المورّد، على
                   // مستوى الفاتورة لا مقيَّداً بسطر مادة مشتراة بعينه.
@@ -1118,14 +1220,15 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             if (l == null) return const SizedBox.shrink();
             return InkWell(
               onTap: () async {
-                final now = DateTime.now();
-                final picked = await showDatePicker(
-                  context: context,
-                  initialDate: l.expiry ?? now,
-                  firstDate: DateTime(now.year - 5),
-                  lastDate: DateTime(now.year + 15),
+                // الانتهاء شهرٌ وسنة كما على العلبة (كالجرد).
+                final pick = await showMonthYearPicker(
+                  context,
+                  initial: l.expiry,
+                  title: 'انتهاء ${l.medicine.displayName}',
                 );
-                if (picked != null) setState(() => l.expiry = picked);
+                if (pick != null && mounted) {
+                  setState(() => l.expiry = pick.date);
+                }
               },
               child: Row(
                 children: [
@@ -1231,7 +1334,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
               _fReceived: TrinaCell(
                   value: (double.tryParse(l.qty.text.trim()) ?? 0) + l.bonusQty),
             _fExpiry: TrinaCell(
-                value: l.expiry != null ? _ymd(l.expiry!) : ''),
+                value: l.expiry == null ? '' : ExpiryMonth.format(l.expiry!)),
             if (needsBarcode)
               _fBarcode: TrinaCell(
                   value: l.medicine.barcode.isNotEmpty
@@ -1310,9 +1413,6 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       },
     );
   }
-
-  static String _ymd(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   Widget _summaryBar(Currency? selected, String? warehouseId, Currency? base) {
     final theme = Theme.of(context);

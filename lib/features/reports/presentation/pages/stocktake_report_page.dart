@@ -6,6 +6,7 @@ import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
@@ -23,7 +24,11 @@ enum _Basis { cost, sale }
 /// + currency) and stat chips over a tree grid (medicine → units priced by the
 /// chosen basis). Values convert on the client from the base currency.
 class StocktakeReportPage extends ConsumerStatefulWidget {
-  const StocktakeReportPage({super.key});
+  const StocktakeReportPage({this.embedded = false, super.key});
+
+  /// داخل شاشة «الجرد» الموحّدة (تبويب «عرض الجرد»): بلا شريط عنوانٍ خاص —
+  /// العنوان والتبويب للشاشة الأم، وتبقى هنا أزرار التقرير وحدها.
+  final bool embedded;
 
   @override
   ConsumerState<StocktakeReportPage> createState() =>
@@ -67,24 +72,46 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
             base;
     final code = target?.code ?? '';
 
+    final actions = <Widget>[
+      ExcelExportButton(
+        onExport: () =>
+            exportStocktakeExcel(ref.read(stocktakeProvider).value),
+      ),
+      AppGridColumnsButton(managerGetter: () => _gridManager),
+      AppRefreshButton(
+        onRefresh: () => ref.refresh(stocktakeProvider.future),
+      ),
+    ];
+    final body = async.when(
+      loading: () => const LoadingState(),
+      error: (e, _) => ErrorState.fromError(
+        e,
+        onRetry: () => ref.invalidate(stocktakeProvider),
+      ),
+      data: (s) => _content(context, s, base, target, code, currencies),
+    );
+
+    if (widget.embedded) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: AppSpacing.sm),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: actions,
+            ),
+          ),
+          Expanded(child: body),
+        ],
+      );
+    }
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.stocktakeReport),
-        actions: [
-          AppGridColumnsButton(managerGetter: () => _gridManager),
-          AppRefreshButton(
-            onRefresh: () => ref.refresh(stocktakeProvider.future),
-          ),
-        ],
+        actions: actions,
       ),
-      body: async.when(
-        loading: () => const LoadingState(),
-        error: (e, _) => ErrorState.fromError(
-          e,
-          onRetry: () => ref.invalidate(stocktakeProvider),
-        ),
-        data: (s) => _content(context, s, base, target, code, currencies),
-      ),
+      body: body,
     );
   }
 

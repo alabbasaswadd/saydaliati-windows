@@ -13,8 +13,9 @@ import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 /// [Formatters.parse] عند القراءة — فالمرشِّح لا يُعاقب على لصقةٍ معقولة.
 ///
 /// `final` لا `const`: [RegExp] ليس تعبيراً ثابتاً في دارت.
-final numericInputFormatter =
-    FilteringTextInputFormatter.allow(RegExp('[0-9٠-٩۰-۹.٫,٬،]'));
+final numericInputFormatter = FilteringTextInputFormatter.allow(
+  RegExp('[0-9٠-٩۰-۹.٫,٬،]'),
+);
 
 /// حقل رقمي يُحرَّر **داخل خليّة الجدول**.
 ///

@@ -58,9 +58,8 @@ class _PosProductCardState extends State<PosProductCard> {
     final pos = context.pos;
     final enabled = widget.onTap != null;
     final level = PosStockLevel.of(widget.available);
-    final unit = widget.medicine.units
-        .where((u) => u.isDefault)
-        .firstOrNull ??
+    final unit =
+        widget.medicine.units.where((u) => u.isDefault).firstOrNull ??
         widget.medicine.units.firstOrNull;
 
     return MouseRegion(
@@ -114,7 +113,9 @@ class _PosProductCardState extends State<PosProductCard> {
                                 unit == null
                                     ? 'بلا سعر'
                                     : Formatters.money(
-                                        widget.price, widget.currencyCode),
+                                        widget.price,
+                                        widget.currencyCode,
+                                      ),
                                 style: unit == null
                                     ? pos.cardStock(PosStockLevel.out)
                                     : pos.cardPrice,

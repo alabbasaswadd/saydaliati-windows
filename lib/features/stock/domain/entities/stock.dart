@@ -50,7 +50,7 @@ class CreateStockInput {
       'expiryDate':
           (expiryDate ?? DateTime(now.year + 2, now.month, now.day))
               .toIso8601String(),
-      'dateReceived': (dateReceived ?? now).toIso8601String(),
+      'dateReceived': (dateReceived ?? now).toUtc().toIso8601String(),
       'bonusQuantity': bonusQuantity,
     };
   }

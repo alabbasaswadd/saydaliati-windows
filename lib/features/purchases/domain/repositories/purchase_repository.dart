@@ -13,6 +13,10 @@ abstract interface class PurchaseRepository {
   Future<Result<List<Purchase>>> getPurchases({int? limit, int? offset});
   Future<Result<Purchase>> getPurchase(String id);
 
+  /// فواتير أول المدة — قائمة مستقلّة على الخادم (`GET /OpeningBalance`)؛
+  /// [getPurchases] لا يُعيدها.
+  Future<Result<List<Purchase>>> getOpeningBalances({int? limit, int? offset});
+
   /// Deletes a purchase invoice (online). The backend reverses the stock it
   /// added (fails if some of it was already consumed) and its journal entry.
   Future<Result<void>> delete(String id);

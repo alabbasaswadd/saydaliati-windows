@@ -25,8 +25,7 @@ class PosTheme {
 
   ColorScheme get _scheme => _theme.colorScheme;
   TextTheme get _text => _theme.textTheme;
-  AppSemanticColors get _semantic =>
-      _theme.extension<AppSemanticColors>()!;
+  AppSemanticColors get _semantic => _theme.extension<AppSemanticColors>()!;
 
   // ── الأسطح ───────────────────────────────────────────────────────────────
 
@@ -97,25 +96,24 @@ class PosTheme {
   /// مربّع الأيقونة داخل الكرت — أبيضُ السطح بحدٍّ من لون الشركة، فيرتفع عن
   /// الكرت المصبوغ ويحمل لونه في آنٍ واحد.
   BoxDecoration cardIconBox(Color accent) => BoxDecoration(
-        color: _scheme.surface.withValues(alpha: 0.75),
-        borderRadius: AppRadius.brMd,
-        border: Border.all(color: accent.withValues(alpha: 0.20)),
-      );
+    color: _scheme.surface.withValues(alpha: 0.75),
+    borderRadius: AppRadius.brMd,
+    border: Border.all(color: accent.withValues(alpha: 0.20)),
+  );
 
   /// شريحة شركة في شريط التصفية.
   BoxDecoration manufacturerChip({
     required Color accent,
     required bool selected,
-  }) =>
-      BoxDecoration(
-        // المختارة مملوءة بلونها، وغيرها مُلمَّحة إليه فقط: الفارق بين
-        // «هذه هي» و«هذه متاحة» يجب أن يُرى قبل قراءة أي اسم.
-        color: selected ? accent : accent.withValues(alpha: 0.10),
-        borderRadius: AppPosSizes.chipRadius,
-        border: Border.all(
-          color: selected ? accent : accent.withValues(alpha: 0.28),
-        ),
-      );
+  }) => BoxDecoration(
+    // المختارة مملوءة بلونها، وغيرها مُلمَّحة إليه فقط: الفارق بين
+    // «هذه هي» و«هذه متاحة» يجب أن يُرى قبل قراءة أي اسم.
+    color: selected ? accent : accent.withValues(alpha: 0.10),
+    borderRadius: AppPosSizes.chipRadius,
+    border: Border.all(
+      color: selected ? accent : accent.withValues(alpha: 0.28),
+    ),
+  );
 
   /// نصّ شريحة الشركة.
   TextStyle? chipLabel({required Color accent, required bool selected}) =>
@@ -126,33 +124,33 @@ class PosTheme {
 
   /// حقل تحرير داخل سطر الفاتورة — حدّ شعري يشتدّ عند التركيز.
   BoxDecoration inlineFieldDecoration({bool focused = false}) => BoxDecoration(
-        color: _scheme.surface,
-        borderRadius: AppRadius.brXs,
-        border: Border.all(
-          color: focused ? _scheme.primary : hairline,
-          width: focused ? 1.4 : 1,
-        ),
-      );
+    color: _scheme.surface,
+    borderRadius: AppRadius.brXs,
+    border: Border.all(
+      color: focused ? _scheme.primary : hairline,
+      width: focused ? 1.4 : 1,
+    ),
+  );
 
   /// زرّا الكمية (−/+).
   BoxDecoration get stepperDecoration => BoxDecoration(
-        color: _scheme.primary.withValues(alpha: 0.08),
-        borderRadius: AppRadius.brXs,
-      );
+    color: _scheme.primary.withValues(alpha: 0.08),
+    borderRadius: AppRadius.brXs,
+  );
 
   // ── الخطوط ───────────────────────────────────────────────────────────────
 
   /// رأس عمود في جدول الفاتورة.
   TextStyle? get columnHeader => _text.labelSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: _semantic.textSecondary,
-      );
+    fontWeight: FontWeight.w600,
+    color: _semantic.textSecondary,
+  );
 
   /// اسم المادة في السطر — عريض: هو ما تبحث عنه العين في عمودٍ من الأرقام.
   TextStyle? get lineTitle => _text.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: _scheme.onSurface,
-      );
+    fontWeight: FontWeight.w700,
+    color: _scheme.onSurface,
+  );
 
   /// الوحدة تحت الاسم.
   TextStyle? get lineSubtitle =>
@@ -160,9 +158,9 @@ class PosTheme {
 
   /// قيمة محسوبة داخل السطر (الإجمالي).
   TextStyle? get lineValue => _text.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: _scheme.onSurface,
-      );
+    fontWeight: FontWeight.w600,
+    color: _scheme.onSurface,
+  );
 
   /// نصّ داخل حقل تحرير.
   TextStyle? get inlineFieldText =>
@@ -174,9 +172,9 @@ class PosTheme {
 
   /// الخصم تحت اسم المادة في السطر.
   TextStyle? get lineDiscount => _text.labelSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: discountColor,
-      );
+    fontWeight: FontWeight.w600,
+    color: discountColor,
+  );
 
   /// تسمية سطر في كتلة الملخّص.
   TextStyle? get summaryLabel =>
@@ -184,44 +182,44 @@ class PosTheme {
 
   /// قيمة سطر عادي في الملخّص.
   TextStyle? get summaryValue => _text.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: _scheme.onSurface,
-      );
+    fontWeight: FontWeight.w600,
+    color: _scheme.onSurface,
+  );
 
   /// المبلغ الصافي — الرقم الذي تقع عليه العين أولاً، فيأخذ وحده لون التمييز
   /// والحجم الأكبر. تمييزُ كل سطور الملخّص كان يساوي تمييزَ لا شيء.
   TextStyle? get netTotalLabel => _text.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: _scheme.onSurface,
-      );
+    fontWeight: FontWeight.w700,
+    color: _scheme.onSurface,
+  );
 
   TextStyle? get netTotalValue => _text.titleMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: _scheme.primary,
-      );
+    fontWeight: FontWeight.w700,
+    color: _scheme.primary,
+  );
 
   /// اسم الدواء على الكرت — عريض: هو المعلومة الوحيدة التي يُمسَح الكرت
   /// بحثاً عنها، والسعرُ والمتاح يُقرآن بعد أن تقع العين عليه.
   TextStyle? get cardTitle => _text.bodyMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: _scheme.onSurface,
-      );
+    fontWeight: FontWeight.w700,
+    color: _scheme.onSurface,
+  );
 
   /// سعر الدواء على الكرت.
   TextStyle? get cardPrice => _text.labelLarge?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: _scheme.primary,
-      );
+    fontWeight: FontWeight.w700,
+    color: _scheme.primary,
+  );
 
   /// المخزون المتاح على الكرت — لونه يحمل الحالة: كافٍ/منخفض/نافد.
   TextStyle? cardStock(PosStockLevel level) => _text.labelSmall?.copyWith(
-        fontWeight: FontWeight.w600,
-        color: switch (level) {
-          PosStockLevel.ok => _semantic.textSecondary,
-          PosStockLevel.low => _semantic.warning,
-          PosStockLevel.out => _scheme.error,
-        },
-      );
+    fontWeight: FontWeight.w600,
+    color: switch (level) {
+      PosStockLevel.ok => _semantic.textSecondary,
+      PosStockLevel.low => _semantic.warning,
+      PosStockLevel.out => _scheme.error,
+    },
+  );
 }
 
 /// لونُ تمييزٍ لكل شركة مصنِّعة.

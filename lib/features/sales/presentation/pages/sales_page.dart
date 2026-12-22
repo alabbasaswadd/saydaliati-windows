@@ -916,7 +916,7 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
   /// the catalog by id). Amounts are stored in base → edit in the base currency.
   void _prefillFromSale(Sale sale, List<Medicine> catalog) {
     _prefilled = true;
-    _saleDate = sale.saleDate;
+    _saleDate = sale.saleDate.toLocal();
     _customerId = sale.customerId.isNotEmpty ? sale.customerId : null;
     _currencyId = null; // base
     _payMethod = sale.paymentMethod;
@@ -944,7 +944,8 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
   void _prefillFromPayload(Map<String, dynamic> payload, List<Medicine> catalog) {
     _prefilled = true;
     _saleDate =
-        DateTime.tryParse('${payload['saleDate'] ?? ''}') ?? DateTime.now();
+        DateTime.tryParse('${payload['saleDate'] ?? ''}')?.toLocal() ??
+            DateTime.now();
     final cust = payload['customerId'] as String?;
     _customerId = (cust != null && cust.isNotEmpty) ? cust : null;
     _currencyId = null; // amounts are stored in base
@@ -2172,11 +2173,10 @@ class _AddStockDialogState extends State<_AddStockDialog> {
           Text('سعر الكلفة = سعر الشراء بالعملة الأساسية',
               style: theme.textTheme.labelSmall?.copyWith(color: theme.hintColor)),
           const SizedBox(height: AppSpacing.sm),
-          AppDatePicker(
+          AppDatePicker.expiry(
             label: 'تاريخ الصلاحية',
             value: _expiry,
             isRequired: true,
-            firstDate: DateTime.now(),
             onChanged: (d) => setState(() => _expiry = d),
           ),
         ],

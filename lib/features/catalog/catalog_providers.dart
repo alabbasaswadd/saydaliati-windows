@@ -1,3 +1,4 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/providers/core_providers.dart';
@@ -5,6 +6,7 @@ import 'package:saydaliati/features/catalog/data/catalog_local_data_source.dart'
 import 'package:saydaliati/features/catalog/data/catalog_remote_data_source.dart';
 import 'package:saydaliati/features/catalog/data/catalog_sync_service.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/price_change_period.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 
 part 'catalog_providers.g.dart';
@@ -165,3 +167,21 @@ Future<({int added, int total})?> catalogAddedProgress(Ref ref) async {
   }
   return (added: added, total: total);
 }
+
+/// عدد الأدوية التي تغيّر سعرها اليوم (تغيّر سعر فقط، لا الأصناف الجديدة) —
+/// لبطاقة الرئيسية كما في الموبايل. `limit: 1` لأن المطلوب `totalCount` لا
+/// الصفوف. يُعيد `null` بلا اتصال: البطاقة تقول «—» لا صفراً كاذباً.
+final priceChangedTodayCountProvider = FutureProvider<int?>((ref) async {
+  final today = PriceChangePeriod.today();
+  try {
+    final page = await ref.watch(catalogRemoteDataSourceProvider).priceChanges(
+          changeType: 2,
+          fromUtcIso: today.fromUtcIso,
+          toUtcIso: today.toUtcIso,
+          limit: 1,
+        );
+    return page.totalCount;
+  } catch (_) {
+    return null;
+  }
+});

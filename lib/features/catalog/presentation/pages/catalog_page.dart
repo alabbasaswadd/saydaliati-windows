@@ -6,6 +6,7 @@ import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/presentation/catalog_bulk_add_dialog.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
@@ -59,20 +60,26 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   /// from the last pull); otherwise tells the user how long remains.
   Future<void> _updateLocal() async {
     final svc = ref.read(catalogSyncServiceProvider);
-    final messenger = ScaffoldMessenger.of(context);
     if (await svc.needsUpdate()) {
-      messenger.showSnackBar(const SnackBar(content: Text('جارٍ تحديث الكاتلوغ محلياً…')));
-      await svc.sync(force: true);
+      if (!mounted) return;
+      AppSnackbar.info(context, 'جارٍ تحديث الكاتلوغ محلياً…');
+      try {
+        await svc.sync(force: true);
+      } catch (e) {
+        if (mounted) AppSnackbar.error(context, 'تعذّر تحديث الكاتلوغ محلياً');
+        return;
+      }
       if (!mounted) return;
       ref.invalidate(catalogSearchProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('تم تحديث الكاتلوغ محلياً')));
+      AppSnackbar.success(context, 'تم تحديث الكاتلوغ محلياً');
     } else {
       final rem = await svc.remainingThrottle();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text('التحديث المحلي متاح كل 6 ساعات — جرّب بعد '
-            '${rem.inHours}س ${rem.inMinutes % 60}د'),
-      ));
+      AppSnackbar.info(
+        context,
+        'التحديث المحلي متاح كل 6 ساعات — جرّب بعد '
+        '${rem.inHours}س ${rem.inMinutes % 60}د',
+      );
     }
   }
 
@@ -107,6 +114,19 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
         appBar: AppBar(
           title: const Text('الكاتلوغ العام'),
           actions: [
+            // تصفّح الكاتلوغ بالشركة — كان مخبّأً في شاشة «الشركات المصنعة».
+            IconButton(
+              tooltip: 'تصفّح حسب الشركة',
+              icon: const Icon(Icons.factory_outlined),
+              onPressed: () => Navigator.of(context).push(
+                MaterialPageRoute<void>(
+                  builder: (_) => Scaffold(
+                    appBar: AppBar(title: const Text('شركات الكاتلوغ')),
+                    body: const CatalogCompaniesTab(),
+                  ),
+                ),
+              ),
+            ),
             IconButton(
               tooltip: 'مزامنة أسعار أدويتي',
               icon: const Icon(Icons.price_change_outlined),
@@ -309,6 +329,19 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   /// دورانَ تحميل مكانَ الأيقونة.
   final Set<String> _quickAdding = {};
 
+  /// عدد الصفوف المحدَّدة للإضافة الجماعية.
+  int _checkedCount = 0;
+
+  Future<void> _bulkAdd(Map<String, CatalogItem> byId) async {
+    final rows = _manager?.checkedRows ?? const [];
+    final items = [for (final r in rows) ?byId[r.cells[_fId]?.value]];
+    if (items.isEmpty) return;
+    final saved = await showCatalogBulkAddDialog(context, items);
+    if (!saved || !mounted) return;
+    _manager?.toggleAllRowChecked(false);
+    setState(() => _checkedCount = 0);
+  }
+
   void _openDetail(CatalogItem item) {
     Navigator.of(context).push(MaterialPageRoute<void>(
         builder: (_) => CatalogDetailPage(item: item)));
@@ -391,9 +424,34 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Align(
-            alignment: AlignmentDirectional.centerEnd,
-            child: AppGridColumnsButton(managerGetter: () => _manager),
+          Row(
+            children: [
+              // الإضافة الجماعية: تُحدَّد الصفوف بمربّعات عمود الاسم.
+              if (_checkedCount > 0) ...[
+                Text('محدَّد: ${Formatters.integer(_checkedCount)}',
+                    style: Theme.of(context).textTheme.labelLarge),
+                const SizedBox(width: AppSpacing.sm),
+                FilledButton.icon(
+                  onPressed: () => _bulkAdd(byId),
+                  icon: const Icon(Icons.playlist_add, size: 18),
+                  label: const Text('إضافة المحدد إلى أدويتي'),
+                ),
+                TextButton(
+                  onPressed: () {
+                    _manager?.toggleAllRowChecked(false);
+                    setState(() => _checkedCount = 0);
+                  },
+                  child: const Text('إلغاء التحديد'),
+                ),
+              ] else
+                Text('حدّد أصنافاً لإضافتها دفعةً واحدة',
+                    style: Theme.of(context)
+                        .textTheme
+                        .bodySmall
+                        ?.copyWith(color: Theme.of(context).hintColor)),
+              const Spacer(),
+              AppGridColumnsButton(managerGetter: () => _manager),
+            ],
           ),
           Expanded(
             child: AppGrid(
@@ -409,7 +467,17 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
                   Object.hashAllUnordered(myNameKeys))),
               columns: _columns(byId, myBarcodes, myNameKeys),
               rows: [for (final it in widget.items) _row(it)],
-              onLoaded: (m) => _manager = m,
+              onLoaded: (m) {
+                _manager = m;
+                // شبكةٌ جديدة (بحث آخر) تبدأ بلا تحديد.
+                if (_checkedCount != 0) {
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (mounted) setState(() => _checkedCount = 0);
+                  });
+                }
+              },
+              onRowChecked: (_) => setState(() =>
+                  _checkedCount = _manager?.checkedRows.length ?? 0),
               onRowDoubleTap: (e) {
                 final item = byId[e.row.cells[_fId]?.value];
                 if (item != null) _openDetail(item);
@@ -424,7 +492,8 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   List<TrinaColumn> _columns(Map<String, CatalogItem> byId,
       Set<String> myBarcodes, Set<String> myNameKeys) {
     return [
-      appGridTextColumn('الاسم', _fName, width: 220, renderer: (ctx) {
+      appGridTextColumn('الاسم', _fName,
+          width: 250, enableRowChecked: true, renderer: (ctx) {
         final item = byId[ctx.row.cells[_fId]?.value];
         final name = ctx.cell.value?.toString() ?? '';
         final added = item != null &&

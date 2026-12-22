@@ -81,7 +81,7 @@ class _ExpenseFormDialogState extends ConsumerState<_ExpenseFormDialog> {
     final existing = widget.existing;
     _categoryId = existing?.categoryId ??
         (widget.categories.isNotEmpty ? widget.categories.first.id : null);
-    _spentOn = existing?.spentOn ?? DateTime.now();
+    _spentOn = existing?.spentOn.toLocal() ?? DateTime.now();
     _paymentAccountId = existing?.paymentAccountId;
   }
 

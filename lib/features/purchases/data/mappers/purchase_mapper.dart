@@ -7,6 +7,8 @@ extension PurchaseDtoMapper on PurchaseDto {
         invoiceNumber: invoiceNumber ?? 0,
         purchaseDate: purchaseDate ?? DateTime.now(),
         supplierName: supplierName ?? '',
+        supplierId: supplierId ?? '',
+        paymentMethod: paymentMethod ?? 1,
         totalAmount: (totalAmount ?? 0).toDouble(),
         discountAmount: (discountAmount ?? 0).toDouble(),
         paymentAccountId: paymentAccountId ?? '',

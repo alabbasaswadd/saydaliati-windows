@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
-import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
@@ -63,10 +62,6 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   /// الشركة يريد البقاء فيها بعد مسح البحث، ومَن قفز إليها بالبحث يريد
   /// العودة إلى «الكل» حين يمسحه — وإلا بقي حبيسَ شركةٍ لم يخترها.
   bool _autoSelected = false;
-
-  /// آخر باركودٍ فُحِص في الكاتلوغ — يمنع إعادة الفحص عند كل إعادة بناء،
-  /// وعند حذف حرفٍ ثمّ إعادته.
-  String? _probedBarcode;
 
   @override
   Widget build(BuildContext context) {
@@ -192,10 +187,9 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     final catalog = ref.read(medicineCatalogProvider).value;
     if (catalog == null) return;
 
-    // مسحٌ لم يُصب أدويتي: يُبحَث عنه في الكاتلوغ العام تلقائياً. هذا هو
-    // سلوك الصندوق — مَن مسح علبةً يحمل العلبة بيده، ولا ينبغي أن يُطالَب
-    // بفتح شاشةٍ أخرى ليعرف أن الدواء معروفٌ أصلاً.
-    unawaited(_probeCatalogByBarcode(query, catalog));
+    // مسحٌ لم يُصب أدويتي لا يفتح نافذةً من تلقائه: كانت «هذا الدواء ليس في
+    // مخزونك» تقفز مع كل علبةٍ غير مسجَّلة وتقطع البيع. النتيجة الفارغة
+    // تقول ذلك في مكانها، وزرّ «ابحث في الكاتلوغ العام» تحتها لمن أراده.
 
     final target = _bestMatchManufacturer(catalog, query);
     // لا مطابقة، أو مطابقةٌ بلا شركة، أو الشركة مفتوحةٌ أصلاً: لا انتقال.
@@ -205,29 +199,6 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     _select(target, manufacturers, byUser: false);
   }
 
-  /// يبدو [query] باركوداً؟ أرقامٌ خالصة بطول ستّة فأكثر.
-  ///
-  /// الشرط يمنع أن يُفسَّر بحثٌ باسمٍ قصير أو برقم تركيزٍ («500») مسحاً
-  /// بالماسح، فتُفتَح نافذةٌ لم يطلبها أحد في منتصف الكتابة.
-  static bool _looksLikeBarcode(String query) =>
-      query.length >= 6 && RegExp(r'^\d+$').hasMatch(query);
-
-  /// يفحص الكاتلوغ العام بباركودٍ لم تطابقه أدويتي.
-  Future<void> _probeCatalogByBarcode(
-    String query,
-    List<Medicine> myMedicines,
-  ) async {
-    if (!_looksLikeBarcode(query)) return;
-    if (_probedBarcode == query) return;
-    // موجودٌ عندي فعلاً: لا شأن للكاتلوغ به.
-    if (myMedicines.findByBarcode(query) != null) return;
-
-    _probedBarcode = query;
-    final item =
-        await ref.read(catalogLocalDataSourceProvider).byBarcode(query);
-    if (!mounted || item == null) return;
-    await widget.onImport(query: query, barcode: query);
-  }
 
   /// شركةُ أفضل دواءٍ مطابق — أو `null` إن لم يُطابق شيء.
   ///
@@ -242,8 +213,11 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     for (final m in catalog) {
       if (m.barcode.trim() == query) return _manufacturerOf(m);
 
-      final names = [m.displayName, m.brandName, m.genericName]
-          .map((n) => n.toLowerCase());
+      final names = [
+        m.displayName,
+        m.brandName,
+        m.genericName,
+      ].map((n) => n.toLowerCase());
       if (startsWith == null && names.any((n) => n.startsWith(q))) {
         startsWith = m;
       } else if (contains == null && names.any((n) => n.contains(q))) {
@@ -365,16 +339,19 @@ class _EmptyWithCatalogAction extends StatelessWidget {
                 ? 'لا توجد أدوية في مخزونك بعد'
                 : 'لا دواء في مخزونك باسم «$query»',
             textAlign: TextAlign.center,
-            style:
-                theme.textTheme.bodyMedium?.copyWith(color: semantic.textSecondary),
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: semantic.textSecondary,
+            ),
           ),
           AppSpacing.vLg,
           SizedBox(
             height: AppSizes.buttonHeightSm,
             child: FilledButton.tonalIcon(
               onPressed: onSearchCatalog,
-              icon: const Icon(Icons.library_books_outlined,
-                  size: AppSizes.iconSm),
+              icon: const Icon(
+                Icons.library_books_outlined,
+                size: AppSizes.iconSm,
+              ),
               label: const Text('ابحث في الكاتلوغ العام'),
             ),
           ),

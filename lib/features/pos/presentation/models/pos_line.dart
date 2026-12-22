@@ -14,11 +14,11 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 /// [dispose] واجبٌ على المالك عند حذف السطر أو التخلّص من الشاشة.
 class PosLine {
   PosLine({required this.medicine, required this.unit, required double price})
-      : quantity = 1,
-        unitPrice = price,
-        discount = 0,
-        qtyController = TextEditingController(text: Formatters.qty(1)),
-        priceController = TextEditingController(text: Formatters.editable(price));
+    : quantity = 1,
+      unitPrice = price,
+      discount = 0,
+      qtyController = TextEditingController(text: Formatters.qty(1)),
+      priceController = TextEditingController(text: Formatters.editable(price));
 
   final Medicine medicine;
   final MedicineUnit unit;

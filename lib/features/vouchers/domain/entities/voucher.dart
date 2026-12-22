@@ -109,7 +109,7 @@ class UpdateVoucherInput {
 
   Map<String, dynamic> toJson() => {
         'id': id,
-        'date': date.toIso8601String(),
+        'date': date.toUtc().toIso8601String(),
         'description': description,
         'totalDepit': amount,
         'totalCredit': amount,
@@ -158,7 +158,7 @@ class CreateVoucherInput {
   final String? currencyId;
 
   Map<String, dynamic> toJson() => {
-        'date': date.toIso8601String(),
+        'date': date.toUtc().toIso8601String(),
         'description': description,
         'totalDepit': amount,
         'totalCredit': amount,

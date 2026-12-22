@@ -9,6 +9,7 @@ import 'package:saydaliati/features/currencies/presentation/providers/currencies
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/sales/presentation/providers/sales_provider.dart';
@@ -66,7 +67,13 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
 
     return ReportScaffold(
       title: AppStrings.inventoryReport,
-      actions: [AppGridColumnsButton(managerGetter: () => _gridManager)],
+      actions: [
+        ExcelExportButton(
+          onExport: () =>
+              exportInventoryExcel(ref.read(inventoryReportProvider).value),
+        ),
+        AppGridColumnsButton(managerGetter: () => _gridManager),
+      ],
       onRefresh: () => ref.refresh(inventoryReportProvider.future),
       body: async.when(
         loading: () => const LoadingState(),
@@ -328,7 +335,7 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
           value: onlyBatch == null
               ? ''
               : (onlyBatch.expiryDate != null
-                  ? _ymd(onlyBatch.expiryDate!)
+                  ? Formatters.expiry(onlyBatch.expiryDate!)
                   : AppStrings.notSet)),
       _fDaysLeft: TrinaCell(value: onlyBatch?.daysLeft ?? ''),
       _fValue: TrinaCell(value: conv(it.stockValue)),
@@ -375,17 +382,12 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
         _fCost: TrinaCell(value: conv(b.purchasePrice)),
         _fWarehouse: TrinaCell(value: b.warehouseName),
         _fExpiry: TrinaCell(
-            value: b.expiryDate != null ? _ymd(b.expiryDate!) : AppStrings.notSet),
+            value: b.expiryDate != null ? Formatters.expiry(b.expiryDate!) : AppStrings.notSet),
         _fDaysLeft: TrinaCell(value: b.daysLeft ?? ''),
         _fValue: TrinaCell(value: conv(b.batchValue)),
         _fLow: TrinaCell(value: ''),
       },
     );
-  }
-
-  static String _ymd(DateTime d) {
-    final l = d.toLocal();
-    return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 
   /// يفتح حوار التسوية لدفعة بعينها، ويُحدِّث التقرير بعد نجاحه — الكمية

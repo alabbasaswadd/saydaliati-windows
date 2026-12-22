@@ -18,8 +18,8 @@ class MedicineBatch {
             : DateTime.tryParse(json['expiryDate'] as String),
       );
 
-  /// e.g. "2027-12-01".
+  /// صلاحية الدفعة شهراً وسنة، مثل "12/2027".
   String get expiryLabel => expiryDate == null
       ? '—'
-      : '${expiryDate!.year}-${expiryDate!.month.toString().padLeft(2, '0')}-${expiryDate!.day.toString().padLeft(2, '0')}';
+      : '${expiryDate!.month.toString().padLeft(2, '0')}/${expiryDate!.year}';
 }

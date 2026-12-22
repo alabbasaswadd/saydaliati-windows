@@ -11,7 +11,8 @@ class SaleReturnableLine {
     required this.originalQuantity,
     required this.returnedQuantity,
     required this.remainingQuantity,
-  });
+    double? netUnitPrice,
+  }) : netUnitPrice = netUnitPrice ?? unitPrice;
 
   final String saleItemId;
   final String medicineId;
@@ -19,9 +20,16 @@ class SaleReturnableLine {
   final String unitId;
   final String unitName;
   final double unitPrice;
+
+  /// صافي الوحدة الذي يُسعَّر به المرتجع على الخادم — بعد حسم السطر ونصيبه
+  /// من حسم الفاتورة. خادمٌ أقدم لا يرسله فيُرجَع إلى [unitPrice].
+  final double netUnitPrice;
   final double originalQuantity;
   final double returnedQuantity;
   final double remainingQuantity;
+
+  /// القيمة التي تُقيَّد لإرجاع [quantity].
+  double refundFor(double quantity) => quantity * netUnitPrice;
 }
 
 /// The request payload for `POST pharmacy-api/SaleReturn` — a partial, documented

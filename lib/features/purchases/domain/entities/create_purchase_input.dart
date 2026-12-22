@@ -56,7 +56,7 @@ class CreatePurchaseInput {
         'warehouseId': warehouseId,
         'paymentMethod': paymentMethod.wire,
         'note': note,
-        'purchaseDate': purchaseDate.toIso8601String(),
+        'purchaseDate': purchaseDate.toUtc().toIso8601String(),
         'totalAmount': totalAmount,
         'discountAmount': discountAmount,
         'paymentAccountId': paymentAccountId,
@@ -72,7 +72,7 @@ class CreatePurchaseInput {
   Map<String, dynamic> toUpdateJson(String id) => {
         'supplierId': supplierId,
         'userId': null,
-        'purchaseDate': purchaseDate.toIso8601String(),
+        'purchaseDate': purchaseDate.toUtc().toIso8601String(),
         'totalAmount': totalAmount,
         'discountAmount': discountAmount,
         'paymentAccountId': paymentAccountId,

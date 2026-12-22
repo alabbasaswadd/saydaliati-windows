@@ -99,7 +99,8 @@ class _PosPageState extends ConsumerState<PosPage> {
       final ok = await showConfirmationDialog(
         context,
         title: 'إغلاق الفاتورة',
-        message: 'فاتورة «${_tabs[index].title}» فيها أصناف لم تُحفَظ. '
+        message:
+            'فاتورة «${_tabs[index].title}» فيها أصناف لم تُحفَظ. '
             'إغلاقها يمحوها. متابعة؟',
         confirmLabel: 'إغلاق',
       );
@@ -211,7 +212,8 @@ class _PosPageState extends ConsumerState<PosPage> {
   /// الألسنة — أيُّ فاتورةٍ كانت ستُسعّره لو تبع عملتها؟ التحويل يحدث **عند
   /// الإضافة** داخل اللسان نفسه.
   double _catalogPriceOf(Medicine medicine) {
-    final unit = medicine.units.where((u) => u.isDefault).firstOrNull ??
+    final unit =
+        medicine.units.where((u) => u.isDefault).firstOrNull ??
         medicine.units.firstOrNull;
     return unit?.salePrice ?? 0;
   }
@@ -226,16 +228,16 @@ class _PosPageState extends ConsumerState<PosPage> {
     return LayoutBuilder(
       builder: (context, constraints) {
         final available = constraints.maxWidth;
-        // الحدود نسبية إلا الأدنى: دون [invoiceMinWidth] تُقصّ أعمدة الجدول
-        // مهما اتّسعت الشاشة، فالنسبة وحدها لا تكفي على شاشةٍ ضيّقة.
-        final minW = available * AppPosSizes.invoiceDefaultFraction <
-                AppPosSizes.invoiceMinWidth
+        // الحدود كلّها نسبية. [invoiceMinWidth] حدٌّ مفضَّل لا مفروض: في
+        // نافذةٍ واسعة يمنع أعمدة الجدول من الانضغاط، وفي نافذةٍ مصغَّرة لا
+        // يتجاوز نصفها — وإلا أكل لوحة الأدوية كلّها وانكسر شريطها.
+        final preferredMin = available * AppPosSizes.invoiceDefaultFraction;
+        final floor = AppPosSizes.invoiceMinWidth < available * 0.5
             ? AppPosSizes.invoiceMinWidth
-            : available * AppPosSizes.invoiceDefaultFraction;
+            : available * 0.5;
+        final lo = preferredMin > floor ? preferredMin : floor;
         final maxW = available * AppPosSizes.invoiceMaxFraction;
-        // شاشةٌ أضيق من أن تسع الحدّين: الحدّ الأدنى يفوز، فالجدول يُقرأ.
-        final lo = minW < maxW ? minW : maxW;
-        final hi = minW < maxW ? maxW : minW;
+        final hi = maxW > lo ? maxW : lo;
         final invoiceW = (_invoiceWidth ?? lo).clamp(lo, hi);
 
         return Row(
@@ -260,9 +262,8 @@ class _PosPageState extends ConsumerState<PosPage> {
               ),
             ),
             _ResizeHandle(
-              onDrag: (dx) => setState(
-                () => _invoiceWidth = (invoiceW + dx).clamp(lo, hi),
-              ),
+              onDrag: (dx) =>
+                  setState(() => _invoiceWidth = (invoiceW + dx).clamp(lo, hi)),
             ),
             SizedBox(
               width: invoiceW,

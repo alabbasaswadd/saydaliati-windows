@@ -13,7 +13,7 @@ class CreateDamagedGoodsInput {
   final List<DamagedGoodsItemInput> items;
 
   Map<String, dynamic> toJson() => {
-        'date': date.toIso8601String(),
+        'date': date.toUtc().toIso8601String(),
         'note': note,
         'items': items.map((i) => i.toJson()).toList(),
       };

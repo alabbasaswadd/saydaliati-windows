@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:saydaliati/app/router/app_routes.dart';
+import 'package:saydaliati/app/shell/tabs/tabs_controller.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
@@ -9,6 +10,7 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/auth/presentation/widgets/migration_offer_dialog.dart';
+import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/dashboard/domain/entities/dashboard_summary.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/notifications/presentation/widgets/notification_bell.dart';
@@ -47,6 +49,7 @@ class HomePage extends ConsumerWidget {
             onRefresh: () {
               ref.invalidate(dashboardProvider);
               ref.invalidate(accountsListProvider);
+              ref.invalidate(priceChangedTodayCountProvider);
             },
           ),
           IconButton(
@@ -172,6 +175,21 @@ class _KpiRow extends StatelessWidget {
         icon: Icons.local_shipping_outlined,
         color: sem.info,
       ),
+      // كما في الموبايل: كم دواءً غيّرت النشرة سعره اليوم — والنقر يفتح
+      // «تغيّرات الأسعار» (تُفتح على اليوم أصلاً) بقائمتها وتصديرها.
+      Consumer(builder: (context, ref, _) {
+        final count = ref.watch(priceChangedTodayCountProvider).value;
+        return StatCard(
+          label: 'أدوية تغيّر سعرها اليوم',
+          value: count == null ? '—' : Formatters.integer(count),
+          icon: Icons.price_change_outlined,
+          color: (count ?? 0) > 0 ? sem.warning : null,
+          onTap: () {
+            ref.read(openTabsProvider.notifier).openWith(AppRoutes.priceChanges);
+            context.go(AppRoutes.priceChanges);
+          },
+        );
+      }),
       StatCard(
         label: AppStrings.dashTotalMedicines,
         value: Formatters.integer(summary.totalMedicines),

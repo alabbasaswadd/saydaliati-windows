@@ -15,7 +15,8 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Purchase {
 
- String get id; DateTime get purchaseDate; String get supplierName; double get totalAmount; double get discountAmount; int get invoiceNumber; String get paymentAccountId; List<PurchaseLine> get items;/// فاتورة أول المدة — مخزون افتتاحي بلا مورّد، مقيَّدة مقابل رأس المال.
+ String get id; DateTime get purchaseDate; String get supplierName; String get supplierId;/// طريقة الدفع (رقم السلك — راجع PaymentMethod.fromWire).
+ int get paymentMethod; double get totalAmount; double get discountAmount; int get invoiceNumber; String get paymentAccountId; List<PurchaseLine> get items;/// فاتورة أول المدة — مخزون افتتاحي بلا مورّد، مقيَّدة مقابل رأس المال.
  bool get isOpeningBalance;
 /// Create a copy of Purchase
 /// with the given fields replaced by the non-null parameter values.
@@ -28,20 +29,20 @@ $PurchaseCopyWith<Purchase> get copyWith => _$PurchaseCopyWithImpl<Purchase>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as Purchase;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Purchase&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.purchaseDate, _this.purchaseDate) || other.purchaseDate == _this.purchaseDate)&&(identical(other.supplierName, _this.supplierName) || other.supplierName == _this.supplierName)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&(identical(other.invoiceNumber, _this.invoiceNumber) || other.invoiceNumber == _this.invoiceNumber)&&(identical(other.paymentAccountId, _this.paymentAccountId) || other.paymentAccountId == _this.paymentAccountId)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.isOpeningBalance, _this.isOpeningBalance) || other.isOpeningBalance == _this.isOpeningBalance));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Purchase&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.purchaseDate, _this.purchaseDate) || other.purchaseDate == _this.purchaseDate)&&(identical(other.supplierName, _this.supplierName) || other.supplierName == _this.supplierName)&&(identical(other.supplierId, _this.supplierId) || other.supplierId == _this.supplierId)&&(identical(other.paymentMethod, _this.paymentMethod) || other.paymentMethod == _this.paymentMethod)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&(identical(other.invoiceNumber, _this.invoiceNumber) || other.invoiceNumber == _this.invoiceNumber)&&(identical(other.paymentAccountId, _this.paymentAccountId) || other.paymentAccountId == _this.paymentAccountId)&&const DeepCollectionEquality().equals(other.items, _this.items)&&(identical(other.isOpeningBalance, _this.isOpeningBalance) || other.isOpeningBalance == _this.isOpeningBalance));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Purchase;
-  return Object.hash(runtimeType,_this.id,_this.purchaseDate,_this.supplierName,_this.totalAmount,_this.discountAmount,_this.invoiceNumber,_this.paymentAccountId,const DeepCollectionEquality().hash(_this.items),_this.isOpeningBalance);
+  return Object.hash(runtimeType,_this.id,_this.purchaseDate,_this.supplierName,_this.supplierId,_this.paymentMethod,_this.totalAmount,_this.discountAmount,_this.invoiceNumber,_this.paymentAccountId,const DeepCollectionEquality().hash(_this.items),_this.isOpeningBalance);
 }
 
 @override
 String toString() {
   final _this = this as Purchase;
-  return 'Purchase(id: ${_this.id}, purchaseDate: ${_this.purchaseDate}, supplierName: ${_this.supplierName}, totalAmount: ${_this.totalAmount}, discountAmount: ${_this.discountAmount}, invoiceNumber: ${_this.invoiceNumber}, paymentAccountId: ${_this.paymentAccountId}, items: ${_this.items}, isOpeningBalance: ${_this.isOpeningBalance})';
+  return 'Purchase(id: ${_this.id}, purchaseDate: ${_this.purchaseDate}, supplierName: ${_this.supplierName}, supplierId: ${_this.supplierId}, paymentMethod: ${_this.paymentMethod}, totalAmount: ${_this.totalAmount}, discountAmount: ${_this.discountAmount}, invoiceNumber: ${_this.invoiceNumber}, paymentAccountId: ${_this.paymentAccountId}, items: ${_this.items}, isOpeningBalance: ${_this.isOpeningBalance})';
 }
 
 
@@ -52,7 +53,7 @@ abstract mixin class $PurchaseCopyWith<$Res>  {
   factory $PurchaseCopyWith(Purchase value, $Res Function(Purchase) _then) = _$PurchaseCopyWithImpl;
 @useResult
 $Res call({
- String id, DateTime purchaseDate, String supplierName, double totalAmount, double discountAmount, int invoiceNumber, String paymentAccountId, List<PurchaseLine> items, bool isOpeningBalance
+ String id, DateTime purchaseDate, String supplierName, String supplierId, int paymentMethod, double totalAmount, double discountAmount, int invoiceNumber, String paymentAccountId, List<PurchaseLine> items, bool isOpeningBalance
 });
 
 
@@ -69,12 +70,14 @@ class _$PurchaseCopyWithImpl<$Res>
 
 /// Create a copy of Purchase
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? purchaseDate = null,Object? supplierName = null,Object? totalAmount = null,Object? discountAmount = null,Object? invoiceNumber = null,Object? paymentAccountId = null,Object? items = null,Object? isOpeningBalance = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? purchaseDate = null,Object? supplierName = null,Object? supplierId = null,Object? paymentMethod = null,Object? totalAmount = null,Object? discountAmount = null,Object? invoiceNumber = null,Object? paymentAccountId = null,Object? items = null,Object? isOpeningBalance = null,}) {
   return _then(Purchase(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,purchaseDate: null == purchaseDate ? _self.purchaseDate : purchaseDate // ignore: cast_nullable_to_non_nullable
 as DateTime,supplierName: null == supplierName ? _self.supplierName : supplierName // ignore: cast_nullable_to_non_nullable
-as String,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
+as String,supplierId: null == supplierId ? _self.supplierId : supplierId // ignore: cast_nullable_to_non_nullable
+as String,paymentMethod: null == paymentMethod ? _self.paymentMethod : paymentMethod // ignore: cast_nullable_to_non_nullable
+as int,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
 as double,discountAmount: null == discountAmount ? _self.discountAmount : discountAmount // ignore: cast_nullable_to_non_nullable
 as double,invoiceNumber: null == invoiceNumber ? _self.invoiceNumber : invoiceNumber // ignore: cast_nullable_to_non_nullable
 as int,paymentAccountId: null == paymentAccountId ? _self.paymentAccountId : paymentAccountId // ignore: cast_nullable_to_non_nullable
@@ -165,10 +168,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime purchaseDate,  String supplierName,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime purchaseDate,  String supplierName,  String supplierId,  int paymentMethod,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Purchase() when $default != null:
-return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
+return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.supplierId,_that.paymentMethod,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
   return orElse();
 
 }
@@ -186,10 +189,10 @@ return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime purchaseDate,  String supplierName,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime purchaseDate,  String supplierName,  String supplierId,  int paymentMethod,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)  $default,) {final _that = this;
 switch (_that) {
 case _Purchase():
-return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
+return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.supplierId,_that.paymentMethod,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -206,10 +209,10 @@ return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime purchaseDate,  String supplierName,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime purchaseDate,  String supplierName,  String supplierId,  int paymentMethod,  double totalAmount,  double discountAmount,  int invoiceNumber,  String paymentAccountId,  List<PurchaseLine> items,  bool isOpeningBalance)?  $default,) {final _that = this;
 switch (_that) {
 case _Purchase() when $default != null:
-return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
+return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.supplierId,_that.paymentMethod,_that.totalAmount,_that.discountAmount,_that.invoiceNumber,_that.paymentAccountId,_that.items,_that.isOpeningBalance);case _:
   return null;
 
 }
@@ -221,12 +224,15 @@ return $default(_that.id,_that.purchaseDate,_that.supplierName,_that.totalAmount
 
 
 class _Purchase implements Purchase {
-  const _Purchase({required this.id, required this.purchaseDate, this.supplierName = '', required this.totalAmount, this.discountAmount = 0, this.invoiceNumber = 0, this.paymentAccountId = '',  List<PurchaseLine> items = const <PurchaseLine>[], this.isOpeningBalance = false}): _items = items;
+  const _Purchase({required this.id, required this.purchaseDate, this.supplierName = '', this.supplierId = '', this.paymentMethod = 1, required this.totalAmount, this.discountAmount = 0, this.invoiceNumber = 0, this.paymentAccountId = '',  List<PurchaseLine> items = const <PurchaseLine>[], this.isOpeningBalance = false}): _items = items;
   
 
 @override final  String id;
 @override final  DateTime purchaseDate;
 @override@JsonKey() final  String supplierName;
+@override@JsonKey() final  String supplierId;
+/// طريقة الدفع (رقم السلك — راجع PaymentMethod.fromWire).
+@override@JsonKey() final  int paymentMethod;
 @override final  double totalAmount;
 @override@JsonKey() final  double discountAmount;
 @override@JsonKey() final  int invoiceNumber;
@@ -251,18 +257,18 @@ _$PurchaseCopyWith<_Purchase> get copyWith => __$PurchaseCopyWithImpl<_Purchase>
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Purchase&&(identical(other.id, id) || other.id == id)&&(identical(other.purchaseDate, purchaseDate) || other.purchaseDate == purchaseDate)&&(identical(other.supplierName, supplierName) || other.supplierName == supplierName)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&(identical(other.invoiceNumber, invoiceNumber) || other.invoiceNumber == invoiceNumber)&&(identical(other.paymentAccountId, paymentAccountId) || other.paymentAccountId == paymentAccountId)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.isOpeningBalance, isOpeningBalance) || other.isOpeningBalance == isOpeningBalance));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Purchase&&(identical(other.id, id) || other.id == id)&&(identical(other.purchaseDate, purchaseDate) || other.purchaseDate == purchaseDate)&&(identical(other.supplierName, supplierName) || other.supplierName == supplierName)&&(identical(other.supplierId, supplierId) || other.supplierId == supplierId)&&(identical(other.paymentMethod, paymentMethod) || other.paymentMethod == paymentMethod)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&(identical(other.invoiceNumber, invoiceNumber) || other.invoiceNumber == invoiceNumber)&&(identical(other.paymentAccountId, paymentAccountId) || other.paymentAccountId == paymentAccountId)&&const DeepCollectionEquality().equals(other.items, _items)&&(identical(other.isOpeningBalance, isOpeningBalance) || other.isOpeningBalance == isOpeningBalance));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,purchaseDate,supplierName,totalAmount,discountAmount,invoiceNumber,paymentAccountId,const DeepCollectionEquality().hash(_items),isOpeningBalance);
+    return Object.hash(runtimeType,id,purchaseDate,supplierName,supplierId,paymentMethod,totalAmount,discountAmount,invoiceNumber,paymentAccountId,const DeepCollectionEquality().hash(_items),isOpeningBalance);
 }
 
 @override
 String toString() {
-    return 'Purchase(id: $id, purchaseDate: $purchaseDate, supplierName: $supplierName, totalAmount: $totalAmount, discountAmount: $discountAmount, invoiceNumber: $invoiceNumber, paymentAccountId: $paymentAccountId, items: $items, isOpeningBalance: $isOpeningBalance)';
+    return 'Purchase(id: $id, purchaseDate: $purchaseDate, supplierName: $supplierName, supplierId: $supplierId, paymentMethod: $paymentMethod, totalAmount: $totalAmount, discountAmount: $discountAmount, invoiceNumber: $invoiceNumber, paymentAccountId: $paymentAccountId, items: $items, isOpeningBalance: $isOpeningBalance)';
 }
 
 
@@ -273,7 +279,7 @@ abstract mixin class _$PurchaseCopyWith<$Res> implements $PurchaseCopyWith<$Res>
   factory _$PurchaseCopyWith(_Purchase value, $Res Function(_Purchase) _then) = __$PurchaseCopyWithImpl;
 @override @useResult
 $Res call({
- String id, DateTime purchaseDate, String supplierName, double totalAmount, double discountAmount, int invoiceNumber, String paymentAccountId, List<PurchaseLine> items, bool isOpeningBalance
+ String id, DateTime purchaseDate, String supplierName, String supplierId, int paymentMethod, double totalAmount, double discountAmount, int invoiceNumber, String paymentAccountId, List<PurchaseLine> items, bool isOpeningBalance
 });
 
 
@@ -290,12 +296,14 @@ class __$PurchaseCopyWithImpl<$Res>
 
 /// Create a copy of Purchase
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? purchaseDate = null,Object? supplierName = null,Object? totalAmount = null,Object? discountAmount = null,Object? invoiceNumber = null,Object? paymentAccountId = null,Object? items = null,Object? isOpeningBalance = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? purchaseDate = null,Object? supplierName = null,Object? supplierId = null,Object? paymentMethod = null,Object? totalAmount = null,Object? discountAmount = null,Object? invoiceNumber = null,Object? paymentAccountId = null,Object? items = null,Object? isOpeningBalance = null,}) {
   return _then(_Purchase(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,purchaseDate: null == purchaseDate ? _self.purchaseDate : purchaseDate // ignore: cast_nullable_to_non_nullable
 as DateTime,supplierName: null == supplierName ? _self.supplierName : supplierName // ignore: cast_nullable_to_non_nullable
-as String,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
+as String,supplierId: null == supplierId ? _self.supplierId : supplierId // ignore: cast_nullable_to_non_nullable
+as String,paymentMethod: null == paymentMethod ? _self.paymentMethod : paymentMethod // ignore: cast_nullable_to_non_nullable
+as int,totalAmount: null == totalAmount ? _self.totalAmount : totalAmount // ignore: cast_nullable_to_non_nullable
 as double,discountAmount: null == discountAmount ? _self.discountAmount : discountAmount // ignore: cast_nullable_to_non_nullable
 as double,invoiceNumber: null == invoiceNumber ? _self.invoiceNumber : invoiceNumber // ignore: cast_nullable_to_non_nullable
 as int,paymentAccountId: null == paymentAccountId ? _self.paymentAccountId : paymentAccountId // ignore: cast_nullable_to_non_nullable

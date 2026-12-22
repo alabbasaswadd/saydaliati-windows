@@ -51,7 +51,7 @@ class _VoucherFormDialogState extends ConsumerState<_VoucherFormDialog> {
   late final _amountController = TextEditingController(
       text: _amountTextForExisting(widget.existing));
 
-  late DateTime? _date = widget.existing?.date ?? DateTime.now();
+  late DateTime? _date = widget.existing?.date.toLocal() ?? DateTime.now();
   late String? _debitAccountId = widget.existing?.lines
       .where((l) => l.debit > 0)
       .map((l) => l.accountId)

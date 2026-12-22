@@ -65,8 +65,11 @@ class CatalogLocalDataSource {
   /// Exact offline barcode lookup (for scanning without network).
   Future<CatalogItem?> byBarcode(String barcode) async {
     final rows = await _cache.search(barcode);
+    final needle = barcode.trim();
     for (final m in rows) {
-      if ((m['barcode'] ?? '').toString() == barcode) {
+      // الصنف قد يحمل عدّة باركودات مفصولة بفواصل (عبوات مختلفة).
+      final tokens = (m['barcode'] ?? '').toString().split(',');
+      if (tokens.any((t) => t.trim() == needle)) {
         return CatalogItemDto.fromJson(m);
       }
     }

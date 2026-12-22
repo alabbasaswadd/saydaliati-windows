@@ -64,9 +64,7 @@ class PosInvoiceTabs extends StatelessWidget {
               behavior: const _DragWithMouseBehavior(),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.sm,
-                ),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
                 itemCount: tabs.length,
                 separatorBuilder: (_, _) => AppSpacing.gapXs,
                 itemBuilder: (_, i) {
@@ -75,8 +73,7 @@ class PosInvoiceTabs extends StatelessWidget {
                     info: tab,
                     selected: tab.id == activeId,
                     onTap: () => onSelect(tab.id),
-                    onClose:
-                        onClose == null ? null : () => onClose!(tab.id),
+                    onClose: onClose == null ? null : () => onClose!(tab.id),
                   );
                 },
               ),
@@ -146,11 +143,13 @@ class _TabState extends State<_Tab> {
               color: selected
                   ? pos.invoiceSurface
                   : (_hovered
-                      ? primary.withValues(alpha: 0.06)
-                      : Colors.transparent),
+                        ? primary.withValues(alpha: 0.06)
+                        : Colors.transparent),
               borderRadius: AppPosSizes.chipRadius,
               border: Border.all(
-                color: selected ? primary.withValues(alpha: 0.45) : pos.hairline,
+                color: selected
+                    ? primary.withValues(alpha: 0.45)
+                    : pos.hairline,
               ),
             ),
             child: Row(
@@ -173,7 +172,9 @@ class _TabState extends State<_Tab> {
                   widget.info.title,
                   style: theme.textTheme.labelLarge?.copyWith(
                     fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
-                    color: selected ? theme.colorScheme.onSurface : semantic.textSecondary,
+                    color: selected
+                        ? theme.colorScheme.onSurface
+                        : semantic.textSecondary,
                   ),
                 ),
                 AppSpacing.gapXs,
@@ -205,9 +206,9 @@ class _DragWithMouseBehavior extends MaterialScrollBehavior {
 
   @override
   Set<PointerDeviceKind> get dragDevices => const {
-        PointerDeviceKind.touch,
-        PointerDeviceKind.mouse,
-        PointerDeviceKind.trackpad,
-        PointerDeviceKind.stylus,
-      };
+    PointerDeviceKind.touch,
+    PointerDeviceKind.mouse,
+    PointerDeviceKind.trackpad,
+    PointerDeviceKind.stylus,
+  };
 }

@@ -76,6 +76,58 @@ Future<Medicine?> addCatalogItemWithOpeningQuantity({
 /// مخزون (وضع الكمية صفر في نقطة الكاتلوغ)، والثاني يُسجّل مخزوناً تملكه
 /// الصيدلية **مقابل رأس المال** لا مقابل مورّدٍ لم تشترِ منه. واستلامُه
 /// كفاتورة شراء كان يخترع فاتورةً لا وجود لها.
+/// سعر مبيع صنف الكاتلوغ بالعملة الأساسية — الكاتلوغ يُسعّر بعملته،
+/// والصيدلية تمسك دفاترها بعملةٍ واحدة.
+double catalogSalePriceInBase(WidgetRef ref, CatalogItem item) {
+  if (item.pricePublic <= 0 || item.currency.isEmpty) return item.pricePublic;
+  final base = ref.read(baseCurrencyProvider);
+  final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
+  final itemCurrency =
+      currencies.where((c) => c.code == item.currency).firstOrNull;
+  if (itemCurrency == null || base == null || itemCurrency.id == base.id) {
+    return item.pricePublic;
+  }
+  return convertToBase(item.pricePublic, base, itemCurrency);
+}
+
+/// يُنشئ دواء الصيدلية من صنف الكاتلوغ **بلا مخزون**، ويعيده جاهزاً لسطر
+/// فاتورة (بوحداته). الخادم يعيد استعمال الدواء إن كان مُضافاً من قبل،
+/// فلا تكرار.
+///
+/// الكمية صفرٌ عن قصد: تصل على سطر الفاتورة التي يُضاف إليها، فتُقيَّد
+/// (مقابل رأس المال أو المورّد) لا أن تظهر في المخزون بلا مستند.
+///
+/// يرمي عند رفض الخادم؛ ويعيد `null` إن لم يعُد الدواء بوحداتٍ يُسعَّر بها.
+Future<Medicine?> createMedicineFromCatalog({
+  required WidgetRef ref,
+  required CatalogItem item,
+  String? scannedBarcode,
+}) async {
+  final barcode = item.barcode.trim().isNotEmpty
+      ? item.barcode.trim()
+      : (scannedBarcode ?? '').trim();
+  final medicineId = await ref.read(catalogRemoteDataSourceProvider).addToStock(
+        catalogId: item.id,
+        quantity: 0,
+        purchasePrice: 0,
+        salePrice: catalogSalePriceInBase(ref, item),
+        barcode: barcode,
+      );
+
+  // سحبُ الدواء المُنشأ إلى الكاش حتى تُعرَف وحداته — سطرُ الفاتورة يحتاج
+  // واحدةً منها.
+  await ref.read(medicineCatalogProvider.notifier).insertNew(medicineId);
+
+  // شركةُ الدواء الجديد قد تكون جديدةً على الصيدلية — وقائمةُ الشركات
+  // مُبقاةٌ حيّة، فبلا إبطالٍ لا تظهر شريحتُها في نقطة البيع حتى إعادة
+  // التشغيل، ويبقى الدواء بلا لونٍ ولا تصفية.
+  ref.invalidate(manufacturersProvider);
+
+  return (ref.read(medicineCatalogProvider).value ?? const <Medicine>[])
+      .where((m) => m.id == medicineId)
+      .firstOrNull;
+}
+
 Future<Medicine?> _createWithOpeningBatches({
   required BuildContext context,
   required WidgetRef ref,
@@ -84,47 +136,18 @@ Future<Medicine?> _createWithOpeningBatches({
   String? scannedBarcode,
 }) async {
   final base = ref.read(baseCurrencyProvider);
-  final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
-
-  // الكاتلوغ يُسعّر بعملته، والصيدلية تمسك دفاترها بعملةٍ واحدة.
-  var salePrice = item.pricePublic;
-  if (item.pricePublic > 0 && item.currency.isNotEmpty) {
-    final itemCurrency =
-        currencies.where((c) => c.code == item.currency).firstOrNull;
-    if (itemCurrency != null && base != null && itemCurrency.id != base.id) {
-      salePrice = convertToBase(item.pricePublic, base, itemCurrency);
-    }
-  }
+  final salePrice = catalogSalePriceInBase(ref, item);
 
   final barcode = item.barcode.trim().isNotEmpty
       ? item.barcode.trim()
       : (scannedBarcode ?? '').trim();
 
   try {
-    final medicineId =
-        await ref.read(catalogRemoteDataSourceProvider).addToStock(
-              catalogId: item.id,
-              // صفرٌ عن قصد: الكميات تصل أدناه فاتورةَ أوّل مدّة بدفعاتها
-              // وتواريخها، فتُقيَّد لا أن تظهر فحسب. والخادم لا يشترط
-              // تاريخاً لتسجيلٍ بكمية صفر.
-              quantity: 0,
-              purchasePrice: 0,
-              salePrice: salePrice,
-              barcode: barcode,
-            );
-
-    // سحبُ الدواء المُنشأ إلى الكاش حتى تُعرَف وحداته — سطرُ الفاتورة يحتاج
-    // واحدةً منها.
-    await ref.read(medicineCatalogProvider.notifier).insertNew(medicineId);
-    final created =
-        (ref.read(medicineCatalogProvider).value ?? const <Medicine>[])
-            .where((m) => m.id == medicineId)
-            .firstOrNull;
-
-    // شركةُ الدواء الجديد قد تكون جديدةً على الصيدلية — وقائمةُ الشركات
-    // مُبقاةٌ حيّة، فبلا إبطالٍ لا تظهر شريحتُها في نقطة البيع حتى إعادة
-    // التشغيل، ويبقى الدواء بلا لونٍ ولا تصفية.
-    ref.invalidate(manufacturersProvider);
+    final created = await createMedicineFromCatalog(
+      ref: ref,
+      item: item,
+      scannedBarcode: scannedBarcode,
+    );
 
     final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
     if (created == null ||
@@ -195,12 +218,13 @@ Future<Medicine?> _createWithOpeningBatches({
           ..invalidate(stockListProvider)
           ..invalidate(inventoryReportProvider)
           ..invalidate(purchasesListProvider)
+          ..invalidate(openingBalancesListProvider)
           ..invalidate(dashboardProvider);
         // إعادة قراءةٍ حتى يعرف السطرُ الذي سيُضاف للتوّ كميّتَه الجديدة.
-        await ref.read(medicineCatalogProvider.notifier).insertNew(medicineId);
+        await ref.read(medicineCatalogProvider.notifier).insertNew(created.id);
         outcome =
             (ref.read(medicineCatalogProvider).value ?? const <Medicine>[])
-                    .where((m) => m.id == medicineId)
+                    .where((m) => m.id == created.id)
                     .firstOrNull ??
                 created;
         if (context.mounted) {

@@ -21,6 +21,17 @@ class PurchaseRemoteDataSource {
     return list.whereType<Map<String, dynamic>>().toList();
   }
 
+  /// فواتير أول المدة — الخادم يفصلها عن `GET /Purchase` تماماً.
+  Future<List<Map<String, dynamic>>> listOpeningBalances(
+      {int? limit, int? offset}) async {
+    final data = await _api.get(
+      ApiEndpoints.openingBalances,
+      queryParameters: {'limit': limit ?? 200, 'offset': offset ?? 0},
+    );
+    final list = (data as List?) ?? const [];
+    return list.whereType<Map<String, dynamic>>().toList();
+  }
+
   Future<Map<String, dynamic>> getById(String id) async {
     final data = await _api.get(ApiEndpoints.purchaseById(id));
     return (data as Map).cast<String, dynamic>();

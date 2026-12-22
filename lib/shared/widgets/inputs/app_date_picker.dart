@@ -1,8 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
+import 'package:saydaliati/shared/utils/formatters.dart';
 
 /// A date field that opens the Material date picker (localized Arabic via the
 /// app locale). Read-only text showing the selected date; tapping picks a new one.
+///
+/// [monthYear] = حقل **صلاحية**: يفتح منتقي الشهر/السنة (كالجرد) ويعرض
+/// `MM/yyyy` — فالصلاحية في كل البرنامج شهرٌ وسنة كما على العلبة. و«بلا
+/// تاريخ» في المنتقي يستدعي [onCleared] إن وُجد.
 class AppDatePicker extends StatelessWidget {
   const AppDatePicker({
     required this.value,
@@ -13,8 +19,24 @@ class AppDatePicker extends StatelessWidget {
     this.enabled = true,
     this.firstDate,
     this.lastDate,
+    this.monthYear = false,
+    this.onCleared,
     super.key,
   });
+
+  /// حقل صلاحية بالشهر والسنة.
+  const AppDatePicker.expiry({
+    required this.value,
+    required this.onChanged,
+    this.label,
+    this.hint,
+    this.isRequired = false,
+    this.enabled = true,
+    this.onCleared,
+    super.key,
+  })  : monthYear = true,
+        firstDate = null,
+        lastDate = null;
 
   final DateTime? value;
   final ValueChanged<DateTime> onChanged;
@@ -24,8 +46,25 @@ class AppDatePicker extends StatelessWidget {
   final bool enabled;
   final DateTime? firstDate;
   final DateTime? lastDate;
+  final bool monthYear;
+  final VoidCallback? onCleared;
 
   Future<void> _pick(BuildContext context) async {
+    if (monthYear) {
+      final pick = await showMonthYearPicker(
+        context,
+        initial: value,
+        title: label,
+      );
+      if (pick == null) return;
+      final d = pick.date;
+      if (d == null) {
+        onCleared?.call();
+      } else {
+        onChanged(d);
+      }
+      return;
+    }
     final now = DateTime.now();
     final picked = await showDatePicker(
       context: context,
@@ -41,7 +80,9 @@ class AppDatePicker extends StatelessWidget {
     final theme = Theme.of(context);
     final text = value == null
         ? (hint ?? '')
-        : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}';
+        : monthYear
+            ? Formatters.expiry(value!)
+            : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}';
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -67,8 +108,10 @@ class AppDatePicker extends StatelessWidget {
           onTap: enabled ? () => _pick(context) : null,
           borderRadius: AppRadius.brMd,
           child: InputDecorator(
-            decoration: const InputDecoration(
-              prefixIcon: Icon(Icons.calendar_today_outlined),
+            decoration: InputDecoration(
+              prefixIcon: Icon(monthYear
+                  ? Icons.event_outlined
+                  : Icons.calendar_today_outlined),
             ),
             child: Text(
               text,
