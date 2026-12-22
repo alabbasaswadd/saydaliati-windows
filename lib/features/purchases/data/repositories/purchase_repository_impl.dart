@@ -44,6 +44,23 @@ class PurchaseRepositoryImpl implements PurchaseRepository {
   }
 
   @override
+  Future<Result<List<Purchase>>> getOpeningBalances(
+      {int? limit, int? offset}) async {
+    try {
+      final raw =
+          await _remote.listOpeningBalances(limit: limit, offset: offset);
+      return Result.success(raw
+          .map((m) => PurchaseDto.fromJson(m).toEntity())
+          // الخادم يُعيدها موسومةً أصلاً؛ نُثبّت العلم احتياطاً.
+          .map((p) =>
+              p.isOpeningBalance ? p : p.copyWith(isOpeningBalance: true))
+          .toList());
+    } catch (error) {
+      return Result.failure(mapExceptionToFailure(error));
+    }
+  }
+
+  @override
   Future<Result<Purchase>> getPurchase(String id) async {
     try {
       final raw = await _remote.getById(id);

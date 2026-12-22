@@ -114,7 +114,7 @@ class SaleRepositoryImpl implements SaleRepository {
         'customerId': input.customerId,
         'currencyId': input.currencyId,
         'userId': null,
-        'saleDate': input.saleDate.toIso8601String(),
+        'saleDate': input.saleDate.toUtc().toIso8601String(),
         'totalAmount': input.totalAmount,
         'discountAmount': input.discountAmount,
         'paymentMethod': input.paymentMethod.wire,

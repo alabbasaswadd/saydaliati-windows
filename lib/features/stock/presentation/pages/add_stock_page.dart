@@ -192,11 +192,12 @@ class _AddStockPageState extends ConsumerState<AddStockPage> {
                 label: AppStrings.bonusLabel,
                 prefixIcon: const Icon(Icons.card_giftcard_outlined),
               ),
-              AppDatePicker(
+              AppDatePicker.expiry(
                 label: AppStrings.expirationDate,
                 value: _expiry,
                 hint: AppStrings.expirationDate,
                 onChanged: (d) => setState(() => _expiry = d),
+                onCleared: () => setState(() => _expiry = null),
               ),
             ],
           ),

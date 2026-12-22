@@ -234,7 +234,7 @@ class _StockPageState extends ConsumerState<StockPage> {
     }
     final expired = s!.expiryDate!.isBefore(DateTime.now());
     return Text(
-      AppDate.ymd(s.expiryDate!),
+      Formatters.expiry(s.expiryDate!),
       textAlign: TextAlign.center,
       style: expired
           ? TextStyle(
@@ -251,7 +251,7 @@ class _StockPageState extends ConsumerState<StockPage> {
       _fQty: TrinaCell(value: s.quantityAvailable),
       _fPurchase: TrinaCell(value: s.purchasePrice),
       _fSelling: TrinaCell(value: s.sellingPrice),
-      _fExpiry: TrinaCell(value: s.expiryDate != null ? AppDate.ymd(s.expiryDate!) : ''),
+      _fExpiry: TrinaCell(value: s.expiryDate != null ? Formatters.expiry(s.expiryDate!) : ''),
       _fReceived: TrinaCell(
           value: s.dateReceived != null ? AppDate.ymd(s.dateReceived!) : ''),
     });
@@ -379,12 +379,13 @@ class _EditStockDialogState extends ConsumerState<_EditStockDialog> {
                 enabled: !_saving,
               ),
               const SizedBox(height: AppSpacing.md),
-              AppDatePicker(
+              AppDatePicker.expiry(
                 label: AppStrings.expirationDate,
                 value: _expiry,
                 hint: AppStrings.expirationDate,
                 enabled: !_saving,
                 onChanged: (d) => setState(() => _expiry = d),
+                onCleared: () => setState(() => _expiry = null),
               ),
               const SizedBox(height: AppSpacing.md),
               Row(

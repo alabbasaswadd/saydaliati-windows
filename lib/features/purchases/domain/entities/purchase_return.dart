@@ -16,7 +16,9 @@ class PurchaseReturnableLine {
     required this.remainingQuantity,
     required this.availableInStock,
     double? netUnitPrice,
-  }) : netUnitPrice = netUnitPrice ?? unitPrice;
+    double? maxReturnable,
+  })  : netUnitPrice = netUnitPrice ?? unitPrice,
+        _serverMax = maxReturnable;
 
   final String purchaseItemId;
   final String medicineId;
@@ -31,10 +33,20 @@ class PurchaseReturnableLine {
   final double originalQuantity;
   final double returnedQuantity;
   final double remainingQuantity;
+  /// بالوحدة الأساسية (هكذا يُخزَّن المخزون) — لا بوحدة السطر.
   final double availableInStock;
 
+  /// سقف الخادم بوحدة السطر (`maxReturnable`).
+  final double? _serverMax;
+
+  /// أكبر كمية تُرجَع بوحدة السطر. يحسبها الخادم لأن [remainingQuantity]
+  /// بوحدة السطر و[availableInStock] بالوحدة الأساسية — مقارنتهما هنا تقارن
+  /// علباً بحبّات. الأصغر منهما احتياطٌ لخادمٍ أقدم لا يرسلها فقط.
   double get maxReturnable =>
-      remainingQuantity < availableInStock ? remainingQuantity : availableInStock;
+      _serverMax ??
+      (remainingQuantity < availableInStock
+          ? remainingQuantity
+          : availableInStock);
 
   /// القيمة التي تُقيَّد لإرجاع [quantity].
   double refundFor(double quantity) => quantity * netUnitPrice;

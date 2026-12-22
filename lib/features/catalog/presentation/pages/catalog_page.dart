@@ -60,20 +60,26 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
   /// from the last pull); otherwise tells the user how long remains.
   Future<void> _updateLocal() async {
     final svc = ref.read(catalogSyncServiceProvider);
-    final messenger = ScaffoldMessenger.of(context);
     if (await svc.needsUpdate()) {
-      messenger.showSnackBar(const SnackBar(content: Text('جارٍ تحديث الكاتلوغ محلياً…')));
-      await svc.sync(force: true);
+      if (!mounted) return;
+      AppSnackbar.info(context, 'جارٍ تحديث الكاتلوغ محلياً…');
+      try {
+        await svc.sync(force: true);
+      } catch (e) {
+        if (mounted) AppSnackbar.error(context, 'تعذّر تحديث الكاتلوغ محلياً');
+        return;
+      }
       if (!mounted) return;
       ref.invalidate(catalogSearchProvider);
-      messenger.showSnackBar(const SnackBar(content: Text('تم تحديث الكاتلوغ محلياً')));
+      AppSnackbar.success(context, 'تم تحديث الكاتلوغ محلياً');
     } else {
       final rem = await svc.remainingThrottle();
       if (!mounted) return;
-      messenger.showSnackBar(SnackBar(
-        content: Text('التحديث المحلي متاح كل 6 ساعات — جرّب بعد '
-            '${rem.inHours}س ${rem.inMinutes % 60}د'),
-      ));
+      AppSnackbar.info(
+        context,
+        'التحديث المحلي متاح كل 6 ساعات — جرّب بعد '
+        '${rem.inHours}س ${rem.inMinutes % 60}د',
+      );
     }
   }
 

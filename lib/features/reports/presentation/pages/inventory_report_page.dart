@@ -335,7 +335,7 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
           value: onlyBatch == null
               ? ''
               : (onlyBatch.expiryDate != null
-                  ? _ymd(onlyBatch.expiryDate!)
+                  ? Formatters.expiry(onlyBatch.expiryDate!)
                   : AppStrings.notSet)),
       _fDaysLeft: TrinaCell(value: onlyBatch?.daysLeft ?? ''),
       _fValue: TrinaCell(value: conv(it.stockValue)),
@@ -382,17 +382,12 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
         _fCost: TrinaCell(value: conv(b.purchasePrice)),
         _fWarehouse: TrinaCell(value: b.warehouseName),
         _fExpiry: TrinaCell(
-            value: b.expiryDate != null ? _ymd(b.expiryDate!) : AppStrings.notSet),
+            value: b.expiryDate != null ? Formatters.expiry(b.expiryDate!) : AppStrings.notSet),
         _fDaysLeft: TrinaCell(value: b.daysLeft ?? ''),
         _fValue: TrinaCell(value: conv(b.batchValue)),
         _fLow: TrinaCell(value: ''),
       },
     );
-  }
-
-  static String _ymd(DateTime d) {
-    final l = d.toLocal();
-    return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 
   /// يفتح حوار التسوية لدفعة بعينها، ويُحدِّث التقرير بعد نجاحه — الكمية

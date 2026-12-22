@@ -349,17 +349,17 @@ class _BatchRow extends StatelessWidget {
         ),
         AppSpacing.hSm,
         Expanded(
-          child: AppDatePicker(
+          child: AppDatePicker.expiry(
             value: draft.expiry,
             label: 'تاريخ الصلاحية (اختياري)',
             hint: 'بلا تاريخ',
             enabled: enabled,
-            // لا تاريخَ ماضٍ: دفعةٌ منتهية يرفضها الخادم، ومنعُها هنا يُجنّب
-            // رحلةً كاملة إلى رسالة خطأ.
-            firstDate: DateTime.now(),
-            lastDate: DateTime(DateTime.now().year + 20),
             onChanged: (value) {
               draft.expiry = value;
+              onChanged();
+            },
+            onCleared: () {
+              draft.expiry = null;
               onChanged();
             },
           ),

@@ -212,7 +212,7 @@ class _MovementsGrid extends StatelessWidget {
             _fDate: TrinaCell(value: AppDate.ymd(m.occurredOn)),
             _fQty: TrinaCell(value: m.quantityDelta),
             _fExpiry: TrinaCell(
-                value: m.expiryDate != null ? AppDate.ymd(m.expiryDate!) : ''),
+                value: m.expiryDate != null ? Formatters.expiry(m.expiryDate!) : ''),
             _fNote: TrinaCell(value: m.note),
             _fUp: TrinaCell(value: m.type.isIncrease.toString()),
           }),

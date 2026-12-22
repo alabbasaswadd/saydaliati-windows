@@ -225,7 +225,7 @@ class PurchaseDetailPage extends StatelessWidget {
                         _fDiscount: TrinaCell(value: line.discount),
                       _fExpiry: TrinaCell(
                           value: line.expiryDate != null
-                              ? AppDate.ymd(line.expiryDate!)
+                              ? Formatters.expiry(line.expiryDate!)
                               : ''),
                       _fTotal: TrinaCell(value: line.subTotal),
                       _fIsBonusLine:

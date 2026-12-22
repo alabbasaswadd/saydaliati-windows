@@ -314,7 +314,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         _fDiscount: TrinaCell(value: it.discount),
         _fBatch: TrinaCell(value: it.batchNumber),
         _fExpiry: TrinaCell(
-            value: it.expiryDate != null ? _ymd(it.expiryDate!) : ''),
+            value: it.expiryDate != null ? Formatters.expiry(it.expiryDate!) : ''),
         _fTotal: TrinaCell(value: it.subTotal),
       },
     );

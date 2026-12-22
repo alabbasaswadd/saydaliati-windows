@@ -12,9 +12,10 @@ enum DosageForm {
   inhaler,
   suppository,
   powder,
-  lotion;
+  lotion,
+  solution;
 
-  int get wire => index + 1; // Tablet=1 … Lotion=12, in declaration order.
+  int get wire => index + 1; // Tablet=1 … Solution=13, in declaration order.
 
   String get label => switch (this) {
         DosageForm.tablet => 'أقراص',
@@ -29,6 +30,7 @@ enum DosageForm {
         DosageForm.suppository => 'تحاميل',
         DosageForm.powder => 'مسحوق',
         DosageForm.lotion => 'غسول',
+        DosageForm.solution => 'محلول',
       };
 
   /// Maps a wire integer (1-based) back to the enum; out-of-range falls back to

@@ -34,7 +34,7 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
     await Navigator.of(context)
         .push(MaterialPageRoute<void>(builder: (_) => page));
     if (!context.mounted) return;
-    ref.invalidate(purchasesListProvider);
+    ref.invalidate(openingBalancesListProvider);
   }
 
   Future<void> _delete(
@@ -52,21 +52,21 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
         .delete(purchase.id);
     if (!context.mounted) return;
     result.fold((_) {
-      ref.invalidate(purchasesListProvider);
+      ref.invalidate(openingBalancesListProvider);
       AppSnackbar.success(context, AppStrings.deletedSuccess);
     }, (failure) => showFailureSnackbar(context, failure));
   }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final async = ref.watch(purchasesListProvider);
+    final async = ref.watch(openingBalancesListProvider);
 
     return Scaffold(
       appBar: AppBar(
         title: const Text('فواتير أول المدة'),
         actions: [
           AppRefreshButton(
-            onRefresh: () => ref.refresh(purchasesListProvider.future),
+            onRefresh: () => ref.refresh(openingBalancesListProvider.future),
           ),
           // الجرد السريع: صنف ← انتهاء (شهر/سنة) ← كمية — الطريق الأسرع
           // لإدخال مخزون الرفّ. الفاتورة الكاملة أدناه للتسعير التفصيلي.
@@ -100,10 +100,10 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
         loading: () => const LoadingState(message: AppStrings.loading),
         error: (e, _) => ErrorState.fromError(
           e,
-          onRetry: () => ref.invalidate(purchasesListProvider),
+          onRetry: () => ref.invalidate(openingBalancesListProvider),
         ),
         data: (purchases) {
-          final items = purchases.where((p) => p.isOpeningBalance).toList();
+          final items = purchases;
           if (items.isEmpty) {
             return const EmptyState(
               message: 'لا توجد فواتير أول مدة بعد',
@@ -111,7 +111,7 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
             );
           }
           return RefreshIndicator(
-            onRefresh: () => ref.refresh(purchasesListProvider.future),
+            onRefresh: () => ref.refresh(openingBalancesListProvider.future),
             child: InvoiceCardsGrid(
               children: [for (final p in items) _card(context, ref, p)],
             ),

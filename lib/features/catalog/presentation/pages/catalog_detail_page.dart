@@ -7,6 +7,7 @@ import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/presentation/medicine_share.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/adaptive_modal.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
 
@@ -52,17 +53,16 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
     );
     if (choice == null || !mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     try {
       if (choice == 'image') {
         await shareMedicineAsImage(_cardKey, item.displayName);
       } else {
-        messenger.showSnackBar(const SnackBar(content: Text('جارٍ تجهيز ملف PDF…')));
+        AppSnackbar.info(context, 'جارٍ تجهيز ملف PDF…');
         final alts = await ref.read(catalogItemAlternativesProvider(item.id).future);
         await shareMedicineAsPdf(item, alts);
       }
     } catch (e) {
-      if (mounted) messenger.showSnackBar(SnackBar(content: Text('تعذّرت المشاركة: $e')));
+      if (mounted) AppSnackbar.error(context, 'تعذّرت المشاركة: $e');
     }
   }
 

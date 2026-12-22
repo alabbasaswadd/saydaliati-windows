@@ -68,7 +68,7 @@ class CreateExpenseInput {
 
   Map<String, dynamic> toJson() => {
         'categoryId': categoryId,
-        'spentOn': spentOn.toIso8601String(),
+        'spentOn': spentOn.toUtc().toIso8601String(),
         'note': note,
         'amount': amount,
         'currencyId': currencyId.isEmpty
@@ -105,7 +105,7 @@ class UpdateExpenseInput {
 
   Map<String, dynamic> toJson() => {
         'categoryId': categoryId,
-        'spentOn': spentOn.toIso8601String(),
+        'spentOn': spentOn.toUtc().toIso8601String(),
         'note': note,
         'amount': amount,
         'currencyId': currencyId.isEmpty

@@ -21,6 +21,7 @@ import 'package:saydaliati/features/medicines/presentation/widgets/catalog_loadi
 import 'package:saydaliati/features/onboarding/presentation/welcome_tour.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/offline_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -168,12 +169,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
 
     // تابٌّ يُفتَح بلا انتقال لا يراه المستخدم إن لم يُقَل له — والشريط
     // أسفل الشاشة قد يكون خارج بصره وقت النقر.
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(milliseconds: 1400),
-        content: Text('فُتح تابّ: ${tab.title}'),
-      ),
-    );
+    AppSnackbar.info(context, 'فُتح تابّ: ${tab.title}');
   }
 
   /// زرّ «+»: تابٌّ فارغ يصبح النشِط، ثم يختار صاحبه صفحته من القائمة

@@ -217,10 +217,20 @@ class _NotificationTile extends StatelessWidget {
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Icon(Icons.play_circle_fill, size: 18, color: style.color),
+                          Icon(
+                              notification.type == NotificationType.video
+                                  ? Icons.play_circle_fill
+                                  : Icons.open_in_new,
+                              size: 18,
+                              color: style.color),
                           const SizedBox(width: 4),
                           Text(
-                            'مشاهدة الفيديو',
+                            switch (notification.type) {
+                              NotificationType.video => 'مشاهدة الفيديو',
+                              NotificationType.telegram => 'فتح تيليغرام',
+                              NotificationType.whatsApp => 'فتح واتساب',
+                              _ => 'فتح الرابط',
+                            },
                             style: theme.textTheme.labelMedium?.copyWith(
                               color: style.color,
                               fontWeight: FontWeight.bold,
@@ -297,6 +307,14 @@ class _TypeStyle {
       case NotificationType.video:
         return const _TypeStyle(
             Icons.smart_display, Color(0xFFE53935), 'فيديو');
+      case NotificationType.link:
+        return _TypeStyle(Icons.link_rounded, semantic.info, 'رابط');
+      case NotificationType.telegram:
+        return const _TypeStyle(
+            Icons.send_rounded, Color(0xFF229ED9), 'تيليغرام');
+      case NotificationType.whatsApp:
+        return const _TypeStyle(
+            Icons.chat_rounded, Color(0xFF25D366), 'واتساب');
       case NotificationType.general:
         return _TypeStyle(
             Icons.notifications_outlined, semantic.textSecondary, 'عام');

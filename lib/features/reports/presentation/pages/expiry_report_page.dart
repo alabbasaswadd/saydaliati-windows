@@ -226,7 +226,7 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
       cells: {
         _fName: TrinaCell(value: b.brandName),
         _fWarehouse: TrinaCell(value: b.warehouseName),
-        _fExpiry: TrinaCell(value: _ymd(b.expiryDate)),
+        _fExpiry: TrinaCell(value: Formatters.expiry(b.expiryDate)),
         _fDays: TrinaCell(value: b.daysLeft),
         _fQty: TrinaCell(value: b.quantityAvailable),
         _fStatus: TrinaCell(
@@ -234,10 +234,5 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
                 expired ? AppStrings.expiredTab : AppStrings.expiringSoonTab),
       },
     );
-  }
-
-  static String _ymd(DateTime d) {
-    final l = d.toLocal();
-    return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 }

@@ -598,7 +598,7 @@ class _ExpiryChip extends StatelessWidget {
             child: Text(
               batch.expiryDate == null
                   ? 'بلا صلاحية'
-                  : Formatters.date(batch.expiryDate!),
+                  : Formatters.expiry(batch.expiryDate!),
               style: theme.textTheme.labelSmall?.copyWith(
                 color: color,
                 fontWeight: FontWeight.w600,

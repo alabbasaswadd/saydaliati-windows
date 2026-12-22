@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
-import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/entities/medicine_report.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
@@ -105,7 +104,7 @@ class _ReportBody extends StatelessWidget {
       if (report.manufacturerName.isNotEmpty)
         (AppStrings.manufacturer, report.manufacturerName),
       if (report.expiryDate != null)
-        (AppStrings.expiry, AppDate.ymd(report.expiryDate!)),
+        (AppStrings.expiry, Formatters.expiry(report.expiryDate!)),
       if (report.notes.isNotEmpty) (AppStrings.notes, report.notes),
     ];
 
@@ -205,7 +204,7 @@ class _ReportBody extends StatelessWidget {
                         _fExpiry: TrinaCell(
                             value: b.expiryDate == null
                                 ? ''
-                                : AppDate.ymd(b.expiryDate!)),
+                                : Formatters.expiry(b.expiryDate!)),
                         _fQty: TrinaCell(value: b.quantityAvailable),
                         _fDays: TrinaCell(value: b.daysLeft ?? ''),
                       }),

@@ -36,8 +36,8 @@ class AccountRemoteDataSource {
     final data = await _api.get(
       ApiEndpoints.accountStatement(id),
       queryParameters: {
-        'from': ?from?.toIso8601String(),
-        'to': ?to?.toIso8601String(),
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
       },
     );
     return (data as Map).cast<String, dynamic>();
@@ -52,7 +52,7 @@ class AccountRemoteDataSource {
   }) =>
       _api.post(ApiEndpoints.accountOpeningBalance(id), data: {
         'amount': amount,
-        if (date != null) 'date': date.toIso8601String(),
+        if (date != null) 'date': date.toUtc().toIso8601String(),
         if (note != null && note.trim().isNotEmpty) 'note': note.trim(),
       });
 }

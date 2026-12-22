@@ -28,7 +28,7 @@
 ; Passed by the build script from pubspec.yaml (/DMyAppVersion=...); the value
 ; below is only a fallback for compiling this file by hand.
 #ifndef MyAppVersion
-#define MyAppVersion "1.3.0"
+#define MyAppVersion "1.4.0"
 #endif
 #define MyAppPublisher "CodeTech Syria"
 #define MyAppExeName "saydaliati.exe"

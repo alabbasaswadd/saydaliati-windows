@@ -9,6 +9,10 @@ abstract class Purchase with _$Purchase {
     required String id,
     required DateTime purchaseDate,
     @Default('') String supplierName,
+    @Default('') String supplierId,
+
+    /// طريقة الدفع (رقم السلك — راجع PaymentMethod.fromWire).
+    @Default(1) int paymentMethod,
     required double totalAmount,
     @Default(0) double discountAmount,
     @Default(0) int invoiceNumber,

@@ -11,6 +11,8 @@ import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
+import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/features/suppliers/domain/entities/supplier.dart';
 import 'package:saydaliati/features/suppliers/supplier_providers.dart';
@@ -42,7 +44,8 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
   // بونص (مجّانية) — منفصلة عن الكمية المدفوعة، كلفتها صفر دائماً ولا تؤثّر
   // في سعر الشراء أعلاه (نفس مبدأ البونص بفاتورة الشراء واستلام المخزون).
   double _bonus = 0;
-  late DateTime _expiry = DateTime.now().add(const Duration(days: 365 * 3));
+  late DateTime _expiry = ExpiryMonth.endOf(
+      DateTime.now().year + 3, DateTime.now().month);
   bool _busy = false;
   // العملة التي يُدخَل بها سعر الشراء (افتراضياً العملة الأساسية = ل.س).
   Currency? _purchaseCurrency;
@@ -86,13 +89,9 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
   }
 
   Future<void> _pickExpiry() async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: _expiry,
-      firstDate: now,
-      lastDate: now.add(const Duration(days: 365 * 15)),
-    );
+    // الصلاحية شهرٌ وسنة كما على العلبة.
+    final pick = await showMonthYearPicker(context, initial: _expiry);
+    final picked = pick?.date;
     if (picked != null) setState(() => _expiry = picked);
   }
 
@@ -175,9 +174,6 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
     }
     return cs.isNotEmpty ? cs.first : null;
   }
-
-  static String _ymd(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
   @override
   Widget build(BuildContext context) {
@@ -418,7 +414,7 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
                     : ''),
           _fSale: TrinaCell(value: _sale > 0 ? _sale : ''),
           _fBonus: TrinaCell(value: _bonus > 0 ? _bonus : ''),
-          _fExpiry: TrinaCell(value: _ymd(_expiry)),
+          _fExpiry: TrinaCell(value: Formatters.expiry(_expiry)),
           if (suppliers.isNotEmpty)
             _fSupplier: TrinaCell(value: supplierName),
         }),

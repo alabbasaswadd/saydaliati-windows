@@ -36,6 +36,13 @@ abstract final class Formatters {
 
   static final DateFormat _date = DateFormat('yyyy-MM-dd');
 
+  /// تاريخ صلاحية `MM/yyyy` — كما هو مطبوع على العلبة (`EXP 05/2027`).
+  ///
+  /// الصلاحية في كل البرنامج شهرٌ وسنة: العلبة لا تحمل يوماً، والدواء صالحٌ
+  /// حتى نهاية الشهر المطبوع (يُخزَّن آخر يومٍ فيه، راجع `ExpiryMonth`).
+  static String expiry(DateTime value) =>
+      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+
   /// رقمٌ مُعدٌّ **للتحرير** — بلا فواصل آلاف.
   ///
   /// [number] للعرض لا للكتابة: فاصلة الآلاف تجعل `1000` تُكتب `1,000`، وهي

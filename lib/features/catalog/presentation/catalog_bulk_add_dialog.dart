@@ -226,6 +226,7 @@ class _BulkAddDialogState extends ConsumerState<_BulkAddDialog> {
       ..invalidate(inventoryReportProvider)
       ..invalidate(stocktakeProvider)
       ..invalidate(purchasesListProvider)
+      ..invalidate(openingBalancesListProvider)
       ..invalidate(dashboardProvider);
     if (!mounted) return;
     AppSnackbar.success(

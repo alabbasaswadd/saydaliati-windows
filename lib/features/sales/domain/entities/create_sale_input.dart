@@ -57,7 +57,7 @@ class CreateSaleInput {
         'userId': null,
         'currencyId': currencyId,
         'warehouseId': warehouseId,
-        'saleDate': saleDate.toIso8601String(),
+        'saleDate': saleDate.toUtc().toIso8601String(),
         'note': note,
         'totalAmount': totalAmount,
         'discountAmount': discountAmount,

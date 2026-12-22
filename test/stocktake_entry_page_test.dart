@@ -28,8 +28,8 @@ class _FakeCatalog extends MedicineCatalog {
   Future<List<Medicine>> build() async => [_med];
 }
 
-Future<void> _pump(WidgetTester tester) async {
-  tester.view.physicalSize = const Size(1600, 1000);
+Future<void> _pump(WidgetTester tester, {double width = 1600}) async {
+  tester.view.physicalSize = Size(width, 1000);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
   await tester.pumpWidget(
@@ -160,4 +160,16 @@ void main() {
         .data!);
     expect(after, before + 1);
   });
+
+  // لا أبعاد ثابتة في شريط الإدخال: يتّسع ويضيق بلا فيضان، وزرّ الكاتلوغ
+  // حاضرٌ في كل عرض (تصميمٌ بسطرين تحت عتبة العرض المتوسط).
+  for (final width in [1600.0, 1024.0, 760.0, 600.0]) {
+    testWidgets('entry bar lays out without overflow at ${width.toInt()} px',
+        (tester) async {
+      await _pump(tester, width: width);
+      expect(tester.takeException(), isNull);
+      expect(find.text('من الكاتلوغ'), findsOneWidget);
+      expect(find.text('إضافة'), findsOneWidget);
+    });
+  }
 }

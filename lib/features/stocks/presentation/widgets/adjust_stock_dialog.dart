@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
-import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/stocks/domain/stock_adjustment.dart';
 import 'package:saydaliati/features/stocks/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -246,7 +245,7 @@ class _BatchSummary extends StatelessWidget {
             [
               warehouseName,
               expiryDate != null
-                  ? 'صلاحية ${AppDate.ymd(expiryDate!)}'
+                  ? 'صلاحية ${Formatters.expiry(expiryDate!)}'
                   : AppStrings.notSet,
             ].where((s) => s.isNotEmpty).join(' · '),
             style: theme.textTheme.bodySmall,

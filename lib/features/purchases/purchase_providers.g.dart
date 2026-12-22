@@ -144,6 +144,51 @@ final class PurchasesListProvider
 
 String _$purchasesListHash() => r'9eeeef18da03180a6936bb2b416260dee86e7096';
 
+/// فواتير أول المدة — من `GET /OpeningBalance` (لا تظهر في [purchasesList]).
+
+@ProviderFor(openingBalancesList)
+final openingBalancesListProvider = OpeningBalancesListProvider._();
+
+/// فواتير أول المدة — من `GET /OpeningBalance` (لا تظهر في [purchasesList]).
+
+final class OpeningBalancesListProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<List<Purchase>>,
+          List<Purchase>,
+          FutureOr<List<Purchase>>
+        >
+    with $FutureModifier<List<Purchase>>, $FutureProvider<List<Purchase>> {
+  /// فواتير أول المدة — من `GET /OpeningBalance` (لا تظهر في [purchasesList]).
+  OpeningBalancesListProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'openingBalancesListProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$openingBalancesListHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<List<Purchase>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<List<Purchase>> create(Ref ref) {
+    return openingBalancesList(ref);
+  }
+}
+
+String _$openingBalancesListHash() =>
+    r'd11dfd35509358e2df9d895fdf43015bb40782e9';
+
 @ProviderFor(purchaseReturnRemoteDataSource)
 final purchaseReturnRemoteDataSourceProvider =
     PurchaseReturnRemoteDataSourceProvider._();

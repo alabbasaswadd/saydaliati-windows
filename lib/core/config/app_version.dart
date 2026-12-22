@@ -1,12 +1,11 @@
-// يُكتَب هذا الملف من `pubspec.yaml` بسكربت البناء
-// (scripts/build_windows_installer.ps1) — لا تعدّله يدوياً.
-// واختبار `test/app_version_test.dart` يفشل إن اختلف عن pubspec.
+// GENERATED from pubspec.yaml by scripts/build_windows_installer.ps1.
+// Do not edit by hand; test/app_version_test.dart fails if it drifts.
 
-/// الإصدار المعروض (1.3.0).
-const String kAppVersionName = '1.3.0';
+/// Displayed version (1.4.1).
+const String kAppVersionName = '1.4.1';
 
-/// رقم البناء — يزداد مع كل إصدار، وبه تُقارَن النسخ.
-const int kAppBuildNumber = 17;
+/// Build number - increases with every release; versions compare by it.
+const int kAppBuildNumber = 19;
 
-/// الصيغة الكاملة كما في pubspec (`1.3.0+17`).
+/// Full version as in pubspec (1.4.1+19).
 const String kAppVersion = '$kAppVersionName+$kAppBuildNumber';

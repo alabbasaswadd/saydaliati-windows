@@ -52,6 +52,7 @@ class PurchaseReturnRepositoryImpl implements PurchaseReturnRepository {
         returnedQuantity: ((j['returnedQuantity'] ?? 0) as num).toDouble(),
         remainingQuantity: ((j['remainingQuantity'] ?? 0) as num).toDouble(),
         availableInStock: ((j['availableInStock'] ?? 0) as num).toDouble(),
+        maxReturnable: (j['maxReturnable'] as num?)?.toDouble(),
       );
 
   PurchaseReturnSummary _summaryFromJson(Map<String, dynamic> j) {

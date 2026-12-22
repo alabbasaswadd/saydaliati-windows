@@ -163,7 +163,12 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
-        contentTextStyle: textTheme.bodyMedium?.copyWith(color: Colors.white),
+        // لونُ التنويه لا الرماديّ الداكن الافتراضي — نفس أزرق `AppSnackbar.info`،
+        // فأيّ SnackBar متبقٍّ (كـ«تراجع» بزرّه) يطابق بقية الإشعارات.
+        backgroundColor: AppColors.info,
+        actionTextColor: Colors.white,
+        contentTextStyle: textTheme.bodyMedium
+            ?.copyWith(color: Colors.white, fontWeight: FontWeight.w600),
       ),
       listTileTheme: ListTileThemeData(
         iconColor: scheme.primary,

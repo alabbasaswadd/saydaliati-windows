@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
@@ -26,17 +27,29 @@ Future<void> showPosCatalogImportDialog(
   BuildContext context, {
   required Future<bool> Function(CatalogItem) onPick,
   String? initialQuery,
+  bool closeOnPick = false,
 }) => showDialog<void>(
   context: context,
-  builder: (_) =>
-      _CatalogImportDialog(initialQuery: initialQuery, onPick: onPick),
+  builder: (_) => _CatalogImportDialog(
+    initialQuery: initialQuery,
+    onPick: onPick,
+    closeOnPick: closeOnPick,
+  ),
 );
 
 class _CatalogImportDialog extends ConsumerStatefulWidget {
-  const _CatalogImportDialog({required this.onPick, this.initialQuery});
+  const _CatalogImportDialog({
+    required this.onPick,
+    this.initialQuery,
+    this.closeOnPick = false,
+  });
 
   final Future<bool> Function(CatalogItem) onPick;
   final String? initialQuery;
+
+  /// يُغلَق بعد أوّل اختيارٍ ناجح — لشاشةٍ تعالج صنفاً واحداً في كل مرّة
+  /// (الجرد). وإلا تبقى مفتوحةً لإضافة عدّة أصناف (الفاتورة، نقطة البيع).
+  final bool closeOnPick;
 
   @override
   ConsumerState<_CatalogImportDialog> createState() =>
@@ -147,12 +160,18 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final semantic = context.semantic;
+    // حجمٌ نسبيّ من النافذة لا ثابت، بسقفٍ يُبقي القائمة مقروءة على
+    // الشاشات العريضة.
+    final window = MediaQuery.sizeOf(context);
 
     return Dialog(
       backgroundColor: theme.colorScheme.surface,
       shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 680, maxHeight: 620),
+        constraints: BoxConstraints(
+          maxWidth: (window.width * 0.9).clamp(0, AppBreakpoints.maxFormWidth),
+          maxHeight: window.height * 0.85,
+        ),
         child: Padding(
           padding: const EdgeInsets.all(AppSpacing.lg),
           child: Column(
@@ -214,6 +233,10 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
     setState(() => _busyId = item.id);
     final ok = await widget.onPick(item);
     if (!mounted) return;
+    if (ok && widget.closeOnPick) {
+      Navigator.of(context).pop();
+      return;
+    }
     setState(() {
       _busyId = null;
       if (ok) _added.add(item.id);

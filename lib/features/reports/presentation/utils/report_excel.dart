@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
+import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/xlsx_export.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 
@@ -69,7 +70,7 @@ Future<String?> exportInventoryExcel(InventoryReport? r) async {
     for (final b in it.batches) {
       rows.add([
         it.brandName,
-        b.expiryDate ?? 'بلا صلاحية',
+        b.expiryDate == null ? 'بلا صلاحية' : Formatters.expiry(b.expiryDate!),
         b.daysLeft ?? '',
         b.quantity,
         b.purchasePrice,

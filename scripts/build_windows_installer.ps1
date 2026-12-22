@@ -59,18 +59,19 @@ $buildNumber = [int]$Matches[2]
 Write-Host "==> Version $versionName (build $buildNumber)"
 
 $versionFile = Join-Path $root 'lib\core\config\app_version.dart'
+# ASCII only: Windows PowerShell 5.1 reads this BOM-less script as ANSI, so
+# any Arabic in the generated text would be written back as mojibake.
 $versionDart = @"
-// يُكتَب هذا الملف من ``pubspec.yaml`` بسكربت البناء
-// (scripts/build_windows_installer.ps1) — لا تعدّله يدوياً.
-// واختبار ``test/app_version_test.dart`` يفشل إن اختلف عن pubspec.
+// GENERATED from pubspec.yaml by scripts/build_windows_installer.ps1.
+// Do not edit by hand; test/app_version_test.dart fails if it drifts.
 
-/// الإصدار المعروض ($versionName).
+/// Displayed version ($versionName).
 const String kAppVersionName = '$versionName';
 
-/// رقم البناء — يزداد مع كل إصدار، وبه تُقارَن النسخ.
+/// Build number - increases with every release; versions compare by it.
 const int kAppBuildNumber = $buildNumber;
 
-/// الصيغة الكاملة كما في pubspec (``$pubVersion``).
+/// Full version as in pubspec ($pubVersion).
 const String kAppVersion = '`$kAppVersionName+`$kAppBuildNumber';
 "@
 [System.IO.File]::WriteAllText($versionFile, $versionDart, (New-Object System.Text.UTF8Encoding($false)))

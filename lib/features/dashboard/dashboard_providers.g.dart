@@ -113,4 +113,4 @@ final class DashboardRepositoryProvider
 }
 
 String _$dashboardRepositoryHash() =>
-    r'7b8de6e77090b445fd69facc27796ecb670a7ec1';
+    r'e989ead56e281d48cf8dced6432332827c8d4ad1';

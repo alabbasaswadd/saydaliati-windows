@@ -6,14 +6,18 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/medicine_scan_actions.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/medicine_picker_field.dart';
+import 'package:saydaliati/features/pos/presentation/widgets/pos_catalog_import_dialog.dart';
 import 'package:saydaliati/features/purchases/domain/entities/create_purchase_input.dart';
 import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
 import 'package:saydaliati/features/purchases/domain/opening_balance_pricing.dart';
@@ -275,6 +279,50 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     if (m != null && mounted) _select(m);
   }
 
+  /// يُنشَأ دواءٌ من الكاتلوغ الآن — يمنع طلباً مزدوجاً ويُظهر مؤشّراً.
+  bool _catalogBusy = false;
+
+  /// الكاتلوغ العام. يُغلَق بعد الاختيار: الجرد صنفٌ واحد في كل مرّة، ويتبعه
+  /// منتقي الشهر/السنة مباشرةً.
+  Future<void> _openCatalogPicker() => showPosCatalogImportDialog(
+        context,
+        closeOnPick: true,
+        onPick: _selectFromCatalog,
+      );
+
+  /// صنفٌ من الكاتلوغ → دواءٌ في «أدويتي» بلا مخزون → يُختار للجرد.
+  ///
+  /// الكمية تأتي من سطر الجرد نفسه فتُقيَّد في فاتورة أول المدة عند الحفظ،
+  /// لا مخزوناً بلا مستند. صنفٌ مُضاف سلفاً لا يتكرّر: الخادم يعيد الدواء
+  /// نفسه. [scannedCode] يُلحَق بالدواء إن لم يحمل الكاتلوغ باركوداً.
+  Future<bool> _selectFromCatalog(CatalogItem item, {String? scannedCode}) async {
+    if (_catalogBusy) return false;
+    setState(() => _catalogBusy = true);
+    try {
+      final created = await createMedicineFromCatalog(
+        ref: ref,
+        item: item,
+        scannedBarcode: scannedCode,
+      );
+      if (!mounted) return false;
+      if (created == null) {
+        AppSnackbar.error(
+            context, 'تعذّر إضافة «${item.displayName}» من الكاتلوغ');
+        return false;
+      }
+      // بعد إغلاق نافذة الكاتلوغ، لا فوقها: _select يفتح منتقي الانتهاء.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _select(created);
+      });
+      return true;
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+      return false;
+    } finally {
+      if (mounted) setState(() => _catalogBusy = false);
+    }
+  }
+
   /// Enter في حقل الانتهاء: يُقبَل الفارغ (بلا تاريخ) أو تاريخٌ مقروء.
   void _submitExpiry() {
     final text = _expiryCtrl.text.trim();
@@ -467,6 +515,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     setState(() => _saving = false);
     result.fold((_) async {
       ref.invalidate(purchasesListProvider);
+      ref.invalidate(openingBalancesListProvider);
       ref.invalidate(dashboardProvider);
       ref.invalidate(medicineCatalogProvider);
       // تبويب «عرض الجرد» وتقرير المخزون يعرضان ما حُفظ للتوّ.
@@ -510,6 +559,10 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
         catalog: catalog,
         code: code,
         onFound: _select,
+        // علبةٌ ليست في «أدويتي»: تُبحث في الكاتلوغ وتُختار للجرد مباشرةً.
+        onCatalogItem: (item, scanned) async {
+          await _selectFromCatalog(item, scannedCode: scanned);
+        },
       ),
       child: SaveShortcut(
         enabled: !_saving && _lines.isNotEmpty,
@@ -540,7 +593,6 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
 
   Widget _entryBar(List<Medicine> catalog) {
     final theme = Theme.of(context);
-    final m = _picked;
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -556,13 +608,33 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.sm),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // ── الصنف ──
-                Expanded(
-                  flex: 5,
-                  child: _Labeled(
+            // بلا أبعادٍ ثابتة: الحقول تتقاسم العرض المتاح بنِسَب، وتنكسر
+            // إلى سطرين حين يضيق الشريط نفسه (الشاشة قد تكون مضمَّنة).
+            LayoutBuilder(
+              builder: (context, constraints) => _entryFields(
+                catalog,
+                compact: constraints.maxWidth < AppBreakpoints.medium,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// حقول شريط الإدخال.
+  ///
+  /// عريض: سطرٌ واحد بنِسَب (الصنف أعرضها). ضيّق: الصنف وزرّ الكاتلوغ في
+  /// سطر، والوحدة والانتهاء والكمية والإضافة في سطرٍ تحته. كل حقلٍ داخل
+  /// [_Labeled] — وزرّ الإضافة أيضاً بعنوانٍ فارغ — فتصطفّ كلّها على خطٍّ
+  /// واحد دون إزاحةٍ يدوية.
+  Widget _entryFields(List<Medicine> catalog, {required bool compact}) {
+    final theme = Theme.of(context);
+    final m = _picked;
+    const gap = SizedBox(width: AppSpacing.sm);
+    final hasUnits = m != null && m.units.length > 1;
+
+    final item = _Labeled(
                     label: 'الصنف',
                     child: InkWell(
                       focusNode: _pickFocus,
@@ -590,36 +662,46 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
                         ),
                       ),
                     ),
+                  );
+
+    // الكاتلوغ العام: صنفٌ ليس في «أدويتي» يُضاف منه ويُختار مباشرةً.
+    final fromCatalog = _Labeled(
+      label: '',
+      child: OutlinedButton.icon(
+        onPressed: _catalogBusy ? null : _openCatalogPicker,
+        icon: _catalogBusy
+            ? SizedBox.square(
+                dimension: IconTheme.of(context).size ?? 18,
+                child: const CircularProgressIndicator(strokeWidth: 2),
+              )
+            : const Icon(Icons.travel_explore),
+        label: const Text('من الكاتلوغ'),
+      ),
+    );
+
+    // ── الوحدة (حين يكون للصنف أكثر من وحدة) ──
+    final unit = hasUnits
+        ? _Labeled(
+            label: 'الوحدة',
+            child: DropdownButtonFormField<String>(
+              initialValue: _pickedUnitId,
+              isDense: true,
+              isExpanded: true,
+              decoration: const InputDecoration(isDense: true),
+              items: [
+                for (final u in m.units)
+                  DropdownMenuItem(
+                    value: u.unitId,
+                    child: Text(u.unitName, overflow: TextOverflow.ellipsis),
                   ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                // ── الوحدة (حين يكون للصنف أكثر من وحدة) ──
-                if (m != null && m.units.length > 1) ...[
-                  SizedBox(
-                    width: 140,
-                    child: _Labeled(
-                      label: 'الوحدة',
-                      child: DropdownButtonFormField<String>(
-                        initialValue: _pickedUnitId,
-                        isDense: true,
-                        decoration: const InputDecoration(isDense: true),
-                        items: [
-                          for (final u in m.units)
-                            DropdownMenuItem(
-                              value: u.unitId,
-                              child: Text(u.unitName),
-                            ),
-                        ],
-                        onChanged: (v) => setState(() => _pickedUnitId = v),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.sm),
-                ],
-                // ── الانتهاء ──
-                SizedBox(
-                  width: 150,
-                  child: _Labeled(
+              ],
+              onChanged: (v) => setState(() => _pickedUnitId = v),
+            ),
+          )
+        : null;
+
+    // ── الانتهاء ──
+    final expiry = _Labeled(
                     label: 'الانتهاء (شهر/سنة)',
                     child: TextField(
                       controller: _expiryCtrl,
@@ -653,40 +735,62 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
                       },
                       onSubmitted: (_) => _submitExpiry(),
                     ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                // ── الكمية ──
-                SizedBox(
-                  width: 110,
-                  child: _Labeled(
-                    label: 'الكمية',
-                    child: TextField(
-                      controller: _qtyCtrl,
-                      focusNode: _qtyFocus,
-                      textAlign: TextAlign.center,
-                      keyboardType: const TextInputType.numberWithOptions(
-                        decimal: true,
-                      ),
-                      decoration: const InputDecoration(isDense: true),
-                      onSubmitted: (_) => _addLine(),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.sm),
-                Padding(
-                  padding: const EdgeInsets.only(top: 22),
-                  child: FilledButton.icon(
-                    onPressed: _addLine,
-                    icon: const Icon(Icons.add),
-                    label: const Text('إضافة'),
-                  ),
-                ),
-              ],
-            ),
-          ],
-        ),
+                  );
+
+    // ── الكمية ──
+    final qty = _Labeled(
+      label: 'الكمية',
+      child: TextField(
+        controller: _qtyCtrl,
+        focusNode: _qtyFocus,
+        textAlign: TextAlign.center,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(isDense: true),
+        onSubmitted: (_) => _addLine(),
       ),
+    );
+
+    final add = _Labeled(
+      label: '',
+      child: FilledButton.icon(
+        onPressed: _addLine,
+        icon: const Icon(Icons.add),
+        label: const Text('إضافة'),
+      ),
+    );
+
+    // الوحدة والانتهاء والكمية بنِسَبٍ من العرض لا بعروضٍ ثابتة.
+    final details = <Widget>[
+      if (unit != null) ...[Expanded(flex: 2, child: unit), gap],
+      Expanded(flex: 3, child: expiry),
+      gap,
+      Expanded(flex: 2, child: qty),
+      gap,
+      add,
+    ];
+
+    if (compact) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: item), gap, fromCatalog],
+          ),
+          const SizedBox(height: AppSpacing.sm),
+          Row(crossAxisAlignment: CrossAxisAlignment.start, children: details),
+        ],
+      );
+    }
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Expanded(flex: 6, child: item),
+        gap,
+        fromCatalog,
+        gap,
+        ...details,
+      ],
     );
   }
 

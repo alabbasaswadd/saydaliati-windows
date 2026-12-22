@@ -175,7 +175,7 @@ class _BatchTile extends StatelessWidget {
           Text(
             batch.expiryDate == null
                 ? 'بلا تاريخ صلاحية'
-                : Formatters.date(batch.expiryDate!),
+                : Formatters.expiry(batch.expiryDate!),
             style: theme.textTheme.bodyMedium?.copyWith(
               fontWeight: FontWeight.w600,
               color: expiryColor,

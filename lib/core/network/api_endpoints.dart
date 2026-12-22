@@ -121,6 +121,11 @@ abstract final class ApiEndpoints {
   static const String purchases = '$_base/Purchase';
   static String purchaseById(String id) => '$_base/Purchase/$id';
 
+  // ---- Opening-balance invoices (فواتير أول المدة) ----
+  // قائمتها مستقلّة على الخادم: `GET /Purchase` يستبعدها، فتُقرأ من هنا.
+  // التعديل والحذف والقراءة بالمعرّف تمرّ عبر `/Purchase/{id}` كالمشتريات.
+  static const String openingBalances = '$_base/OpeningBalance';
+
   // ---- Purchase returns ----
   static const String purchaseReturns = '$_base/PurchaseReturn';
   static String purchaseReturnableLines(String purchaseId) =>
