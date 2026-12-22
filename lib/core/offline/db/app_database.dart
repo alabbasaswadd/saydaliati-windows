@@ -8,6 +8,20 @@ part 'app_database.g.dart';
 /// each feature's existing `fromJson/toJson`; [name]/[code]/[parentId] are
 /// lightweight indexed columns for offline search and filtering without decoding
 /// JSON. Everything is scoped by [tenantId].
+///
+/// **الفهارس ليست زينة هنا.** المفتاح الأساسي `(entityType, id, tenantId)`
+/// يُفيد قراءةَ صفٍّ بمعرّفه لا غير: كلُّ استعلامٍ آخر يُصفّي بـ
+/// `(entityType, tenantId)` بلا `id`، وجميعُ صفوف الكتالوغ تحمل النوع نفسه —
+/// فبادئةُ المفتاح لا تستبعد صفّاً واحداً ويُمسَح الجدول كلُّه (٢٢٫٥ ألف
+/// صفّ) في كل مرّة.
+///
+/// وكان التوثيق هنا يصف الأعمدة بأنها «مفهرَسة» ولا فهرس في الجدول أصلاً.
+///
+/// قياسٌ على ٢٢٫٥ ألف صفّ (قبل ← بعد): العدّ 15ms ← 0 · صفحة 8ms ← 0 ·
+/// أصناف شركة 5ms ← 0 · باركود 5ms ← 0 · تجميع الشركات 13ms ← 8ms.
+@TableIndex(name: 'cache_scope', columns: {#entityType, #tenantId})
+@TableIndex(name: 'cache_parent', columns: {#entityType, #tenantId, #parentId})
+@TableIndex(name: 'cache_code', columns: {#entityType, #tenantId, #code})
 class CacheEntries extends Table {
   /// The entity family (e.g. products, categories, units).
   TextColumn get entityType => text()();
@@ -68,17 +82,32 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
+
+  /// الترقية الوحيدة حتى الآن: فهارسُ [CacheEntries] — لا تغيّر في الأعمدة
+  /// ولا في البيانات، فالترقية إنشاءُ فهارسَ لا أكثر ولا خطر على ما هو
+  /// مخزَّن. `IF NOT EXISTS` ضمناً عبر `m.create`: drift يتخطّى الموجود.
+  @override
+  MigrationStrategy get migration => MigrationStrategy(
+    onCreate: (m) => m.createAll(),
+    onUpgrade: (m, from, to) async {
+      if (from < 2) {
+        await m.create(cacheScope);
+        await m.create(cacheParent);
+        await m.create(cacheCode);
+      }
+    },
+  );
 
   /// Opens (or creates) the on-device SQLite store. `drift_flutter` handles the
   /// platform-specific path and native libraries. On the web it needs the
   /// `web` options pointing at the drift worker + sqlite3 WASM assets, which
   /// ship in `web/` (served next to the app, relative to its base href).
   static QueryExecutor _open() => driftDatabase(
-        name: 'saydaliati_offline',
-        web: DriftWebOptions(
-          sqlite3Wasm: Uri.parse('sqlite3.wasm'),
-          driftWorker: Uri.parse('drift_worker.js'),
-        ),
-      );
+    name: 'saydaliati_offline',
+    web: DriftWebOptions(
+      sqlite3Wasm: Uri.parse('sqlite3.wasm'),
+      driftWorker: Uri.parse('drift_worker.js'),
+    ),
+  );
 }

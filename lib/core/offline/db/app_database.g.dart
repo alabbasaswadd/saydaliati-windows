@@ -1468,6 +1468,18 @@ abstract class _$AppDatabase extends GeneratedDatabase {
   late final $SyncMetaEntriesTable syncMetaEntries = $SyncMetaEntriesTable(
     this,
   );
+  late final Index cacheScope = Index(
+    'cache_scope',
+    'CREATE INDEX cache_scope ON cache_entries (entity_type, tenant_id)',
+  );
+  late final Index cacheParent = Index(
+    'cache_parent',
+    'CREATE INDEX cache_parent ON cache_entries (entity_type, tenant_id, parent_id)',
+  );
+  late final Index cacheCode = Index(
+    'cache_code',
+    'CREATE INDEX cache_code ON cache_entries (entity_type, tenant_id, code)',
+  );
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -1476,6 +1488,9 @@ abstract class _$AppDatabase extends GeneratedDatabase {
     cacheEntries,
     outboxEntries,
     syncMetaEntries,
+    cacheScope,
+    cacheParent,
+    cacheCode,
   ];
 }
 

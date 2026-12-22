@@ -4,6 +4,17 @@ import 'package:saydaliati/core/offline/db/app_database.dart';
 import 'package:saydaliati/features/catalog/data/catalog_item_dto.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 
+/// فاصلٌ بين أسماء الصنف داخل العمود المفهرَس `name`.
+///
+/// حرفُ تحكّمٍ (U+0001) لا يَرِد في اسم دواء، فيُسترجَع كلُّ اسمٍ على حدة من
+/// العمود. وكان الفاصل فراغاً، فتندمج الأسماء الأربعة في نصٍّ واحد لا يُفكّ —
+/// ولم يكن أمام مطابقة «مضافٌ إلى أدويتي» إلا فكُّ ٢٢٫٥ ألف حمولة JSON لتقرأ
+/// حقولاً هي في العمود أصلاً.
+///
+/// البحث النصّي لا يتأثّر: `LIKE '%term%'` يرى الفاصل حرفاً كغيره، ومصطلحٌ
+/// يمتدّ عبر اسمين لم يكن يُطابِق عبر الفراغ بمعنى مفيد أصلاً.
+const catalogNameSeparator = '\u0001';
+
 /// On-device mirror of the GLOBAL catalog (raw wire maps). It is tenant-independent
 /// (the catalog is the same for everyone), so it is cached under a fixed 'global'
 /// key — synced once per device, not per account. The indexed `name` column packs
@@ -11,21 +22,21 @@ import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 /// them; `code` is the barcode for offline scan lookup.
 class CatalogLocalDataSource {
   CatalogLocalDataSource({required AppDatabase db})
-      : _cache = jsonEntityCache(
-          db: db,
-          tenantId: 'global',
-          entityType: 'catalog',
-          nameOf: (m) => [
-            m['brandName'],
-            m['brandNameArabic'],
-            m['foreignName'],
-            m['genericName'],
-          ].where((e) => e != null).join(' '),
-          codeOf: (m) => m['barcode'] as String?,
-          // Index the manufacturer so companies (الشركات) can be grouped and
-          // filtered offline without decoding every payload.
-          parentOf: (m) => (m['manufacturerName'] ?? '').toString(),
-        );
+    : _cache = jsonEntityCache(
+        db: db,
+        tenantId: 'global',
+        entityType: 'catalog',
+        nameOf: (m) => [
+          m['brandName'],
+          m['brandNameArabic'],
+          m['foreignName'],
+          m['genericName'],
+        ].where((e) => e != null).join(catalogNameSeparator),
+        codeOf: (m) => m['barcode'] as String?,
+        // Index the manufacturer so companies (الشركات) can be grouped and
+        // filtered offline without decoding every payload.
+        parentOf: (m) => (m['manufacturerName'] ?? '').toString(),
+      );
 
   final EntityCache<Map<String, dynamic>> _cache;
 
@@ -34,6 +45,14 @@ class CatalogLocalDataSource {
   /// كامل الكتالوغ المحلي مفكوكاً — لمطابقة «المضاف إلى أدويتي» بالاسم
   /// والشركة حين لا باركود (العمود المفهرَس للاسم مُدمَجٌ للبحث النصّي فقط،
   /// لا يصلح لمطابقة حقلٍ بعينه). نفس ما تحمّله شاشة «تصفّح الكل» أصلاً.
+  /// مفاتيحُ المطابقة لكل صنف — من الأعمدة المفهرَسة وحدها، بلا فكّ حمولة.
+  ///
+  /// `name` يُفكّ بـ[catalogNameSeparator] إلى أسماء الصنف، و`code` باركوده
+  /// (قد يحمل عدّة رموز بفواصل)، و`parentId` شركتُه. وهي كلُّ ما تحتاجه
+  /// مطابقةُ «مضافٌ إلى أدويتي».
+  Future<List<({String? name, String? code, String? parentId})>> matchKeys() =>
+      _cache.indexedKeys();
+
   Future<List<CatalogItem>> allItems() async {
     final rows = await _cache.getAll();
     return rows.map(CatalogItemDto.fromJson).toList();
@@ -41,7 +60,8 @@ class CatalogLocalDataSource {
 
   Future<DateTime?> lastPulledAt() => _cache.lastPulledAt();
   Future<void> markPulled() => _cache.markPulled();
-  Future<void> upsertAll(List<Map<String, dynamic>> items) => _cache.upsertAll(items);
+  Future<void> upsertAll(List<Map<String, dynamic>> items) =>
+      _cache.upsertAll(items);
   Future<void> clear() => _cache.replaceAll(const []);
 
   /// Offline search by name/barcode (capped). Empty term → a browsable first
@@ -57,7 +77,10 @@ class CatalogLocalDataSource {
 
   /// A page of the whole mirror (for lazy "browse all" scrolling) so the user
   /// can reach every one of the ~22.5k drugs without decoding them all at once.
-  Future<List<CatalogItem>> page({required int limit, required int offset}) async {
+  Future<List<CatalogItem>> page({
+    required int limit,
+    required int offset,
+  }) async {
     final rows = await _cache.page(limit: limit, offset: offset);
     return rows.map(CatalogItemDto.fromJson).toList();
   }
@@ -86,8 +109,10 @@ class CatalogLocalDataSource {
   }
 
   /// Offline: all catalog items of one manufacturer.
-  Future<List<CatalogItem>> byManufacturer(String manufacturer,
-      {int limit = 1000}) async {
+  Future<List<CatalogItem>> byManufacturer(
+    String manufacturer, {
+    int limit = 1000,
+  }) async {
     final rows = await _cache.byParent(manufacturer, limit: limit);
     return rows.map(CatalogItemDto.fromJson).toList();
   }

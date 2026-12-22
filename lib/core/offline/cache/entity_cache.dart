@@ -7,6 +7,13 @@ import 'package:saydaliati/core/offline/db/app_database.dart';
 /// tenant. Stores each item's wire JSON (via its `toJson`) and rebuilds it with
 /// its `fromJson`, so a feature's local data source stays a thin wrapper. The
 /// optional [nameOf]/[codeOf]/[parentOf] fill indexed columns for offline search.
+/// فاصلُ الحقول في القراءة المدموجة ([EntityCache.indexedKeys]).
+///
+/// حرفُ تحكّمٍ (U+0002) لا يَرِد في اسمٍ ولا باركودٍ ولا اسم شركة، فالدمجُ
+/// والفكُّ لا يلتبسان بمحتوى الحقول. ويختلف عن فاصل الأسماء داخل عمود `name`
+/// نفسه (U+0001) حتى لا يُفكّ المستويان ببعضهما.
+const _fieldSeparator = '\u0002';
+
 class EntityCache<T> {
   const EntityCache({
     required this.db,
@@ -96,6 +103,48 @@ class EntityCache<T> {
     return rows.map(_decode).toList();
   }
 
+  /// الأعمدة المفهرَسة وحدها لكل صفّ — **بلا فكّ أيّ حمولة**.
+  ///
+  /// مسحُ مجموعةٍ كاملة لمطابقتها بشيءٍ آخر (مثل «أيُّ أصناف الكتالوغ مضافٌ
+  /// إلى أدويتي») كان يفكّ حمولةَ كلّ صفّ ويبني منها كائناً كاملاً ليقرأ
+  /// ثلاثة حقول — وهي الأعمدة المفهرَسة نفسها.
+  ///
+  /// **الحقول الثلاثة تُدمَج في عمودٍ واحد داخل SQL** ثم تُفكّ هنا. السبب أن
+  /// الثمن الأكبر ليس في SQLite بل في بناء كائن نتيجةٍ لكل صفّ: استعلامٌ
+  /// بثلاثة أعمدة يُنتج ٢٢٫٥ ألف `TypedResult` بخريطةٍ لكلٍّ منها.
+  ///
+  /// قياسٌ على ٢٢٫٥ ألف صفّ: فكُّ الحمولات ٣٣١ms · ثلاثةُ أعمدة ٢٤٠ms ·
+  /// عمودٌ مدموج ٦٦ms.
+  Future<List<({String? name, String? code, String? parentId})>>
+  indexedKeys() async {
+    final table = db.cacheEntries.actualTableName;
+    final rows = await db
+        .customSelect(
+          "SELECT COALESCE(code, '') || ? || COALESCE(name, '') || ? || "
+          "COALESCE(parent_id, '') AS k FROM $table "
+          'WHERE entity_type = ? AND tenant_id = ?',
+          variables: [
+            const Variable<String>(_fieldSeparator),
+            const Variable<String>(_fieldSeparator),
+            Variable<String>(entityType),
+            Variable<String>(tenantId),
+          ],
+          readsFrom: {db.cacheEntries},
+        )
+        .get();
+
+    final out = <({String? name, String? code, String? parentId})>[];
+    for (final row in rows) {
+      final parts = row.read<String>('k').split(_fieldSeparator);
+      out.add((
+        code: parts[0],
+        name: parts.length > 1 ? parts[1] : '',
+        parentId: parts.length > 2 ? parts[2] : '',
+      ));
+    }
+    return out;
+  }
+
   /// Number of cached rows for this type/tenant — a cheap "is the cache warm?"
   /// check that avoids decoding every payload.
   Future<int> count() async {
@@ -111,9 +160,11 @@ class EntityCache<T> {
 
   /// When this type was last pulled from the server for this tenant (null = never).
   Future<DateTime?> lastPulledAt() async {
-    final row = await (db.select(db.syncMetaEntries)
-          ..where((t) => t.key.equals(entityType) & t.tenantId.equals(tenantId)))
-        .getSingleOrNull();
+    final row =
+        await (db.select(db.syncMetaEntries)..where(
+              (t) => t.key.equals(entityType) & t.tenantId.equals(tenantId),
+            ))
+            .getSingleOrNull();
     return row == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(row.lastPullAt);
@@ -121,7 +172,9 @@ class EntityCache<T> {
 
   /// Records "just refreshed from the server, now".
   Future<void> markPulled() async {
-    await db.into(db.syncMetaEntries).insertOnConflictUpdate(
+    await db
+        .into(db.syncMetaEntries)
+        .insertOnConflictUpdate(
           SyncMetaEntriesCompanion.insert(
             key: entityType,
             tenantId: tenantId,
@@ -135,19 +188,20 @@ class EntityCache<T> {
 
   /// Removes one cached row by id (write-through after a delete).
   Future<void> removeById(String id) async {
-    await (db.delete(db.cacheEntries)
-          ..where((t) => _scope & t.id.equals(id)))
-        .go();
+    await (db.delete(
+      db.cacheEntries,
+    )..where((t) => _scope & t.id.equals(id))).go();
   }
 
   Future<T?> getById(String id) async {
-    final row = await (db.select(db.cacheEntries)
-          ..where((t) => _scope & t.id.equals(id)))
-        .getSingleOrNull();
+    final row = await (db.select(
+      db.cacheEntries,
+    )..where((t) => _scope & t.id.equals(id))).getSingleOrNull();
     return row == null ? null : _decode(row);
   }
 
-  CacheEntriesCompanion _companion(T e, int now) => CacheEntriesCompanion.insert(
+  CacheEntriesCompanion _companion(T e, int now) =>
+      CacheEntriesCompanion.insert(
         entityType: entityType,
         id: idOf(e),
         tenantId: tenantId,

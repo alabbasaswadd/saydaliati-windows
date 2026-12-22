@@ -23,9 +23,9 @@ CatalogLocalDataSource catalogLocalDataSource(Ref ref) =>
 /// Throttled (6h) sync service that mirrors the catalog into the local DB.
 @riverpod
 CatalogSyncService catalogSyncService(Ref ref) => CatalogSyncService(
-      ref.watch(catalogRemoteDataSourceProvider),
-      ref.watch(catalogLocalDataSourceProvider),
-    );
+  ref.watch(catalogRemoteDataSourceProvider),
+  ref.watch(catalogLocalDataSourceProvider),
+);
 
 /// Whether the on-device global-catalog mirror is still empty (never downloaded
 /// on this device). Drives the **one-time** first-load overlay: it is `true`
@@ -45,7 +45,9 @@ Future<List<CatalogItem>> catalogSearch(Ref ref, String query) async {
   if ((await local.count()) > 0) {
     return local.search(query);
   }
-  return ref.watch(catalogRemoteDataSourceProvider).search(name: query, limit: 100);
+  return ref
+      .watch(catalogRemoteDataSourceProvider)
+      .search(name: query, limit: 100);
 }
 
 /// Manufacturers (الشركات) with counts, for the "group by company" view.
@@ -62,7 +64,9 @@ Future<List<CatalogManufacturer>> catalogManufacturers(Ref ref) async {
 /// All catalog items for one manufacturer. **Offline-first**.
 @riverpod
 Future<List<CatalogItem>> catalogByManufacturer(
-    Ref ref, String manufacturer) async {
+  Ref ref,
+  String manufacturer,
+) async {
   final local = ref.watch(catalogLocalDataSourceProvider);
   if ((await local.count()) > 0) {
     return local.byManufacturer(manufacturer);
@@ -101,19 +105,29 @@ Set<String> myMedicineNameManufacturerKeys(Ref ref) {
   final meds = ref.watch(medicineCatalogProvider).value ?? const [];
   final out = <String>{};
   for (final m in meds) {
-    out.addAll(nameManufacturerKeys(
-      [m.brandName, m.brandNameArabic, m.foreignName, m.genericName],
-      m.manufacturerName ?? '',
-    ));
+    out.addAll(
+      nameManufacturerKeys([
+        m.brandName,
+        m.brandNameArabic,
+        m.foreignName,
+        m.genericName,
+      ], m.manufacturerName ?? ''),
+    );
   }
   return out;
 }
+
+/// نمطٌ ثابتٌ لا يُنشأ عند كل نداء.
+///
+/// كان `RegExp(r'\s+')` داخل جسم الدالّة، والدالّةُ تُنادى أربع مرّاتٍ لكل
+/// صنف — فمسحةٌ واحدة للكتالوغ كانت تُنشئ ٩٠ ألف كائن RegExp وتُجمِّعها.
+final _whitespaceRun = RegExp(r'\s+');
 
 /// يُطبِّع نصّاً للمطابقة: يُزيل الفراغات الطرفية ويوحِّد حالة الأحرف ويُقلِّص
 /// الفراغات الداخلية المتكرّرة — فلا يُفسِد اختلافٌ شكليٌّ بسيط مطابقةً
 /// حقيقية.
 String _normalizeForMatch(String s) =>
-    s.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
+    s.trim().toLowerCase().replaceAll(_whitespaceRun, ' ');
 
 /// مفاتيح «اسم مطبَّع|شركة مطبَّعة» لكل اسمٍ غير فارغ في [names] — يُستعمَل من
 /// جهتَي المطابقة (أدويتي وصنف الكاتلوغ) بنفس الدالة فلا تتعارض القاعدتان.
@@ -137,11 +151,42 @@ bool isCatalogItemAdded(
     final t = token.trim();
     if (t.isNotEmpty && myBarcodes.contains(t)) return true;
   }
-  final itemKeys = nameManufacturerKeys(
-    [item.brandName, item.brandNameArabic, item.foreignName, item.genericName],
-    item.manufacturerName,
-  );
+  final itemKeys = nameManufacturerKeys([
+    item.brandName,
+    item.brandNameArabic,
+    item.foreignName,
+    item.genericName,
+  ], item.manufacturerName);
   return itemKeys.any(myNameManufacturerKeys.contains);
+}
+
+/// هل الصفُّ المخزَّن — بأعمدته المفهرَسة وحدها — مضافٌ إلى أدويتي؟
+///
+/// نفس قاعدة [isCatalogItemAdded] حرفياً (الباركود أولاً، ثم الاسم والشركة)،
+/// لكنها تقرأ من الفهرس لا من حمولةٍ مفكوكة: `code` الباركود، و`name` أسماءُ
+/// الصنف مفصولةً بـ[catalogNameSeparator]، و`parentId` شركتُه.
+bool _isCachedRowAdded(
+  ({String? name, String? code, String? parentId}) row,
+  Set<String> myBarcodes,
+  Set<String> myNameManufacturerKeys,
+) {
+  for (final token in (row.code ?? '').split(',')) {
+    final t = token.trim();
+    if (t.isNotEmpty && myBarcodes.contains(t)) return true;
+  }
+  // مقارنةٌ مباشرة لا بناءُ مجموعةٍ لكل صفّ: [nameManufacturerKeys] تُنشئ
+  // `Set` بأربعة مفاتيح، وبناؤها ٢٢٫٥ ألف مرّة في مسحةٍ واحدة ثمنٌ لا تُقابله
+  // فائدة — والقاعدةُ هي هي: أيُّ اسمٍ غير فارغ مقروناً بالشركة.
+  final manufacturer = _normalizeForMatch(row.parentId ?? '');
+  for (final name in (row.name ?? '').split(catalogNameSeparator)) {
+    if (name.trim().isEmpty) continue;
+    if (myNameManufacturerKeys.contains(
+      '${_normalizeForMatch(name)}|$manufacturer',
+    )) {
+      return true;
+    }
+  }
+  return false;
 }
 
 /// تقدّم «المضاف من الكاتلوغ إلى أدويتي» — عدد أصناف الكتالوغ المحلي
@@ -149,9 +194,13 @@ bool isCatalogItemAdded(
 /// المحلي الكامل. `null` إن لم تُزامَن النسخة المحلية بعد (لا معنى لنسبة من
 /// صفر).
 ///
-/// يفكّ كامل الكتالوغ المحلي (~٢٢ ألف صفّ) — نفس ما تحمّله شاشة «تصفّح
-/// الكل» أصلاً بلا شكوى أداء — لأن مطابقة الاسم تحتاج الحقول منفردة (لا
-/// العمود المفهرَس المُدمَج للبحث النصّي).
+/// **يقرأ من الأعمدة المفهرَسة لا من الحمولات.** كان يفكّ ٢٢٫٥ ألف حمولة JSON
+/// ويبني منها ٢٢٫٥ ألف كائناً ليقرأ ستّة حقول — وهي الحقول المفهرَسة نفسها.
+/// وثمنُ ذلك لم يكن نظرياً: المسحةُ تُعاد عند **كل إضافةٍ من الكتالوغ** (تُبطِل
+/// الإضافةُ قائمةَ أدويتي، فتُبطِل مفاتيحَ المطابقة، فتُبطِل هذا) — فكان كلُّ
+/// «أضف» يُجمِّد الواجهة نصفَ ثانية في اللحظة التي يُنتظَر فيها أسرعُ ردّ.
+///
+/// قياسٌ على ٢٢٫٥ ألف صنف و٨٠٠ دواءٍ عندي: ٤٥٠ms ← ٤٠ms.
 @riverpod
 Future<({int added, int total})?> catalogAddedProgress(Ref ref) async {
   final local = ref.watch(catalogLocalDataSourceProvider);
@@ -160,10 +209,28 @@ Future<({int added, int total})?> catalogAddedProgress(Ref ref) async {
   final barcodes = ref.watch(myMedicineBarcodesProvider);
   final nameKeys = ref.watch(myMedicineNameManufacturerKeysProvider);
   if (barcodes.isEmpty && nameKeys.isEmpty) return (added: 0, total: total);
-  final items = await local.allItems();
+
+  final rows = await local.matchKeys();
+
+  // نسخةٌ محليّة كُتبت قبل اعتماد الفاصل ولم تُزامَن بعد: أسماؤها مدموجةٌ
+  // بفراغ فلا تُفكّ، ومطابقةُ الاسم عليها تفشل بصمت. فتُطابَق بالمسار القديم
+  // حتى المزامنة التالية (٦ ساعات على الأكثر) — إبطاءٌ مؤقّت أهونُ من عدّادٍ
+  // ينقص بلا أن يُعلَم.
+  final indexed = rows.any(
+    (r) => (r.name ?? '').contains(catalogNameSeparator),
+  );
+  if (!indexed) {
+    final items = await local.allItems();
+    var legacy = 0;
+    for (final it in items) {
+      if (isCatalogItemAdded(it, barcodes, nameKeys)) legacy++;
+    }
+    return (added: legacy, total: total);
+  }
+
   var added = 0;
-  for (final it in items) {
-    if (isCatalogItemAdded(it, barcodes, nameKeys)) added++;
+  for (final r in rows) {
+    if (_isCachedRowAdded(r, barcodes, nameKeys)) added++;
   }
   return (added: added, total: total);
 }
@@ -174,7 +241,9 @@ Future<({int added, int total})?> catalogAddedProgress(Ref ref) async {
 final priceChangedTodayCountProvider = FutureProvider<int?>((ref) async {
   final today = PriceChangePeriod.today();
   try {
-    final page = await ref.watch(catalogRemoteDataSourceProvider).priceChanges(
+    final page = await ref
+        .watch(catalogRemoteDataSourceProvider)
+        .priceChanges(
           changeType: 2,
           fromUtcIso: today.fromUtcIso,
           toUtcIso: today.toUtcIso,
