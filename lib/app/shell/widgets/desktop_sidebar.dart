@@ -453,8 +453,12 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
         width: widget.expanded
             ? AppDesktopSizes.sidebarExpanded
             : AppDesktopSizes.sidebarCollapsed,
+        // **أبيضُ كالشريط العلويّ، لا كخلفية الصفحة.** كان يأخذ
+        // `scaffoldBackgroundColor` فيذوب في المحتوى بلا حدٍّ يُرى، ويقطع
+        // بياضَ الشريط العلويّ فوقه بخطٍّ أخضرَ باهت. والآن: إطارٌ أبيضُ واحد
+        // (علويٌّ + جانبيّ) يحيط بمساحةِ العمل النعناعية.
         decoration: BoxDecoration(
-          color: theme.scaffoldBackgroundColor,
+          color: theme.colorScheme.surface,
           border: Border(
             left:
                 BorderSide(color: theme.extension<AppSemanticColors>()!.border),
@@ -469,7 +473,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                 // Header: collapse toggle + optional app name
                 _SidebarHeader(
                     showLabels: showLabels, onToggle: widget.onToggle),
-                Divider(height: 1, thickness: 2, color: theme.extension<AppSemanticColors>()!.border),
+                Divider(height: 1, color: theme.dividerColor),
 
                 // الرئيسية + التحليلات: عنصران ثابتان دائماً فوق كل الأقسام.
                 Padding(
@@ -520,7 +524,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
 
                 // عناصر النظام السفلية — قسمان بحدّ بينهما: البقية، ثم الإشعارات
                 // أخيراً وحدها في قسمها الخاص.
-                Divider(height: 1, thickness: 2, color: theme.extension<AppSemanticColors>()!.border),
+                Divider(height: 1, color: theme.dividerColor),
                 Padding(
                   padding: const EdgeInsets.symmetric(
                     vertical: AppSpacing.sm,
@@ -555,15 +559,14 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
     );
   }
 
-  /// حدّ بين كتلتين من كتل القائمة الجانبية — أثخن من الحدود الافتراضية حتى
-  /// يكون الفصل بين الأقسام ظاهراً بوضوح.
+  /// حدّ بين كتلتين من كتل القائمة الجانبية.
+  ///
+  /// **شعرةٌ لا خطّ.** كان بسُمك بكسلين ليُرى على الخلفية النعناعية؛ وعلى
+  /// اللوح الأبيض يكفي بكسلٌ واحد — والفصلُ الحقيقيّ يصنعه الفراغُ وعنوانُ
+  /// القسم، لا ثخانةُ الخطّ.
   Widget _sectionDivider(BuildContext context) => Padding(
         padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-        child: Divider(
-          height: 1,
-          thickness: 2,
-          color: Theme.of(context).extension<AppSemanticColors>()!.border,
-        ),
+        child: Divider(height: 1, color: Theme.of(context).dividerColor),
       );
 
   /// كتلة قابلة للطي: رأس بسهم دوّار يفتح/يغلق عناصرها. في الوضع المطوي
@@ -718,10 +721,12 @@ class _SectionHeader extends StatelessWidget {
               Expanded(
                 child: Text(
                   label,
-                  style: theme.textTheme.labelLarge?.copyWith(
+                  // عنوانُ القسم لافتةٌ لا عنصرُ قائمة: أصغرُ وأخفتُ وأكثرُ
+                  // تباعداً، فلا ينازع ما تحته على النظر.
+                  style: theme.textTheme.labelSmall?.copyWith(
                     color: color,
                     fontWeight: FontWeight.w600,
-                    letterSpacing: 0.4,
+                    letterSpacing: 0.6,
                   ),
                 ),
               ),
@@ -904,7 +909,10 @@ class _NavItemTileState extends State<_NavItemTile> {
                       widget.item.label,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(
+                      // 14 لا 16: عرضُ الشريط 240 بكسلاً، و«الشركات المصنعة»
+                      // بستّةَ عشرَ تلامس حافّتها وتُقصّ بنقاط. والفرقُ عن
+                      // عنوان القسم (11) صار فرقَ مرتبةٍ يُرى، لا بكسلين.
+                      style: theme.textTheme.bodyMedium?.copyWith(
                         color: widget.isSelected
                             ? primary
                             : theme.colorScheme.onSurface,

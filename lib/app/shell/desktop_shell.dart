@@ -58,8 +58,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) async {
       final prefs = await SharedPreferences.getInstance();
-      if (mounted)
+      if (mounted) {
         setState(() => _sidebarExpanded = prefs.getBool(_prefKey) ?? true);
+      }
       // جولة الترحيب أولاً عند أول فتح، ثم إعلانات الإصدار — حتى لا تتزاحم
       // نافذتان على المستخدم الجديد في اللحظة نفسها.
       await _maybeShowWelcome();

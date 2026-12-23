@@ -10,8 +10,6 @@ import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_text_field.dart';
 
-import '../../domain/entities/account.dart';
-
 /// حوار إضافة/تعديل حساب — بأسلوب نوافذ ويندوز، والحفظ داخل الحوار نفسه
 /// (مؤشّر تحميل على زر الحفظ، يُغلَق فقط عند النجاح) — نفس نمط حوار المصروف.
 Future<bool?> showAccountFormDialog(

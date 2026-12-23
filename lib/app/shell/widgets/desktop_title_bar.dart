@@ -67,10 +67,10 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
         child: Row(
           children: [
             // Draggable area fills the available space (search field removed).
-            Expanded(
+            const Expanded(
               child: kIsWeb
-                  ? const SizedBox.expand()
-                  : const DragToMoveArea(child: SizedBox.expand()),
+                  ? SizedBox.expand()
+                  : DragToMoveArea(child: SizedBox.expand()),
             ),
 
             const ExchangeRateHeader(),

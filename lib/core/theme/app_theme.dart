@@ -22,6 +22,15 @@ abstract final class AppTheme {
           onSurface: AppColors.textPrimary,
           error: AppColors.error,
           onError: AppColors.onError,
+          // **الخانات المحايدة تُملأ صراحةً.** ما لا يُذكر في [ColorScheme]
+          // يأتي من لوحة ماتيريال الأساسية — رماديٌّ مائلٌ إلى البنفسج
+          // (`onSurfaceVariant` = ‎#49454F‏، `surfaceContainerHighest` =
+          // ‎#E6E0E9‏) يتسلّل إلى أيقونات الشريط الجانبي ونصوصه الثانوية
+          // وأشرطة التابّات، فيبدو التطبيقُ لونين: نعناعٌ وبنفسجٌ باهت.
+          onSurfaceVariant: AppColors.textSecondary,
+          surfaceContainerHighest: AppColors.divider,
+          outline: AppColors.border,
+          outlineVariant: AppColors.divider,
         ),
         scaffold: AppColors.background,
         textTheme: AppTypography.light,
@@ -49,6 +58,10 @@ abstract final class AppTheme {
           onSurface: AppColors.textPrimaryDark,
           error: AppColors.error,
           onError: AppColors.onError,
+          onSurfaceVariant: AppColors.textSecondaryDark,
+          surfaceContainerHighest: AppColors.dividerDark,
+          outline: AppColors.borderDark,
+          outlineVariant: AppColors.dividerDark,
         ),
         scaffold: AppColors.backgroundDark,
         textTheme: AppTypography.dark,
