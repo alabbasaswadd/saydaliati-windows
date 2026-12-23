@@ -46,6 +46,7 @@ import 'package:saydaliati/shared/widgets/cards/app_cards.dart';
 import 'package:saydaliati/shared/widgets/cards/invoice_total_badge.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:saydaliati/shared/widgets/filters/header_fields.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/grids/grid_line_focus.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
@@ -692,16 +693,29 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                         : () => _applyPercent(_defaultCostPercent),
                   ),
                   const SizedBox(height: AppSpacing.sm),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(
+                  // **حقولُ الترويسة صفٌّ واحد يتكسّر عند الحاجة.** كانت
+                  // أربعةً تتقاسم عرضَ الشاشة بالتساوي ثمّ «المورّد» وحدَه في
+                  // سطرٍ بعرضها كلِّه: حقلُ تاريخٍ يأخذ أربعَمئة بكسلٍ لكلمتين،
+                  // وأوّلُ ما يُسأل عن فاتورة شراء (مِمَّن؟) أبعدُ حقولها عن
+                  // العين وأضعفُها.
+                  //
+                  // فصار الترتيبُ ترتيبَ السؤال — المورّد ثمّ العملة والتاريخ
+                  // وطريقةُ الدفع وحسابُه — والعرضُ بالوزن لا بالتساوي،
+                  // والتكسّرُ بعرض النافذة لا برقمٍ ثابت.
+                  HeaderFields(
+                    fields: [
+                      (flex: 3, child: _supplierField()),
+                      (
+                        flex: 2,
                         child: CurrencyPickerField(
                           label: AppStrings.selectCurrency,
-                          // عملات قابلة للاختيار فقط: الأساسية + أي عملة سعر صرفها موجب
-                          // (عملة بلا سعر صرف تُخفى لأن التحويل يُرجِع المبلغ دون تحويل).
+                          // عملات قابلة للاختيار فقط: الأساسية + أي عملة سعر
+                          // صرفها موجب (عملة بلا سعر صرف تُخفى لأن التحويل
+                          // يُرجِع المبلغ دون تحويل).
                           currencies: currencies
-                              .where((c) => c.isBaseCurrency || c.exchangeRate > 0)
+                              .where(
+                                (c) => c.isBaseCurrency || c.exchangeRate > 0,
+                              )
                               .toList(),
                           selectedId: _effectiveCurrencyId(base).isEmpty
                               ? null
@@ -709,8 +723,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                           onSelected: (c) => _changeCurrency(c.id, base),
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
+                      (
+                        flex: 2,
                         child: AppToolbarField(
                           label: 'تاريخ الفاتورة',
                           icon: Icons.event_outlined,
@@ -718,8 +732,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                           onTap: _pickPurchaseDate,
                         ),
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
+                      (
+                        flex: 2,
                         child: AppDropdown<PaymentMethod>(
                           label: AppStrings.paymentMethod,
                           value: _payMethod,
@@ -727,13 +741,14 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                             for (final m in PaymentMethod.values)
                               AppDropdownItem(value: m, label: m.label),
                           ],
-                          onChanged: (v) =>
-                              setState(() => _payMethod = v ?? PaymentMethod.cash),
+                          onChanged: (v) => setState(
+                            () => _payMethod = v ?? PaymentMethod.cash,
+                          ),
                         ),
                       ),
-                      if (_payMethod != PaymentMethod.credit) ...[
-                        const SizedBox(width: AppSpacing.sm),
-                        Expanded(
+                      if (_payMethod != PaymentMethod.credit)
+                        (
+                          flex: 3,
                           child: AccountPickerField(
                             // «حساب الدفع» لا «الحساب»: هو الصندوق أو البنك
                             // الذي يخرج منه المال، ويُقيَّد دائناً في القيد.
@@ -750,47 +765,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                             },
                           ),
                         ),
-                      ],
                     ],
-                  ),
-                  // المورّد يبقى **ظاهراً دائماً**.
-                  //
-                  // كان يُخفى كلياً إن لم يكن في الصيدلية موردون
-                  // (`if (suppliers.isEmpty) return SizedBox.shrink()`) — فمَن
-                  // لم يُضف مورّداً بعد لا يرى الحقل ولا يعرف أن الفاتورة
-                  // تقبل مورّداً أصلاً، ولا يُرشده شيء إلى إضافته.
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.md),
-                    child: Builder(builder: (_) {
-                      final suppliers =
-                          ref.watch(suppliersProvider).value ?? const <Supplier>[];
-                      final isCredit = _payMethod == PaymentMethod.credit;
-
-                      if (suppliers.isEmpty) {
-                        return InfoCard(
-                          icon: Icons.local_shipping_outlined,
-                          color: isCredit
-                              ? Theme.of(context).colorScheme.error
-                              : null,
-                          message: isCredit
-                              ? 'الشراء الآجل يتطلّب مورّداً — أضف مورّداً من '
-                                  '«إدارة البيانات ← الموردون» أولاً.'
-                              : 'لا موردون مسجَّلون — أضف مورّداً من «إدارة '
-                                  'البيانات ← الموردون» لربط الفاتورة به.',
-                        );
-                      }
-
-                      return SupplierPickerField(
-                        // الآجل يُنشئ ذمّة على مورّد بعينه، فلا يصحّ بلا مورّد.
-                        label: isCredit ? 'المورّد (إلزامي للآجل)' : 'المورّد',
-                        hint: '— بلا مورّد —',
-                        suppliers: suppliers,
-                        selectedId: _supplierId,
-                        allowClear: !isCredit,
-                        onCleared: () => setState(() => _supplierId = null),
-                        onSelected: (s) => setState(() => _supplierId = s.id),
-                      );
-                    }),
                   ),
                 ],
               ],
@@ -1017,6 +992,40 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
           l.scannedBarcode,
         ],
       ]));
+
+  /// حقلُ المورّد — **ظاهرٌ دائماً**.
+  ///
+  /// كان يُخفى كلياً إن لم يكن في الصيدلية موردون
+  /// (`if (suppliers.isEmpty) return SizedBox.shrink()`) — فمَن لم يُضف
+  /// مورّداً بعد لا يرى الحقل ولا يعرف أن الفاتورة تقبل مورّداً أصلاً، ولا
+  /// يُرشده شيءٌ إلى إضافته.
+  Widget _supplierField() {
+    final suppliers = ref.watch(suppliersProvider).value ?? const <Supplier>[];
+    final isCredit = _payMethod == PaymentMethod.credit;
+
+    if (suppliers.isEmpty) {
+      return InfoCard(
+        icon: Icons.local_shipping_outlined,
+        color: isCredit ? Theme.of(context).colorScheme.error : null,
+        message: isCredit
+            ? 'الشراء الآجل يتطلّب مورّداً — أضف مورّداً من «إدارة البيانات ← '
+                  'الموردون» أولاً.'
+            : 'لا موردون مسجَّلون — أضف مورّداً من «إدارة البيانات ← الموردون» '
+                  'لربط الفاتورة به.',
+      );
+    }
+
+    return SupplierPickerField(
+      // الآجل يُنشئ ذمّة على مورّد بعينه، فلا يصحّ بلا مورّد.
+      label: isCredit ? 'المورّد (إلزامي للآجل)' : 'المورّد',
+      hint: '— بلا مورّد —',
+      suppliers: suppliers,
+      selectedId: _supplierId,
+      allowClear: !isCredit,
+      onCleared: () => setState(() => _supplierId = null),
+      onSelected: (s) => setState(() => _supplierId = s.id),
+    );
+  }
 
   Widget _linesGrid(List<Medicine> catalog) {
     final theme = Theme.of(context);
