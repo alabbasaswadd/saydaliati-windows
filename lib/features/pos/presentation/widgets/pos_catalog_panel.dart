@@ -2,13 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
-import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
-import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
-import 'package:saydaliati/features/pos/presentation/widgets/pos_manufacturer_bar.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
@@ -21,10 +18,14 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
-/// لوحة الكتالوج — بحث، تصفية بالشركة، وشبكة كروت.
+/// لوحة الكتالوج — بحث، ترتيبٌ بالكمية، وشبكة كروت.
 ///
 /// البحث فوق الشبكة لا في شريط الأدوات: هو العمل نفسه لا إعدادَ عملٍ، وموضعه
 /// فوق ما يُصفّيه يجعل أثر الكتابة مرئياً في المكان الذي تنظر إليه العين.
+///
+/// والترتيب بالكمية لا بالاسم: الرفّ يُقرأ بما فيه. الأكثرُ وفرةً أوّلاً حتى
+/// يقع تحت اليد ما يُباع فعلاً، ويُقلَب الاتّجاه بنقرةٍ حين يكون المقصود
+/// النواقصَ لا المتوفّر.
 ///
 /// الشبكة بعرض كرتٍ أدنى لا بعدد أعمدة ثابت: الشاشة بين 1366 و1920، ولوحة
 /// الفاتورة نفسها قابلة للسحب — فعددُ الأعمدة يتغيّر مرّتين قبل أن تستقرّ
@@ -66,26 +67,19 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
 
 class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   String _query = '';
-  String? _manufacturerId;
 
-  /// هل اختارت الشركةَ **نتيجةُ بحثٍ** لا نقرةُ المستخدم؟
-  ///
-  /// يُفرّق بين قصدَين متشابهَين في النتيجة ومختلفَين في ما يليهما: مَن نقر
-  /// الشركة يريد البقاء فيها بعد مسح البحث، ومَن قفز إليها بالبحث يريد
-  /// العودة إلى «الكل» حين يمسحه — وإلا بقي حبيسَ شركةٍ لم يخترها.
-  bool _autoSelected = false;
+  /// اتّجاه الترتيب بالكمية — الأكثر أوّلاً افتراضاً.
+  bool _descending = true;
 
   @override
   Widget build(BuildContext context) {
     final pos = context.pos;
     final catalog = ref.watch(medicineCatalogProvider);
-    final manufacturers =
-        ref.watch(manufacturersProvider).value ?? const <Manufacturer>[];
     final available = _availabilityByMedicine();
     // تصفيةٌ واحدة لعدّاد النتائج وللشبكة معاً: الكتالوج يبلغ آلاف الأصناف،
     // ومسحُه مرّتين في كل ضغطة حرفٍ يُحَسّ في سرعة الكتابة.
     final items = catalog.value;
-    final filtered = items == null ? null : _filter(items);
+    final filtered = items == null ? null : _filter(items, available);
 
     return ColoredBox(
       color: pos.catalogBackground,
@@ -112,9 +106,16 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
                     child: AppSearchField(
                       hint: 'ابحث باسم الدواء أو الباركود…',
                       autofocus: true,
-                      onChanged: (v) => _onQueryChanged(v, manufacturers),
+                      onChanged: _onQueryChanged,
                     ),
                   ),
+                ),
+                // الترتيب بجانب العدّاد: كلاهما يصف الشبكةَ لا يُغيّر عملاً
+                // آخر، وصفٌّ واحد يجمعهما يُبقي ارتفاع الشبكة كما هو.
+                AppSpacing.hMd,
+                _SortToggle(
+                  descending: _descending,
+                  onToggle: () => setState(() => _descending = !_descending),
                 ),
                 // عدّاد النتائج بجانب الحقل لا تحته: العرض متوفّر في لوحة
                 // الكتالوج والارتفاع ليس كذلك، وسطرٌ كامل لرقمٍ واحد كان
@@ -126,11 +127,6 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
               ],
             ),
           ),
-          PosManufacturerBar(
-            manufacturers: manufacturers,
-            selectedId: _manufacturerId,
-            onSelected: (id) => _select(id, manufacturers, byUser: true),
-          ),
           Expanded(
             child: catalog.when(
               loading: () => const LoadingState(),
@@ -138,13 +134,11 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
                 e,
                 onRetry: () => ref.invalidate(medicineCatalogProvider),
               ),
-              // انتقالٌ هادئ واحد لا انزلاقةٌ باتجاه: الاتّجاه كان يتبع
-              // موضع الشركة في الشريط، فيقفز المحتوى يميناً تارةً ويساراً
-              // تارة بلا أن يُدرك الناظر السبب — يُقرأ عشوائياً لا مقصوداً.
-              //
-              // والبديل هو ما تنتقل به صفحةٌ إلى صفحة: القديمة تخفت
+              // انتقالٌ هادئ واحد لا انزلاقةٌ باتجاه: القديمة تخفت
               // والجديدة تظهر مع تقرّبٍ طفيف. يقول «هذه قائمة أخرى» بلا
-              // أن يُحرّك شيئاً عبر الشاشة.
+              // أن يُحرّك شيئاً عبر الشاشة — وقلبُ الترتيب يُعيد رصفَ
+              // الشبكة كلِّها، فبلا إشارةٍ تقول إنّ شيئاً تغيّر يبدو
+              // القلبُ وكأنّ الكروت تبدّلت من تلقائها.
               data: (_) => ClipRect(
                 child: AnimatedSwitcher(
                   duration: PosMotion.panelSwitch,
@@ -169,10 +163,10 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
                       child: child,
                     ),
                   ),
-                  // المفتاح هو التصفية لا المحتوى: بلا مفتاحٍ يرى المبدّل
-                  // الشبكةَ نفسها فلا يُحرّك شيئاً.
+                  // المفتاح هو اتّجاه الترتيب لا المحتوى: بلا مفتاحٍ يرى
+                  // المبدّل الشبكةَ نفسها فلا يُحرّك شيئاً.
                   child: KeyedSubtree(
-                    key: ValueKey(_manufacturerId ?? '*'),
+                    key: ValueKey(_descending),
                     child: _grid(filtered ?? const [], available),
                   ),
                 ),
@@ -184,104 +178,51 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     );
   }
 
-  // ── الاختيار والبحث ──────────────────────────────────────────────────────
+  // ── البحث ────────────────────────────────────────────────────────────────
 
-  /// يُبدّل الشركة المختارة.
-  void _select(
-    String? id,
-    List<Manufacturer> manufacturers, {
-    required bool byUser,
-  }) {
-    if (id == _manufacturerId) return;
-    setState(() {
-      _manufacturerId = id;
-      _autoSelected = !byUser;
-    });
-  }
-
-  /// كتابةٌ في البحث: يُحدَّث الاستعلام، ثمّ يُقفَز إلى شركة أقرب تطابُق.
+  /// كتابةٌ في البحث.
   ///
-  /// الغاية أن تُسلِّم الكتابةُ صاحبَها إلى رفّ الشركة الصحيح: مَن كتب «كارا»
-  /// يقصد دواءً بعينه، وإظهارُ شركته مُختارةً يضع أمامه بقيّة أدويتها —
-  /// وهي غالباً ما يحتاجه بعد ذلك.
-  void _onQueryChanged(String raw, List<Manufacturer> manufacturers) {
+  /// مسحٌ لم يُصب أدويتي لا يفتح نافذةً من تلقائه: كانت «هذا الدواء ليس في
+  /// مخزونك» تقفز مع كل علبةٍ غير مسجَّلة وتقطع البيع. النتيجة الفارغة تقول
+  /// ذلك في مكانها، وزرّ «ابحث في الكاتلوغ العام» تحتها لمن أراده.
+  void _onQueryChanged(String raw) {
     final query = raw.trim();
-    final previous = _query;
+    if (query == _query) return;
     setState(() => _query = query);
-    if (query == previous) return;
-
-    // مُسح البحث: يعود إلى «الكل» إن كانت الشركة اختيارَ بحثٍ لا اختيارَ
-    // المستخدم — انظر [_autoSelected].
-    if (query.isEmpty) {
-      if (_autoSelected) _select(null, manufacturers, byUser: false);
-      return;
-    }
-
-    final catalog = ref.read(medicineCatalogProvider).value;
-    if (catalog == null) return;
-
-    // مسحٌ لم يُصب أدويتي لا يفتح نافذةً من تلقائه: كانت «هذا الدواء ليس في
-    // مخزونك» تقفز مع كل علبةٍ غير مسجَّلة وتقطع البيع. النتيجة الفارغة
-    // تقول ذلك في مكانها، وزرّ «ابحث في الكاتلوغ العام» تحتها لمن أراده.
-
-    final target = _bestMatchManufacturer(catalog, query);
-    // لا مطابقة، أو مطابقةٌ بلا شركة، أو الشركة مفتوحةٌ أصلاً: لا انتقال.
-    if (target == null || target == _manufacturerId) return;
-    if (!manufacturers.any((m) => m.id == target)) return;
-
-    _select(target, manufacturers, byUser: false);
   }
 
-  /// شركةُ أفضل دواءٍ مطابق — أو `null` إن لم يُطابق شيء.
+  // ── التصفية والترتيب ─────────────────────────────────────────────────────
+
+  /// يُصفّي بالبحث ثمّ يرتّب بالكمية المتاحة.
   ///
-  /// الترتيب يحاكي ما يقصده الكاتب: الباركود الكامل أوّلاً (مسحٌ لا بحث)،
-  /// ثمّ اسمٌ **يبدأ** بما كُتب، ثمّ اسمٌ يحتويه. وبلا هذا الترتيب كان دواءٌ
-  /// يحتوي الحروف في وسطه يسبق دواءً يبدأ بها.
-  String? _bestMatchManufacturer(List<Medicine> catalog, String query) {
-    final q = query.toLowerCase();
-    Medicine? startsWith;
-    Medicine? contains;
-
-    for (final m in catalog) {
-      if (m.barcode.trim() == query) return _manufacturerOf(m);
-
-      final names = [
-        m.displayName,
-        m.brandName,
-        m.genericName,
-      ].map((n) => n.toLowerCase());
-      if (startsWith == null && names.any((n) => n.startsWith(q))) {
-        startsWith = m;
-      } else if (contains == null && names.any((n) => n.contains(q))) {
-        contains = m;
-      }
-    }
-    return _manufacturerOf(startsWith ?? contains);
-  }
-
-  String? _manufacturerOf(Medicine? m) {
-    final id = m?.manufacturerId;
-    return (id != null && id.isNotEmpty) ? id : null;
-  }
-
-  // ── التصفية ──────────────────────────────────────────────────────────────
-
-  List<Medicine> _filter(List<Medicine> items) {
+  /// الكميةُ المتساوية شائعةٌ جداً — عشراتُ الأصناف على الصفر — فيُفصَل
+  /// بينها بالاسم. وبلا هذا الفاصل يتبدّل ترتيبُ الأصفار بين بناءٍ وآخر بلا
+  /// سبب يراه الناظر.
+  List<Medicine> _filter(List<Medicine> items, Map<String, double> available) {
     var out = items;
-    if (_manufacturerId != null) {
-      out = out.where((m) => m.manufacturerId == _manufacturerId).toList();
+    if (_query.isNotEmpty) {
+      final q = _query.toLowerCase();
+      out = out
+          .where(
+            (m) =>
+                m.displayName.toLowerCase().contains(q) ||
+                m.brandName.toLowerCase().contains(q) ||
+                m.genericName.toLowerCase().contains(q) ||
+                m.barcode.contains(q),
+          )
+          .toList();
+    } else {
+      out = [...out];
     }
-    if (_query.isEmpty) return out;
-    final q = _query.toLowerCase();
-    return out
-        .where(
-          (m) =>
-              m.displayName.toLowerCase().contains(q) ||
-              m.brandName.toLowerCase().contains(q) ||
-              m.genericName.toLowerCase().contains(q) ||
-              m.barcode.contains(q),
-        )
-        .toList();
+
+    out.sort((a, b) {
+      final qa = available[a.id] ?? 0;
+      final qb = available[b.id] ?? 0;
+      final byQuantity = _descending ? qb.compareTo(qa) : qa.compareTo(qb);
+      if (byQuantity != 0) return byQuantity;
+      return a.displayName.compareTo(b.displayName);
+    });
+    return out;
   }
 
   /// المتاح لكل دواء = مجموع دفعاته. يُحسَب مرّة في البناء لا مرّةً لكل كرت:
@@ -421,6 +362,71 @@ class _ResultCount extends StatelessWidget {
             maxLines: 1,
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// مُبدِّل اتّجاه الترتيب بالكمية — شريحةٌ بجانب عدّاد النتائج.
+///
+/// الاتّجاه مكتوبٌ لا مرموزٌ بسهمٍ وحده: «الأكثر كمية» تقول ما ستراه، وسهمٌ
+/// صاعدٌ أو نازل يحتاج أن يُخمَّن مرجعُه — أهو ترتيب القائمة أم زرّ يرفع
+/// شيئاً. والسهم باقٍ إلى جانب النصّ لأنّه يُقرأ أسرع بعد المرّة الأولى.
+class _SortToggle extends StatefulWidget {
+  const _SortToggle({required this.descending, required this.onToggle});
+
+  final bool descending;
+  final VoidCallback onToggle;
+
+  @override
+  State<_SortToggle> createState() => _SortToggleState();
+}
+
+class _SortToggleState extends State<_SortToggle> {
+  bool _hovered = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    final down = widget.descending;
+
+    return Tooltip(
+      message: down
+          ? 'الترتيب: الأكثر كميةً أوّلاً — انقر للعكس'
+          : 'الترتيب: الأقلّ كميةً أوّلاً — انقر للعكس',
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hovered = true),
+        onExit: (_) => setState(() => _hovered = false),
+        child: GestureDetector(
+          onTap: widget.onToggle,
+          child: AnimatedContainer(
+            duration: PosMotion.control,
+            curve: PosMotion.curve,
+            height: AppPosSizes.chipHeight,
+            padding: const EdgeInsets.symmetric(
+              horizontal: AppPosSizes.chipPaddingX,
+            ),
+            alignment: Alignment.center,
+            decoration: pos.filterChip(selected: false, hovered: _hovered),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(
+                  down ? Icons.arrow_downward : Icons.arrow_upward,
+                  size: AppSizes.iconXs,
+                  color: _hovered ? pos.primaryDeep : pos.textMuted,
+                ),
+                AppSpacing.gapSm,
+                Text(
+                  down ? 'الأكثر كمية' : 'الأقلّ كمية',
+                  maxLines: 1,
+                  style: pos.chipLabel(selected: false, hovered: _hovered),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }

@@ -59,7 +59,7 @@ class PosInvoiceTabs extends StatelessWidget {
         children: [
           Expanded(
             child: ScrollConfiguration(
-              // السحب بالفأرة — انظر PosManufacturerBar: ويندوز يُعطّله.
+              // السحب بالفأرة — ويندوز يُعطّله افتراضياً.
               behavior: const _DragWithMouseBehavior(),
               child: ListView.separated(
                 scrollDirection: Axis.horizontal,
@@ -196,7 +196,10 @@ class _TabState extends State<_Tab> {
   }
 }
 
-/// يسمح بسحب الشريط بالفأرة — نفس علّة [PosManufacturerBar].
+/// يسمح بسحب الشريط **بالفأرة**، لا باللمس وحده.
+///
+/// السلوك الافتراضي يستثني الفأرة لأن سحبها في قائمةٍ عمودية يعني التحديد؛
+/// وهنا لا نصّ يُحدَّد ولا بديل عن السحب على جهاز سطح مكتب.
 class _DragWithMouseBehavior extends MaterialScrollBehavior {
   const _DragWithMouseBehavior();
 
