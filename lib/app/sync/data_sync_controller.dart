@@ -3,13 +3,11 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
+import 'package:saydaliati/core/sync/sync_providers.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
-import 'package:saydaliati/features/categories/category_providers.dart';
-import 'package:saydaliati/features/currencies/currency_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/customers/customer_providers.dart';
-import 'package:saydaliati/features/medicine_units/unit_providers.dart';
-import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
@@ -42,13 +40,12 @@ class SyncProgress {
     String? step,
     DateTime? lastSyncedAt,
     bool? offline,
-  }) =>
-      SyncProgress(
-        running: running ?? this.running,
-        step: step ?? this.step,
-        lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
-        offline: offline ?? this.offline,
-      );
+  }) => SyncProgress(
+    running: running ?? this.running,
+    step: step ?? this.step,
+    lastSyncedAt: lastSyncedAt ?? this.lastSyncedAt,
+    offline: offline ?? this.offline,
+  );
 }
 
 /// The single orchestrator for keeping the local cache in sync with the server.
@@ -107,6 +104,10 @@ class DataSyncController extends _$DataSyncController {
 
     // 2) Pull each catalog into its local cache. Individual failures don't abort
     //    the whole sync — the others still refresh.
+    //
+    //    كلُّ نوعٍ يمرّ بالمزامنة التفاضلية أوّلاً: الكاشُ البارد يأتي كاملاً
+    //    (الخادم يردّ `resyncRequired`) والدافئُ يأخذ ما تغيّر وحده. والسحبُ
+    //    الكامل أدناه ([_legacyFullPull]) بقي للخوادم التي لا تعرف `/Sync`.
     final tasks = <MapEntry<String, Future<void> Function()>>[
       // Warm the main warehouse into local storage FIRST, so offline opens
       // right after login never falsely show "set the warehouse" (it's always
@@ -115,39 +116,26 @@ class DataSyncController extends _$DataSyncController {
         ref.invalidate(defaultWarehouseProvider);
         await ref.read(defaultWarehouseProvider.future);
       }),
-      MapEntry(AppStrings.syncCurrencies, () async {
-        final local = ref.read(currencyLocalDataSourceProvider);
-        final raw = await ref.read(currencyRemoteDataSourceProvider).list();
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      MapEntry(AppStrings.syncMedicines, () async {
-        final local = ref.read(medicineLocalDataSourceProvider);
-        final raw = await ref.read(medicineRemoteDataSourceProvider).list();
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      MapEntry(AppStrings.syncCustomers, () async {
-        final local = ref.read(customerLocalDataSourceProvider);
-        final raw = await ref.read(customerRemoteDataSourceProvider).list();
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      MapEntry(AppStrings.syncStock, () async {
-        final local = ref.read(stockLocalDataSourceProvider);
-        final raw =
-            await ref.read(stockRemoteDataSourceProvider).list(limit: 5000);
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      MapEntry(AppStrings.syncCategories, () async {
-        final local = ref.read(categoryLocalDataSourceProvider);
-        final raw = await ref.read(categoryRemoteDataSourceProvider).list();
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      MapEntry(AppStrings.syncUnits, () async {
-        final local = ref.read(unitLocalDataSourceProvider);
-        final raw = await ref.read(unitRemoteDataSourceProvider).list();
-        await _replaceUnlessEmptyWipe(raw, local.getAll, local.replaceAll);
-      }),
-      // Global drug catalog → quiet local mirror (throttled to once / 6h, so it
-      // only does real work occasionally; otherwise it returns immediately).
+      MapEntry(
+        AppStrings.syncCurrencies,
+        () => _pull(SyncEntityTypes.currencies),
+      ),
+      MapEntry(AppStrings.syncUnits, () => _pull(SyncEntityTypes.units)),
+      MapEntry(
+        AppStrings.syncCategories,
+        () => _pull(SyncEntityTypes.categories),
+      ),
+      MapEntry(
+        AppStrings.syncMedicines,
+        () => _pull(SyncEntityTypes.medicines),
+      ),
+      MapEntry(AppStrings.syncStock, () => _pull(SyncEntityTypes.stocks)),
+      MapEntry(
+        AppStrings.syncCustomers,
+        () => _pull(SyncEntityTypes.customers),
+      ),
+      // الكاتلوغ العام مرآةٌ مستقلّة (٢٢٫٥ ألف صنفٍ مشتركة بين كل الصيدليات،
+      // لا بيانات مستأجر) فلها مؤشّرُها ومسارُها التفاضليّ الخاصّ.
       MapEntry('الكاتلوغ العام', () async {
         await ref.read(catalogSyncServiceProvider).sync();
       }),
@@ -164,6 +152,33 @@ class DataSyncController extends _$DataSyncController {
 
     state = SyncProgress(running: false, lastSyncedAt: DateTime.now());
     _invalidateVisibleLists();
+  }
+
+  /// يسحب نوعاً واحداً تفاضلياً، فإن تعذّر سقط إلى السحب الكامل.
+  ///
+  /// **السقوط ليس احتياطاً نظرياً.** خادمٌ منشورٌ أقدم من هذه النسخة لا يعرف
+  /// `/Sync` فيردّ 404؛ وبلا هذا السقوط يبقى كاشُ الجهاز فارغاً إلى الأبد
+  /// ويُفتح التطبيق على صيدليةٍ بلا أدوية — عطلٌ أشدُّ ممّا جاء هذا كلُّه
+  /// ليُصلحه.
+  Future<void> _pull(String entityType) async {
+    final outcome = await ref
+        .read(deltaSyncServiceProvider)
+        .syncType(entityType);
+    if (!outcome.failed) return;
+    await _legacyFullPull(entityType);
+  }
+
+  /// السحب الكامل القديم: الجدول كلُّه — **على صفحاته** — يحلّ محلّ الكاش.
+  ///
+  /// والنقاطُ نفسها التي تستعملها إعادةُ التخزين ([fullPullsProvider])، فلا
+  /// تنحرف طريقتان على البيانات نفسها.
+  Future<void> _legacyFullPull(String entityType) async {
+    final pull = ref.read(fullPullsProvider)[entityType];
+    if (pull == null) return;
+    final cache = ref.read(cachesByTypeProvider)[entityType];
+    if (cache == null) return;
+    final raw = await pull();
+    await _replaceUnlessEmptyWipe(raw, cache.getAll, cache.replaceAll);
   }
 
   /// Re-reads any on-screen lists from the freshly updated cache.

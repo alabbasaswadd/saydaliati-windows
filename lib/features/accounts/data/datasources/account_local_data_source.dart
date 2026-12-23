@@ -10,16 +10,20 @@ import 'package:saydaliati/core/offline/db/app_database.dart';
 /// مخطَّطٍ ولا جدولاً جديداً.
 class AccountLocalDataSource {
   AccountLocalDataSource({required AppDatabase db, required String tenantId})
-      : _cache = jsonEntityCache(
-          db: db,
-          tenantId: tenantId,
-          entityType: 'accounts',
-          nameOf: (m) => m['name'] as String?,
-          codeOf: (m) => m['code'] as String?,
-          parentOf: (m) => m['parentId'] as String?,
-        );
+    : _cache = jsonEntityCache(
+        db: db,
+        tenantId: tenantId,
+        entityType: 'accounts',
+        nameOf: (m) => m['name'] as String?,
+        codeOf: (m) => m['code'] as String?,
+        parentOf: (m) => m['parentId'] as String?,
+      );
 
   final EntityCache<Map<String, dynamic>> _cache;
+
+  /// الكاش نفسه، لتكتب فيه إعادةُ التخزين — لا نسخةٌ ثانية منه بالاسم نفسه:
+  /// أعمدةُ البحث (`name`/`code`/`parentId`) تُملأ من دوالٍ معرَّفة هنا وحدها.
+  EntityCache<Map<String, dynamic>> get cache => _cache;
 
   Future<List<Map<String, dynamic>>> getAll() => _cache.getAll();
 

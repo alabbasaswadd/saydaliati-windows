@@ -12,6 +12,13 @@ abstract final class ApiEndpoints {
 
   static const String _base = '/pharmacy-api';
 
+  // ---- Sync (المزامنة التفاضلية) ----
+  // `cursor` فحصٌ رخيص يقول أيُّ الأنواع تحرّك؛ و`{entityType}` يُرجع فرقَ
+  // نوعٍ واحد بعد مؤشّر الجهاز. أسماءُ الأنواع هي أسماءُ جداول الكاش نفسها
+  // (انظر `SyncEntityTypes`).
+  static const String syncCursor = '$_base/Sync/cursor';
+  static String syncDelta(String entityType) => '$_base/Sync/$entityType';
+
   // ---- Dashboard ----
   static const String dashboard = '$_base/Dashboard';
   static const String dashboardProfit = '$_base/Dashboard/profit';
@@ -52,6 +59,10 @@ abstract final class ApiEndpoints {
   static const String catalogPriceChanges =
       '$_base/MedicineCatalog/price-changes';
   static const String catalogSync = '$_base/MedicineCatalog/sync';
+  // فحصٌ خفيف: هل تغيّر الكاتلوغ العام بعد مؤشّر الجهاز؟ الخادم يقرّر، فلا
+  // مهلةَ ساعاتٍ على العميل تُؤخّر تحديثاً وقع أو تسحب ما لم يتغيّر.
+  static const String catalogCheckUpdate =
+      '$_base/MedicineCatalog/check-update';
   // add a catalog item to the pharmacy's own stock (creates/reuses a medicine)
   static const String medicineFromCatalog = '$_base/Medicine/from-catalog';
   // sync the pharmacy's own medicine prices from the global catalog

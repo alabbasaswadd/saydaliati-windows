@@ -16,6 +16,13 @@ class MedicineLocalDataSource {
 
   final EntityCache<Map<String, dynamic>> _cache;
 
+  /// الكاش نفسه، لتكتب فيه المزامنة التفاضلية.
+  ///
+  /// تمرّ من هنا لا ببناء [EntityCache] جديد بالاسم نفسه: أعمدةُ البحث
+  /// (`name`/`code`/`parentId`) تُملأ من دوالٍ معرَّفة في هذا الصفّ وحده،
+  /// ونسخةٌ ثانية منها تنحرف عنها بصمت فيكتب الفرقُ صفوفاً لا يجدها البحث.
+  EntityCache<Map<String, dynamic>> get cache => _cache;
+
   Future<List<Map<String, dynamic>>> getAll() => _cache.getAll();
 
   Future<void> replaceAll(List<Map<String, dynamic>> items) =>

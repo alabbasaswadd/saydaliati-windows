@@ -42,18 +42,23 @@ abstract final class AppStrings {
   // Reports hub + period picker
   static const String reportsHubHint = 'اختر الفترة ثم التقرير المطلوب';
   static const String salesReport = 'تقرير المبيعات';
-  static const String salesReportHint = 'الإيرادات وعدد الفواتير وأكثر الأدوية مبيعاً';
+  static const String salesReportHint =
+      'الإيرادات وعدد الفواتير وأكثر الأدوية مبيعاً';
   static const String purchasesReport = 'تقرير المشتريات';
-  static const String purchasesReportHint = 'إجمالي التكلفة والفواتير حسب المورّد والدواء';
+  static const String purchasesReportHint =
+      'إجمالي التكلفة والفواتير حسب المورّد والدواء';
   static const String inventoryReport = 'تقرير المخزون';
-  static const String inventoryReportHint = 'الكميات وقيمة المخزون والمنخفض منه';
+  static const String inventoryReportHint =
+      'الكميات وقيمة المخزون والمنخفض منه';
   static const String stocktakeReport = 'الجرد';
-  static const String stocktakeReportHint = 'كل المواد ووحداتها بأسعار التكلفة/البيع';
+  static const String stocktakeReportHint =
+      'كل المواد ووحداتها بأسعار التكلفة/البيع';
   static const String stocktakeValue = 'قيمة الجرد (تكلفة)';
   static const String materialsCount = 'عدد المواد';
   static const String basisCost = 'سعر التكلفة';
   static const String basisSale = 'سعر البيع';
-  static const String costCalcHint = 'التكلفة = تكلفة الوحدة الأساسية × المعامل';
+  static const String costCalcHint =
+      'التكلفة = تكلفة الوحدة الأساسية × المعامل';
   static const String expiryReport = 'تقرير الصلاحية';
   static const String expiryReportHint = 'الأدوية قريبة الانتهاء والمنتهية';
   static const String period = 'الفترة';
@@ -113,8 +118,7 @@ abstract final class AppStrings {
       'الربح = (سعر البيع − سعر الكلفة) لكل بند';
   static const String expensesShort = 'المصاريف';
   static const String netProfit = 'صافي الربح';
-  static const String profitReportHint =
-      'ربح كل فاتورة والإجمالي حسب العملة';
+  static const String profitReportHint = 'ربح كل فاتورة والإجمالي حسب العملة';
   static const String qtySold = 'المُباع';
   static const String payCash = 'نقد';
   static const String payCreditCard = 'بطاقة ائتمان';
@@ -187,6 +191,30 @@ abstract final class AppStrings {
   static const String syncCategories = 'التصنيفات';
   static const String syncUnits = 'الوحدات';
 
+  // إعادة تخزين البيانات — تنزيلُ نوعٍ كاملاً من جديد فوق النسخة المحلّية
+  static const String restoreData = 'إعادة تخزين البيانات';
+  static const String restoreDataHint =
+      'تنزيل البيانات من الخادم من جديد وتخزينها محلياً';
+  static const String restoreDataIntro =
+      'اختر ما تريد إعادةَ تخزينه. يُنزَّل النوعُ كاملاً من الخادم ويحلّ محلّ '
+      'النسخة المحلّية — ولا يُمَسّ شيءٌ قبل أن تصل نسخته.';
+  static const String restoreAll = 'إعادة تخزين الكل';
+  static const String restoreOne = 'إعادة التخزين';
+  static const String restoring = 'جارٍ إعادة التخزين…';
+  static const String restoreQueued = 'بالانتظار…';
+  static const String lastRestored = 'آخر إعادة تخزين';
+  static const String neverRestored = 'لم يُعَد تخزينها بعد';
+  static const String restoreDone = 'تمّت إعادة التخزين';
+  static const String restoreFailed =
+      'تعذّرت إعادة التخزين — أُبقيت النسخة المحلّية';
+  static const String restoreServerEmpty =
+      'الخادم لم يُرجع بيانات — أُبقيت النسخة المحلّية';
+  static const String restoreOffline = 'لا اتصال — إعادةُ التخزين تحتاج الخادم';
+  static const String restoreMyMedicines = 'أدويتي';
+  static const String restoreAccounts = 'الحسابات';
+  static const String restoreCatalog = 'الكاتلوغ العام';
+  static const String restoreCatalogNote = 'كبير — قد يستغرق دقائق';
+
   // Un-synced (queued) invoices — the POS "cloud" screen
   static const String pendingInvoices = 'فواتير غير مرحّلة';
   static const String pendingInvoicesEmpty = 'لا توجد فواتير بانتظار الترحيل';
@@ -237,13 +265,16 @@ abstract final class AppStrings {
   // صفحات التعريف (intro)
   static const String introStart = 'ابدأ الآن';
   static const String intro1Title = 'أهلاً بك في صيدليتي';
-  static const String intro1Body = 'نظام متكامل لإدارة صيدليتك بسهولة ومن مكان واحد.';
+  static const String intro1Body =
+      'نظام متكامل لإدارة صيدليتك بسهولة ومن مكان واحد.';
   static const String intro2Title = 'نقطة بيع سريعة';
   static const String intro2Body = 'بِع بمسح الباركود وأصدر الفواتير في ثوانٍ.';
   static const String intro3Title = 'مخزون وتقارير ذكية';
-  static const String intro3Body = 'تابع الأدوية والأرباح والصلاحيات لحظة بلحظة.';
+  static const String intro3Body =
+      'تابع الأدوية والأرباح والصلاحيات لحظة بلحظة.';
   static const String intro4Title = 'يعمل دون اتصال';
-  static const String intro4Body = 'عملياتك محفوظة وتُزامَن تلقائياً عند عودة الإنترنت.';
+  static const String intro4Body =
+      'عملياتك محفوظة وتُزامَن تلقائياً عند عودة الإنترنت.';
   static const String noAccountRegister = 'ليس لديك حساب؟ أنشئ حساباً جديداً';
   static const String haveAccountLogin = 'لديك حساب؟ سجّل الدخول';
   static const String logoutConfirm = 'هل تريد تسجيل الخروج؟';
@@ -358,7 +389,8 @@ abstract final class AppStrings {
   static const String baseBadge = 'أساسية';
   static const String editRate = 'تعديل سعر الصرف';
   static const String baseCurrencyLabel = 'العملة الأساس';
-  static const String exchangeRateHint = 'كم تساوي وحدة من هذه العملة بعملة الأساس';
+  static const String exchangeRateHint =
+      'كم تساوي وحدة من هذه العملة بعملة الأساس';
   static const String rateHistory = 'سجلّ أسعار الصرف';
   static const String noRateHistory = 'لا يوجد سجلّ لأسعار الصرف';
 
@@ -497,9 +529,11 @@ abstract final class AppStrings {
 
   // نقطة البيع: وصفة طبية / ربح سالب / بيع في السالب
   static const String prescriptionLabel = 'وصفة طبية';
-  static const String prescriptionNeedsCustomer = 'الوصفة الطبية تتطلب اختيار عميل';
+  static const String prescriptionNeedsCustomer =
+      'الوصفة الطبية تتطلب اختيار عميل';
   static const String creditSaleNeedsCustomer = 'البيع الآجل يتطلب اختيار عميل';
-  static const String creditPurchaseNeedsSupplier = 'الشراء الآجل يتطلب اختيار مورّد';
+  static const String creditPurchaseNeedsSupplier =
+      'الشراء الآجل يتطلب اختيار مورّد';
   static const String actionsColumn = 'الإجراءات';
   static const String saleReturnAction = 'مرتجع مبيعات';
   static const String purchaseReturnAction = 'مرتجع مشتريات';

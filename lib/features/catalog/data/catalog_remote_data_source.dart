@@ -22,6 +22,39 @@ List<Map<String, dynamic>> parseCatalogList(String body) {
 
 /// Reads the global medicine catalog from the backend (`/pharmacy-api/MedicineCatalog`).
 /// Read-only: search, group-by-company, lookup-by-barcode, detail, alternatives.
+DateTime? _parseDate(Object? v) =>
+    v == null ? null : DateTime.parse(v as String).toLocal();
+
+/// حكمُ الخادم على `/MedicineCatalog/check-update`: هل تلزم المرآةَ المحلية
+/// سحبة؟ بضعةُ بايتاتٍ تُغني عن سحب ٢٢٫٥ ألف صنف.
+class CatalogUpdateCheck {
+  const CatalogUpdateCheck({
+    required this.needsUpdate,
+    required this.count,
+    required this.lastUpdatedOn,
+  });
+
+  final bool needsUpdate;
+  final int count;
+  final DateTime? lastUpdatedOn;
+}
+
+/// صفحةٌ من `/MedicineCatalog/sync`: ما تغيّر بعد (since, sinceId) حتى `take`
+/// صنفاً. يُعاد الطلب بالمؤشّر الجديد حتى `hasMore == false`.
+class CatalogSyncPage {
+  const CatalogSyncPage({
+    required this.items,
+    required this.cursor,
+    required this.cursorId,
+    required this.hasMore,
+  });
+
+  final List<Map<String, dynamic>> items;
+  final DateTime? cursor;
+  final String? cursorId;
+  final bool hasMore;
+}
+
 class CatalogRemoteDataSource {
   const CatalogRemoteDataSource(this._api);
 
@@ -40,6 +73,52 @@ class CatalogRemoteDataSource {
       'offset': offset,
     });
     return _list(data);
+  }
+
+
+  /// يسأل الخادمَ: هل تلزم المرآةَ سحبة؟ هو من يقرّر — يقارن [since] بآخر
+  /// تغيّرٍ عنده، و[count] شبكةُ أمانٍ إضافية. وهذا ما حلّ محلّ مهلةِ الستّ
+  /// ساعات على العميل: مهلةٌ ثابتة تُؤخّر تحديثاً وقع، وتسحب كلَّ شيءٍ حين
+  /// تنقضي ولو لم يتغيّر حرف.
+  Future<CatalogUpdateCheck> checkUpdate({DateTime? since, int? count}) async {
+    final data = await _api.get(
+      ApiEndpoints.catalogCheckUpdate,
+      queryParameters: <String, dynamic>{
+        'since': ?since?.toUtc().toIso8601String(),
+        'count': ?count,
+      },
+    );
+    final map = (data as Map).cast<String, dynamic>();
+    return CatalogUpdateCheck(
+      needsUpdate: map['needsUpdate'] as bool? ?? true,
+      count: map['count'] as int? ?? 0,
+      lastUpdatedOn: _parseDate(map['lastUpdatedOn']),
+    );
+  }
+
+  /// صفحةٌ تفاضلية واحدة: ما تغيّر بعد ([since], [sinceId])، خاماً كما وصل.
+  Future<CatalogSyncPage> syncPage({
+    DateTime? since,
+    String? sinceId,
+    int take = 1000,
+  }) async {
+    final data = await _api.get(
+      ApiEndpoints.catalogSync,
+      queryParameters: <String, dynamic>{
+        'since': ?since?.toUtc().toIso8601String(),
+        'sinceId': ?sinceId,
+        'take': take,
+      },
+    );
+    final map = (data as Map).cast<String, dynamic>();
+    return CatalogSyncPage(
+      items: ((map['items'] as List?) ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .toList(),
+      cursor: _parseDate(map['cursor']),
+      cursorId: map['cursorId'] as String?,
+      hasMore: map['hasMore'] as bool? ?? false,
+    );
   }
 
   /// The WHOLE catalog in one request (for the offline mirror), decoded OFF the

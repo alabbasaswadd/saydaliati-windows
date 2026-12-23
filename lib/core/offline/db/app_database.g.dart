@@ -1227,8 +1227,19 @@ class $SyncMetaEntriesTable extends SyncMetaEntries
     type: DriftSqlType.int,
     requiredDuringInsert: true,
   );
+  static const VerificationMeta _cursorIdMeta = const VerificationMeta(
+    'cursorId',
+  );
   @override
-  List<GeneratedColumn> get $columns => [key, tenantId, lastPullAt];
+  late final GeneratedColumn<String> cursorId = GeneratedColumn<String>(
+    'cursor_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [key, tenantId, lastPullAt, cursorId];
   @override
   String get aliasedName => _alias ?? actualTableName;
   @override
@@ -1268,6 +1279,12 @@ class $SyncMetaEntriesTable extends SyncMetaEntries
     } else if (isInserting) {
       context.missing(_lastPullAtMeta);
     }
+    if (data.containsKey('cursor_id')) {
+      context.handle(
+        _cursorIdMeta,
+        cursorId.isAcceptableOrUnknown(data['cursor_id']!, _cursorIdMeta),
+      );
+    }
     return context;
   }
 
@@ -1289,6 +1306,10 @@ class $SyncMetaEntriesTable extends SyncMetaEntries
         DriftSqlType.int,
         data['${effectivePrefix}last_pull_at'],
       )!,
+      cursorId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cursor_id'],
+      ),
     );
   }
 
@@ -1303,10 +1324,20 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
   final String key;
   final String tenantId;
   final int lastPullAt;
+
+  /// كاسرُ تعادلِ المزامنة التفاضلية (معرّفُ آخر صفٍّ في الصفحة)، مقروناً
+  /// بـ[lastPullAt] وهو عندئذٍ `UpdatedOn` ذلك الصفّ لا وقتَ سحبٍ بالساعة.
+  ///
+  /// للكاتلوغ العام وحده: مؤشّرُه `(since, sinceId)` يُعاد إلى
+  /// `/MedicineCatalog/sync`، فحدُّ صفحةٍ يقع داخل دفعةٍ متعادلة التوقيت لا
+  /// يُسقط صفوفاً. وبقيّةُ الأنواع مؤشّرُها رقمٌ متسلسل يُحفظ في
+  /// [SyncCursorStore]، و[lastPullAt] عندها وقتُ سحبٍ عاديّ.
+  final String? cursorId;
   const SyncMetaEntry({
     required this.key,
     required this.tenantId,
     required this.lastPullAt,
+    this.cursorId,
   });
   @override
   Map<String, Expression> toColumns(bool nullToAbsent) {
@@ -1314,6 +1345,9 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
     map['key'] = Variable<String>(key);
     map['tenant_id'] = Variable<String>(tenantId);
     map['last_pull_at'] = Variable<int>(lastPullAt);
+    if (!nullToAbsent || cursorId != null) {
+      map['cursor_id'] = Variable<String>(cursorId);
+    }
     return map;
   }
 
@@ -1322,6 +1356,9 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
       key: Value(key),
       tenantId: Value(tenantId),
       lastPullAt: Value(lastPullAt),
+      cursorId: cursorId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cursorId),
     );
   }
 
@@ -1334,6 +1371,7 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
       key: serializer.fromJson<String>(json['key']),
       tenantId: serializer.fromJson<String>(json['tenantId']),
       lastPullAt: serializer.fromJson<int>(json['lastPullAt']),
+      cursorId: serializer.fromJson<String?>(json['cursorId']),
     );
   }
   @override
@@ -1343,15 +1381,21 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
       'key': serializer.toJson<String>(key),
       'tenantId': serializer.toJson<String>(tenantId),
       'lastPullAt': serializer.toJson<int>(lastPullAt),
+      'cursorId': serializer.toJson<String?>(cursorId),
     };
   }
 
-  SyncMetaEntry copyWith({String? key, String? tenantId, int? lastPullAt}) =>
-      SyncMetaEntry(
-        key: key ?? this.key,
-        tenantId: tenantId ?? this.tenantId,
-        lastPullAt: lastPullAt ?? this.lastPullAt,
-      );
+  SyncMetaEntry copyWith({
+    String? key,
+    String? tenantId,
+    int? lastPullAt,
+    Value<String?> cursorId = const Value.absent(),
+  }) => SyncMetaEntry(
+    key: key ?? this.key,
+    tenantId: tenantId ?? this.tenantId,
+    lastPullAt: lastPullAt ?? this.lastPullAt,
+    cursorId: cursorId.present ? cursorId.value : this.cursorId,
+  );
   SyncMetaEntry copyWithCompanion(SyncMetaEntriesCompanion data) {
     return SyncMetaEntry(
       key: data.key.present ? data.key.value : this.key,
@@ -1359,6 +1403,7 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
       lastPullAt: data.lastPullAt.present
           ? data.lastPullAt.value
           : this.lastPullAt,
+      cursorId: data.cursorId.present ? data.cursorId.value : this.cursorId,
     );
   }
 
@@ -1367,37 +1412,42 @@ class SyncMetaEntry extends DataClass implements Insertable<SyncMetaEntry> {
     return (StringBuffer('SyncMetaEntry(')
           ..write('key: $key, ')
           ..write('tenantId: $tenantId, ')
-          ..write('lastPullAt: $lastPullAt')
+          ..write('lastPullAt: $lastPullAt, ')
+          ..write('cursorId: $cursorId')
           ..write(')'))
         .toString();
   }
 
   @override
-  int get hashCode => Object.hash(key, tenantId, lastPullAt);
+  int get hashCode => Object.hash(key, tenantId, lastPullAt, cursorId);
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
       (other is SyncMetaEntry &&
           other.key == this.key &&
           other.tenantId == this.tenantId &&
-          other.lastPullAt == this.lastPullAt);
+          other.lastPullAt == this.lastPullAt &&
+          other.cursorId == this.cursorId);
 }
 
 class SyncMetaEntriesCompanion extends UpdateCompanion<SyncMetaEntry> {
   final Value<String> key;
   final Value<String> tenantId;
   final Value<int> lastPullAt;
+  final Value<String?> cursorId;
   final Value<int> rowid;
   const SyncMetaEntriesCompanion({
     this.key = const Value.absent(),
     this.tenantId = const Value.absent(),
     this.lastPullAt = const Value.absent(),
+    this.cursorId = const Value.absent(),
     this.rowid = const Value.absent(),
   });
   SyncMetaEntriesCompanion.insert({
     required String key,
     required String tenantId,
     required int lastPullAt,
+    this.cursorId = const Value.absent(),
     this.rowid = const Value.absent(),
   }) : key = Value(key),
        tenantId = Value(tenantId),
@@ -1406,12 +1456,14 @@ class SyncMetaEntriesCompanion extends UpdateCompanion<SyncMetaEntry> {
     Expression<String>? key,
     Expression<String>? tenantId,
     Expression<int>? lastPullAt,
+    Expression<String>? cursorId,
     Expression<int>? rowid,
   }) {
     return RawValuesInsertable({
       if (key != null) 'key': key,
       if (tenantId != null) 'tenant_id': tenantId,
       if (lastPullAt != null) 'last_pull_at': lastPullAt,
+      if (cursorId != null) 'cursor_id': cursorId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -1420,12 +1472,14 @@ class SyncMetaEntriesCompanion extends UpdateCompanion<SyncMetaEntry> {
     Value<String>? key,
     Value<String>? tenantId,
     Value<int>? lastPullAt,
+    Value<String?>? cursorId,
     Value<int>? rowid,
   }) {
     return SyncMetaEntriesCompanion(
       key: key ?? this.key,
       tenantId: tenantId ?? this.tenantId,
       lastPullAt: lastPullAt ?? this.lastPullAt,
+      cursorId: cursorId ?? this.cursorId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -1442,6 +1496,9 @@ class SyncMetaEntriesCompanion extends UpdateCompanion<SyncMetaEntry> {
     if (lastPullAt.present) {
       map['last_pull_at'] = Variable<int>(lastPullAt.value);
     }
+    if (cursorId.present) {
+      map['cursor_id'] = Variable<String>(cursorId.value);
+    }
     if (rowid.present) {
       map['rowid'] = Variable<int>(rowid.value);
     }
@@ -1454,6 +1511,7 @@ class SyncMetaEntriesCompanion extends UpdateCompanion<SyncMetaEntry> {
           ..write('key: $key, ')
           ..write('tenantId: $tenantId, ')
           ..write('lastPullAt: $lastPullAt, ')
+          ..write('cursorId: $cursorId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -2096,6 +2154,7 @@ typedef $$SyncMetaEntriesTableCreateCompanionBuilder =
       required String key,
       required String tenantId,
       required int lastPullAt,
+      Value<String?> cursorId,
       Value<int> rowid,
     });
 typedef $$SyncMetaEntriesTableUpdateCompanionBuilder =
@@ -2103,6 +2162,7 @@ typedef $$SyncMetaEntriesTableUpdateCompanionBuilder =
       Value<String> key,
       Value<String> tenantId,
       Value<int> lastPullAt,
+      Value<String?> cursorId,
       Value<int> rowid,
     });
 
@@ -2127,6 +2187,11 @@ class $$SyncMetaEntriesTableFilterComposer
 
   ColumnFilters<int> get lastPullAt => $composableBuilder(
     column: $table.lastPullAt,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cursorId => $composableBuilder(
+    column: $table.cursorId,
     builder: (column) => ColumnFilters(column),
   );
 }
@@ -2154,6 +2219,11 @@ class $$SyncMetaEntriesTableOrderingComposer
     column: $table.lastPullAt,
     builder: (column) => ColumnOrderings(column),
   );
+
+  ColumnOrderings<String> get cursorId => $composableBuilder(
+    column: $table.cursorId,
+    builder: (column) => ColumnOrderings(column),
+  );
 }
 
 class $$SyncMetaEntriesTableAnnotationComposer
@@ -2175,6 +2245,9 @@ class $$SyncMetaEntriesTableAnnotationComposer
     column: $table.lastPullAt,
     builder: (column) => column,
   );
+
+  GeneratedColumn<String> get cursorId =>
+      $composableBuilder(column: $table.cursorId, builder: (column) => column);
 }
 
 class $$SyncMetaEntriesTableTableManager
@@ -2213,11 +2286,13 @@ class $$SyncMetaEntriesTableTableManager
                 Value<String> key = const Value.absent(),
                 Value<String> tenantId = const Value.absent(),
                 Value<int> lastPullAt = const Value.absent(),
+                Value<String?> cursorId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncMetaEntriesCompanion(
                 key: key,
                 tenantId: tenantId,
                 lastPullAt: lastPullAt,
+                cursorId: cursorId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -2225,11 +2300,13 @@ class $$SyncMetaEntriesTableTableManager
                 required String key,
                 required String tenantId,
                 required int lastPullAt,
+                Value<String?> cursorId = const Value.absent(),
                 Value<int> rowid = const Value.absent(),
               }) => SyncMetaEntriesCompanion.insert(
                 key: key,
                 tenantId: tenantId,
                 lastPullAt: lastPullAt,
+                cursorId: cursorId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0

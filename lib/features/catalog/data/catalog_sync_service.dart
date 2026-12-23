@@ -1,50 +1,165 @@
+import 'package:saydaliati/core/errors/exceptions.dart';
 import 'package:saydaliati/features/catalog/data/catalog_local_data_source.dart';
 import 'package:saydaliati/features/catalog/data/catalog_remote_data_source.dart';
 
-/// Keeps the on-device mirror of the global catalog fresh. The local update is
-/// **throttled to once every 6 hours** (computed precisely from the last pull
-/// time); a full pull pages by offset so it can't stall on equal timestamps.
+enum CatalogSyncStatus { upToDate, updated, failed }
+
+/// نتيجةُ [CatalogSyncService.sync]: هل تغيّرت المرآةُ فعلاً، وبكم صفّ.
+///
+/// [CatalogSyncStatus.failed] لمن يحتاج أن يفرّق عطلَ شبكةٍ حقيقياً عن «لا
+/// جديد»؛ و[sync] نفسها لا تُرجعه قطّ (تترك الاستثناء يصعد)، بل يصنعه
+/// المستدعي الذي يبتلع الأعطال.
+class CatalogSyncOutcome {
+  const CatalogSyncOutcome._(this.status, this.changedCount);
+
+  const CatalogSyncOutcome.upToDate() : this._(CatalogSyncStatus.upToDate, 0);
+
+  const CatalogSyncOutcome.updated(int changedCount)
+    : this._(CatalogSyncStatus.updated, changedCount);
+
+  const CatalogSyncOutcome.failed() : this._(CatalogSyncStatus.failed, 0);
+
+  final CatalogSyncStatus status;
+
+  /// الصفوفُ التي كُتبت أو حُذفت في هذه السحبة.
+  final int changedCount;
+
+  bool get didChange => status == CatalogSyncStatus.updated;
+}
+
+/// يُبقي المرآةَ المحلية للكاتلوغ العام مطابقةً للخادم.
+///
+/// **الخادمُ هو من يقرّر** (`check-update`، يقارن آخرَ تغيّرٍ عنده بمؤشّر
+/// الجهاز) — فلا مهلةَ ساعاتٍ على العميل بعد اليوم. مهلةُ الستّ ساعات كانت
+/// تجمع عيبين: تُؤخّر تحديثَ أسعارٍ وقع فعلاً إلى ستّ ساعات، ثمّ تسحب ٢٢٫٥
+/// ألف صنفٍ كاملةً حين تنقضي ولو لم يتغيّر حرفٌ واحد.
+///
+/// وحين يقول «نعم»، يُسحب الفرقُ وحده (`/sync`، [_take] صفّاً في الصفحة):
+/// الصفوفُ الفعّالة تُكتب فوق ما عندنا، والمؤرشَفةُ تُحذف.
+///
+/// **والبدءُ من الصفر يمرّ بالطريق نفسه** (`since = null`): مرآةٌ فارغة تنزل
+/// على صفحاتٍ من ألف، لا بطلبٍ واحدٍ بعدّة ميغابايت.
+///
+/// والمؤشّر لا يتقدّم إلا بعد كتابةِ صفحته: انقطاعٌ في المنتصف يترك المرآة
+/// حيث كانت، وتُكمل السحبةُ التالية من هناك بدل أن تبدأ من جديد.
 class CatalogSyncService {
   CatalogSyncService(this._remote, this._local);
 
   final CatalogRemoteDataSource _remote;
   final CatalogLocalDataSource _local;
 
-  static const Duration throttle = Duration(hours: 6);
-  // Insert the mirror in modest chunks so each write batch stays small (the
-  // actual SQLite writes already run on drift's background isolate).
-  static const int _chunkSize = 2000;
+  static const int _take = 1000;
 
-  /// True if the mirror is empty, never pulled, or older than [throttle].
+  /// حدُّ صفحاتٍ احترازيّ: خللٌ يُبقي `hasMore` صحيحاً بلا تقدّمٍ في المؤشّر
+  /// كان سيدور بلا نهاية.
+  static const int _maxPages = 200;
+
+  /// هل عند الخادم جديد؟ سؤالٌ ببضعة بايتات، آمنٌ أن يُسأل عند كل فتحة.
   Future<bool> needsUpdate() async {
-    if ((await _local.count()) == 0) return true;
-    final last = await _local.lastPulledAt();
-    if (last == null) return true;
-    return DateTime.now().difference(last) >= throttle;
+    final cursor = await _local.cursor();
+    final check = await _checkUpdate(cursor?.since, await _local.count());
+    return check.needsUpdate;
   }
 
-  /// How long until a local update is allowed again (zero = allowed now).
-  Future<Duration> remainingThrottle() async {
-    final last = await _local.lastPulledAt();
-    if (last == null) return Duration.zero;
-    final rem = throttle - DateTime.now().difference(last);
-    return rem.isNegative ? Duration.zero : rem;
-  }
+  /// يسحب ما تغيّر، إن تغيّر شيء. آمنٌ أن يُستدعى عند كل فتحة أو استئناف —
+  /// الفحصُ نفسه بضعةُ بايتات ولا يفعل شيئاً بعده حين لا جديد.
+  ///
+  /// يرمي عند عطل الشبكة أو الخادم: المستدعي الذي يريد ابتلاعَه يلتقطه حول
+  /// هذا النداء، ومن يريد إظهارَه يستطيع.
+  ///
+  /// و[force] يتخطّى الفحص إلى السحب: إعادةُ التخزين طلبٌ صريح من المستخدم،
+  /// وفحصٌ يقيس «كم عندك؟» بـ«كم عندي؟» كان سيردّ «لا جديد» على مرآةٍ عددُها
+  /// صحيحٌ ومحتواها ليس كذلك — وهي الحالةُ التي جاءت إعادةُ التخزين لها.
+  Future<CatalogSyncOutcome> sync({
+    bool force = false,
+    void Function(double progress)? onProgress,
+  }) async {
+    final localCount = await _local.count();
+    final cursor = await _local.cursor();
 
-  /// Quietly mirror the whole catalog into the local DB. Skips when the mirror
-  /// is still fresh unless [force] (the manual button passes force=true, but only
-  /// after checking [needsUpdate] so the 6h rule still holds).
-  Future<void> sync({bool force = false}) async {
-    if (!force && !(await needsUpdate())) return;
-    // One bulk request, decoded off the UI isolate.
-    final all = await _remote.fetchAllRaw();
-    // Empty result (e.g. a transient server/network hiccup) → keep the existing
-    // mirror and don't stamp the pull time, so we retry next time.
-    if (all.isEmpty) return;
-    for (var i = 0; i < all.length; i += _chunkSize) {
-      final end = (i + _chunkSize < all.length) ? i + _chunkSize : all.length;
-      await _local.upsertAll(all.sublist(i, end));
+    final check = force ? null : await _checkUpdate(cursor?.since, localCount);
+    if (check != null && !check.needsUpdate) {
+      return const CatalogSyncOutcome.upToDate();
     }
-    await _local.markPulled();
+
+    // تقديرٌ خشن للشريط لا أكثر: «ما تغيّر» ليس مقاماً لـ«حجم الكاتلوغ».
+    final estimatedRemaining = ((check?.count ?? localCount) - localCount)
+        .abs()
+        .clamp(_take, 1 << 30)
+        .toDouble();
+
+    var since = cursor?.since;
+    var sinceId = cursor?.sinceId;
+    var pulled = 0;
+
+    for (var page = 0; page < _maxPages; page++) {
+      final batch = await _remote.syncPage(
+        since: since,
+        sinceId: sinceId,
+        take: _take,
+      );
+
+      if (batch.items.isNotEmpty) {
+        final active = <Map<String, dynamic>>[];
+        for (final item in batch.items) {
+          if (item['isActive'] == true) {
+            active.add(item);
+            continue;
+          }
+          final id = item['id'] as String?;
+          if (id != null) await _local.removeById(id);
+        }
+        if (active.isNotEmpty) await _local.upsertAll(active);
+        pulled += batch.items.length;
+
+        // بعد كتابة الصفحة كاملةً وحدها يتقدّم المؤشّر.
+        since = batch.cursor;
+        sinceId = batch.cursorId;
+        if (since != null) await _local.saveCursor(since, sinceId);
+      }
+
+      onProgress?.call((pulled / estimatedRemaining).clamp(0.0, 0.99));
+      if (!batch.hasMore) break;
+    }
+
+    onProgress?.call(1);
+    return pulled > 0
+        ? CatalogSyncOutcome.updated(pulled)
+        : const CatalogSyncOutcome.upToDate();
+  }
+
+  /// **إعادةُ تخزين المرآة**: تُنسى الحالةُ المحلّية ويُعاد بناءُ الكاتلوغ من
+  /// الخادم من أوّله — البابُ حين يكون الخللُ في المؤشّر نفسه لا في الفرق.
+  ///
+  /// **ولا تُمحى المرآةُ أوّلاً.** محوُها ثمّ السحب كان يترك الصيدلية بلا
+  /// كاتلوغٍ على أوّل انقطاع؛ والسحبُ من الصفر يكتب فوق كلّ صفٍّ موجود ويحذف
+  /// المؤرشَف (`isActive: false`) — فالنتيجةُ هي هي، بلا تلك الفجوة.
+  Future<CatalogSyncOutcome> restore({
+    void Function(double progress)? onProgress,
+  }) async {
+    await _local.clearCursor();
+    return sync(force: true, onProgress: onProgress);
+  }
+
+  /// **خادمٌ لا يعرف الفحص لا يعني أنه لا يعرف المزامنة.** نسخةٌ منشورة أقدم
+  /// تردّ 404 على `check-update` وحدها، وكان ذلك سيُسقط المزامنةَ قبل أن
+  /// تبدأ: الكاتلوغ يبقى فارغاً على الجهاز إلى الأبد لغياب نقطةِ تحسين، لا
+  /// لغياب `/sync` نفسها. فحين يغيب الفحصُ نمضي إلى السحب، والمؤشّرُ يمنع
+  /// إعادةَ تنزيل ما عندنا.
+  ///
+  /// وأعطالُ الشبكة لا تُبلع هنا: انقطاعٌ أو خطأُ خادمٍ يصعد إلى المستدعي.
+  Future<CatalogUpdateCheck> _checkUpdate(
+    DateTime? since,
+    int localCount,
+  ) async {
+    try {
+      return await _remote.checkUpdate(since: since, count: localCount);
+    } on NotFoundException {
+      return CatalogUpdateCheck(
+        needsUpdate: true,
+        count: localCount,
+        lastUpdatedOn: null,
+      );
+    }
   }
 }

@@ -64,6 +64,21 @@ class CatalogLocalDataSource {
       _cache.upsertAll(items);
   Future<void> clear() => _cache.replaceAll(const []);
 
+  /// مؤشّرُ المزامنة التفاضلية `(since, sinceId)` وحفظُه.
+  Future<({DateTime since, String? sinceId})?> cursor() => _cache.cursor();
+  Future<void> saveCursor(DateTime since, String? sinceId) =>
+      _cache.saveCursor(since, sinceId);
+
+  /// يمحو المؤشّر — إعادةُ تخزين المرآة تبدأ من أوّل الكاتلوغ.
+  Future<void> clearCursor() => _cache.clearCursor();
+
+  /// يُسقط صنفاً من المرآة — صنفٌ أُرشِف على الخادم يصل في الفرق بـ
+  /// `isActive = false` لا بصمتٍ، فيُحذف بدل أن يبقى معروضاً للبيع.
+  Future<void> removeById(String id) => _cache.removeById(id);
+
+  /// الحمولةُ الخام لصنفٍ بمعرّفه — لمقارنة سعره قبل أن يُكتب فوقه.
+  Future<Map<String, dynamic>?> getRaw(String id) => _cache.getById(id);
+
   /// Offline search by name/barcode (capped). Empty term → a browsable first
   /// page (so the catalog tab shows drugs immediately, like the online path),
   /// never all ~22.5k decoded rows at once.

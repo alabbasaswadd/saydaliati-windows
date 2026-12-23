@@ -69,7 +69,7 @@ final class DataSyncControllerProvider
 }
 
 String _$dataSyncControllerHash() =>
-    r'af0d54880457af003731e1060d4bff35973a2f37';
+    r'f53fbc06f4de6048cd02aeadc0eb54c752b78def';
 
 /// The single orchestrator for keeping the local cache in sync with the server.
 ///

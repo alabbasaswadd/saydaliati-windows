@@ -24,6 +24,13 @@ class StockLocalDataSource {
 
   final EntityCache<Map<String, dynamic>> _cache;
 
+  /// الكاش نفسه، لتكتب فيه المزامنة التفاضلية.
+  ///
+  /// تمرّ من هنا لا ببناء [EntityCache] جديد بالاسم نفسه: أعمدةُ البحث
+  /// (`name`/`code`/`parentId`) تُملأ من دوالٍ معرَّفة في هذا الصفّ وحده،
+  /// ونسخةٌ ثانية منها تنحرف عنها بصمت فيكتب الفرقُ صفوفاً لا يجدها البحث.
+  EntityCache<Map<String, dynamic>> get cache => _cache;
+
   double _qty(Map<String, dynamic> m) =>
       ((m['quantityAvailable'] ?? 0) as num).toDouble();
 

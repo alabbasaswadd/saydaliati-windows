@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
+import 'package:saydaliati/features/catalog/data/catalog_sync_service.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_bulk_add_dialog.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
@@ -56,31 +57,29 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     });
   }
 
-  /// Manual local refresh — allowed only once every 6 hours (computed precisely
-  /// from the last pull); otherwise tells the user how long remains.
+  /// تحديثٌ محليّ يدويّ. لا مهلةَ ساعاتٍ بعد اليوم: الخادم يقول إن كان ثمّة
+  /// جديد، فيُسحب الفرقُ وحده — لا الكاتلوغُ كلُّه ولا انتظارُ دورة.
   Future<void> _updateLocal() async {
     final svc = ref.read(catalogSyncServiceProvider);
-    if (await svc.needsUpdate()) {
-      if (!mounted) return;
-      AppSnackbar.info(context, 'جارٍ تحديث الكاتلوغ محلياً…');
-      try {
-        await svc.sync(force: true);
-      } catch (e) {
-        if (mounted) AppSnackbar.error(context, 'تعذّر تحديث الكاتلوغ محلياً');
-        return;
-      }
-      if (!mounted) return;
-      ref.invalidate(catalogSearchProvider);
-      AppSnackbar.success(context, 'تم تحديث الكاتلوغ محلياً');
-    } else {
-      final rem = await svc.remainingThrottle();
-      if (!mounted) return;
-      AppSnackbar.info(
-        context,
-        'التحديث المحلي متاح كل 6 ساعات — جرّب بعد '
-        '${rem.inHours}س ${rem.inMinutes % 60}د',
-      );
+    if (!mounted) return;
+    AppSnackbar.info(context, 'جارٍ تحديث الكاتلوغ محلياً…');
+    final CatalogSyncOutcome outcome;
+    try {
+      outcome = await svc.sync();
+    } catch (_) {
+      if (mounted) AppSnackbar.error(context, 'تعذّر تحديث الكاتلوغ محلياً');
+      return;
     }
+    if (!mounted) return;
+    if (!outcome.didChange) {
+      AppSnackbar.info(context, 'الكاتلوغ محدَّث أصلاً');
+      return;
+    }
+    ref.invalidate(catalogSearchProvider);
+    AppSnackbar.success(
+      context,
+      'تم تحديث الكاتلوغ محلياً — ${outcome.changedCount} صنفاً',
+    );
   }
 
   Future<void> _handleScan(String code) async {

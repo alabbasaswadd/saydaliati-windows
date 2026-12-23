@@ -17,6 +17,9 @@ part 'app_database.g.dart';
 ///
 /// وكان التوثيق هنا يصف الأعمدة بأنها «مفهرَسة» ولا فهرس في الجدول أصلاً.
 ///
+/// والتعريفُ هنا يبني فهارسَ القاعدة الجديدة؛ أما القائمةُ فتُضمَن عند كل
+/// فتحة في [AppDatabase._ensureIndexes] بالأسماء والأعمدة نفسها.
+///
 /// قياسٌ على ٢٢٫٥ ألف صفّ (قبل ← بعد): العدّ 15ms ← 0 · صفحة 8ms ← 0 ·
 /// أصناف شركة 5ms ← 0 · باركود 5ms ← 0 · تجميع الشركات 13ms ← 8ms.
 @TableIndex(name: 'cache_scope', columns: {#entityType, #tenantId})
@@ -73,6 +76,15 @@ class SyncMetaEntries extends Table {
   TextColumn get tenantId => text()();
   IntColumn get lastPullAt => integer()();
 
+  /// كاسرُ تعادلِ المزامنة التفاضلية (معرّفُ آخر صفٍّ في الصفحة)، مقروناً
+  /// بـ[lastPullAt] وهو عندئذٍ `UpdatedOn` ذلك الصفّ لا وقتَ سحبٍ بالساعة.
+  ///
+  /// للكاتلوغ العام وحده: مؤشّرُه `(since, sinceId)` يُعاد إلى
+  /// `/MedicineCatalog/sync`، فحدُّ صفحةٍ يقع داخل دفعةٍ متعادلة التوقيت لا
+  /// يُسقط صفوفاً. وبقيّةُ الأنواع مؤشّرُها رقمٌ متسلسل يُحفظ في
+  /// [SyncCursorStore]، و[lastPullAt] عندها وقتُ سحبٍ عاديّ.
+  TextColumn get cursorId => text().nullable()();
+
   @override
   Set<Column<Object>> get primaryKey => {key, tenantId};
 }
@@ -82,22 +94,54 @@ class AppDatabase extends _$AppDatabase {
   AppDatabase([QueryExecutor? executor]) : super(executor ?? _open());
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
-  /// الترقية الوحيدة حتى الآن: فهارسُ [CacheEntries] — لا تغيّر في الأعمدة
-  /// ولا في البيانات، فالترقية إنشاءُ فهارسَ لا أكثر ولا خطر على ما هو
-  /// مخزَّن. `IF NOT EXISTS` ضمناً عبر `m.create`: drift يتخطّى الموجود.
+  /// ترقيتان: فهارسُ [CacheEntries] (٢)، وعمودُ كاسرِ التعادل في
+  /// [SyncMetaEntries] (٣). لا تُمَسُّ بيانات في أيٍّ منهما.
+  ///
+  /// **وكلتاهما تُنفَّذ بما يحتمل أن يكون قد نُفِّذ.** كان هنا أن
+  /// «`IF NOT EXISTS` ضمناً عبر `m.create`» وليس كذلك: `m.create` تُصدر
+  /// `CREATE INDEX` مجرّدةً فترمي «index already exists». وملفٌّ يحمل الأثر
+  /// ورقمَ مخطّطٍ أقدم ليس فرضاً نظرياً — ترقيةٌ انقطعت بعد `ALTER TABLE`
+  /// وقبل كتابة الرقم تتركه كذلك، ونسخةٌ احتياطية تُستعاد كذلك. ورميُها
+  /// يقع عند **كل** فتحة: تطبيقٌ لا يُقلع، لا ترقيةٌ تفوت.
+  ///
+  /// فالفهارس تُضمَن عند كل فتحة بـ`IF NOT EXISTS` (تُصيب كلَّ جهازٍ مهما
+  /// كان رقمُ مخطّطه)، والعمودُ يُسأل عن وجوده قبل إضافته.
   @override
   MigrationStrategy get migration => MigrationStrategy(
     onCreate: (m) => m.createAll(),
     onUpgrade: (m, from, to) async {
-      if (from < 2) {
-        await m.create(cacheScope);
-        await m.create(cacheParent);
-        await m.create(cacheCode);
+      if (from < 3 && !await _hasColumn('sync_meta_entries', 'cursor_id')) {
+        await m.addColumn(syncMetaEntries, syncMetaEntries.cursorId);
       }
     },
+    beforeOpen: (details) => _ensureIndexes(),
   );
+
+  /// فهارسُ [CacheEntries] — بأسمائها وأعمدتها كما في `@TableIndex` أعلاه،
+  /// فالقاعدةُ الجديدة (`createAll`) والقديمةُ (هنا) تنتهيان إلى الشيء نفسه.
+  Future<void> _ensureIndexes() async {
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS cache_scope '
+      'ON cache_entries (entity_type, tenant_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS cache_parent '
+      'ON cache_entries (entity_type, tenant_id, parent_id)',
+    );
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS cache_code '
+      'ON cache_entries (entity_type, tenant_id, code)',
+    );
+  }
+
+  /// هل يحمل الجدولُ هذا العمود؟ `PRAGMA table_info` يُعدّد أعمدة الجدول
+  /// باسمها، وهو السؤال الوحيد الذي يسبق إضافةَ عمودٍ في SQLite.
+  Future<bool> _hasColumn(String table, String column) async {
+    final rows = await customSelect("PRAGMA table_info('$table')").get();
+    return rows.any((row) => row.read<String>('name') == column);
+  }
 
   /// Opens (or creates) the on-device SQLite store. `drift_flutter` handles the
   /// platform-specific path and native libraries. On the web it needs the

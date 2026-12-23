@@ -78,6 +78,7 @@ dependencies:
   archive: ^4.5.1
   # التحقّق من بصمة SHA-256 لملف التحديث قبل تشغيله.
   crypto: ^3.0.7
+  signalr_netcore: ^1.4.4
 
 dev_dependencies:
   flutter_test:

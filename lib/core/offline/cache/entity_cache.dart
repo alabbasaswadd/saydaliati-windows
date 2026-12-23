@@ -183,6 +183,50 @@ class EntityCache<T> {
         );
   }
 
+  /// مؤشّرُ المزامنة التفاضلية: `UpdatedOn` ومعرّفُ آخر صفٍّ طبّقه الجهاز.
+  ///
+  /// يشترك مع [lastPulledAt] في الصفّ نفسه ويستعمل [SyncMetaEntries.lastPullAt]
+  /// بمعنى آخر: `UpdatedOn` ذلك الصفّ لا وقتَ السحب. فنوعٌ يستعمل [cursor]
+  /// و[saveCursor] لا يستعمل [markPulled]، ولا العكس.
+  Future<({DateTime since, String? sinceId})?> cursor() async {
+    final row =
+        await (db.select(db.syncMetaEntries)..where(
+              (t) => t.key.equals(entityType) & t.tenantId.equals(tenantId),
+            ))
+            .getSingleOrNull();
+    if (row == null) return null;
+    return (
+      since: DateTime.fromMillisecondsSinceEpoch(row.lastPullAt),
+      sinceId: row.cursorId,
+    );
+  }
+
+  /// يُقدّم المؤشّر إلى آخر صفٍّ في صفحةٍ كُتبت بنجاح — لا قبل أن تُكتب:
+  /// انقطاعٌ في منتصفها يُعيد جلبَ تلك الصفحة وحدها في المرّة التالية.
+  Future<void> saveCursor(DateTime since, String? sinceId) async {
+    await db
+        .into(db.syncMetaEntries)
+        .insertOnConflictUpdate(
+          SyncMetaEntriesCompanion.insert(
+            key: entityType,
+            tenantId: tenantId,
+            lastPullAt: since.millisecondsSinceEpoch,
+            cursorId: Value(sinceId),
+          ),
+        );
+  }
+
+  /// يمحو صفَّ المزامنة لهذا النوع — المؤشّرَ ووقتَ السحب معاً.
+  ///
+  /// إعادةُ التخزين تبدأ من الصفر، وبقاءُ المؤشّر كان يعني أن تُسأل الخادمَ
+  /// «ما الجديد بعد كذا؟» عن نسخةٍ لم تَعُد تلك النسخة.
+  Future<void> clearCursor() async {
+    await (db.delete(
+          db.syncMetaEntries,
+        )..where((t) => t.key.equals(entityType) & t.tenantId.equals(tenantId)))
+        .go();
+  }
+
   /// Inserts-or-replaces a single item (write-through after a create/update).
   Future<void> upsert(T item) => upsertAll([item]);
 
