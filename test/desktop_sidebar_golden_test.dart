@@ -5,8 +5,8 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saydaliati/app/shell/widgets/desktop_sidebar.dart';
-import 'package:saydaliati/core/permissions/current_user_permissions.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
+import 'package:saydaliati/core/permissions/current_user_permissions.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_theme.dart';
 
@@ -66,7 +66,7 @@ void main() {
                     onToggle: () {},
                     onNavigate: (_) {},
                     onNavigateRoute: (_) {},
-                    onOpenInNewTab: (_, __) {},
+                    onOpenInNewTab: (_, _) {},
                   ),
                 ],
               ),

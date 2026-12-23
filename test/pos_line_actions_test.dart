@@ -25,7 +25,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// سليماً ولا يستجيب) وإمّا في **ما بعدها** (الإجراء يقع ولا يُظهر شيئاً).
 /// فالاختبار هنا طبقتان: أنّ البند يستدعي إجراءه، وأنّ الإجراء يُظهر أثره
 /// على الشاشة فعلاً.
-final _medicine = Medicine(
+const _medicine = Medicine(
   id: 'm1',
   brandName: 'Augmentin',
   brandNameArabic: 'أوغمنتين ١٠٠٠ ملغ',
@@ -35,7 +35,7 @@ final _medicine = Medicine(
   categoryId: 'c',
   manufacturerId: 'f1',
   manufacturerName: 'شركة',
-  units: const [
+  units: [
     MedicineUnit(
       unitId: 'u1',
       unitName: 'علبة',

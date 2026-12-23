@@ -62,7 +62,7 @@ void main() {
         exchangeRate: 1,
         isBaseCurrency: true,
         isActive: true);
-    final usd = Currency(
+    const usd = Currency(
         id: 'usd',
         code: 'USD',
         name: 'دولار',

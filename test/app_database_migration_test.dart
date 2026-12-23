@@ -57,8 +57,8 @@ void main() {
     var db = AppDatabase(NativeDatabase(file));
     await db
         .customStatement(
-          "INSERT INTO cache_entries (entity_type, id, tenant_id, name, code, "
-          "parent_id, payload_json, synced_at) "
+          'INSERT INTO cache_entries (entity_type, id, tenant_id, name, code, '
+          'parent_id, payload_json, synced_at) '
           "VALUES ('catalog', 'c1', 'global', 'دواء', '111', 'شركة', '{}', 0)",
         )
         .then((_) async => downgradeToV1(db));
