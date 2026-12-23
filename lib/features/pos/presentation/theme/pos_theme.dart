@@ -145,16 +145,32 @@ class PosTheme {
   ///
   /// عرضُ الحدّ ثابتٌ في الحالات الثلاث وإنّما يتبدّل لونُه: تغييرُه يُزحزح
   /// محتوى الكرت بكسلاً عند كل مرور فأرة، فترتجف الشبكة كلّها.
+  ///
+  /// و[outOfStock] حالةٌ رابعة **تركب الثلاث ولا تُزاحمها**: ظلٌّ أحمر خفيف
+  /// وحسب. الحدُّ والأرضيةُ محجوزان لـ«تحت الفأرة» و«مختار»، وصبغُهما بحالة
+  /// المخزون كان يُخفي إحداهما؛ أمّا الظلُّ فحرٌّ، ويُرى بطرف العين في مسح
+  /// الشبكة قبل أن يُقرأ رقمُ المتاح في زاوية الكرت.
   BoxDecoration cardDecoration({
     bool hovered = false,
     bool selected = false,
     bool enabled = true,
+    bool outOfStock = false,
   }) {
+    final outShadow = outOfStock
+        ? [
+            BoxShadow(
+              color: dangerColor.withValues(alpha: 0.30),
+              blurRadius: 10,
+              offset: const Offset(0, 2),
+            ),
+          ]
+        : null;
     if (!enabled) {
       return BoxDecoration(
         color: cardSurface,
         borderRadius: AppRadius.brMd,
         border: Border.all(color: hairline, width: AppPosSizes.cardBorder),
+        boxShadow: outShadow,
       );
     }
     if (selected) {
@@ -162,13 +178,15 @@ class PosTheme {
         color: primarySoft,
         borderRadius: AppRadius.brMd,
         border: Border.all(color: primary, width: AppPosSizes.cardBorder),
-        boxShadow: [
-          BoxShadow(
-            color: primary.withValues(alpha: 0.16),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow:
+            outShadow ??
+            [
+              BoxShadow(
+                color: primary.withValues(alpha: 0.16),
+                blurRadius: 10,
+                offset: const Offset(0, 2),
+              ),
+            ],
       );
     }
     return BoxDecoration(
@@ -178,17 +196,19 @@ class PosTheme {
         color: hovered ? primary.withValues(alpha: 0.55) : hairline,
         width: AppPosSizes.cardBorder,
       ),
-      boxShadow: [
-        BoxShadow(
-          color: hovered
-              ? primary.withValues(alpha: 0.12)
-              // ظلٌّ ساكنٌ شديدُ الخفّة: يفصل الكرتَ عن الأرضية بلا أن يُرى
-              // ظلّاً — وغيابُه كان يجعل الشبكة ورقةً مسطّحة.
-              : Colors.black.withValues(alpha: _lightMode ? 0.03 : 0),
-          blurRadius: hovered ? 12 : 4,
-          offset: Offset(0, hovered ? 4 : 1),
-        ),
-      ],
+      boxShadow:
+          outShadow ??
+          [
+            BoxShadow(
+              color: hovered
+                  ? primary.withValues(alpha: 0.12)
+                  // ظلٌّ ساكنٌ شديدُ الخفّة: يفصل الكرتَ عن الأرضية بلا أن
+                  // يُرى ظلّاً — وغيابُه كان يجعل الشبكة ورقةً مسطّحة.
+                  : Colors.black.withValues(alpha: _lightMode ? 0.03 : 0),
+              blurRadius: hovered ? 12 : 4,
+              offset: Offset(0, hovered ? 4 : 1),
+            ),
+          ],
     );
   }
 

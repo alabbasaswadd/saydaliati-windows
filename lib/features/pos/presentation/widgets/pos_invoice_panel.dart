@@ -454,6 +454,7 @@ class _LineMenu extends StatelessWidget {
         padding: EdgeInsets.zero,
         position: PopupMenuPosition.under,
         onSelected: (action) {
+          debugPrint('[POSDBG] menu onSelected = $action');
           switch (action) {
             case _LineAction.batch:
               parent.onPickBatch(line);
@@ -501,25 +502,35 @@ class _EmptyInvoice extends StatelessWidget {
   Widget build(BuildContext context) {
     final pos = context.pos;
     return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: AppSizes.iconLg * 2.2,
-            height: AppSizes.iconLg * 2.2,
-            decoration: BoxDecoration(
-              color: pos.invoiceMuted,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              Icons.receipt_long_outlined,
-              size: AppSizes.iconLg,
-              color: pos.textMuted,
-            ),
-          ),
-          AppSpacing.vMd,
-          Text('انقر دواءً لإضافته', style: pos.summaryLabel),
-        ],
+      // **حشوةٌ لا تفيض.** اللوحةُ بترويستها وختمها تأكلان ارتفاعَ نافذةٍ
+      // صغيرة، فلا يبقى للفراغ إلا عشراتُ البكسلات — والدائرةُ وحدها سبعون.
+      // فتُنزَع حين لا تَسَعها المساحة ويبقى النصّ: هو الرسالةُ، وهي زينتُها.
+      child: LayoutBuilder(
+        builder: (context, box) {
+          final roomForIcon = box.maxHeight >= AppSizes.iconLg * 2.2 + 40;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (roomForIcon) ...[
+                Container(
+                  width: AppSizes.iconLg * 2.2,
+                  height: AppSizes.iconLg * 2.2,
+                  decoration: BoxDecoration(
+                    color: pos.invoiceMuted,
+                    shape: BoxShape.circle,
+                  ),
+                  child: Icon(
+                    Icons.receipt_long_outlined,
+                    size: AppSizes.iconLg,
+                    color: pos.textMuted,
+                  ),
+                ),
+                AppSpacing.vMd,
+              ],
+              Text('انقر دواءً لإضافته', style: pos.summaryLabel),
+            ],
+          );
+        },
       ),
     );
   }
@@ -618,6 +629,7 @@ class _Footer extends StatelessWidget {
               vertical: AppSpacing.sm,
             ),
             child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
                 Flexible(
                   child: Text(
@@ -627,10 +639,11 @@ class _Footer extends StatelessWidget {
                     style: pos.netTotalLabel,
                   ),
                 ),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
+                Flexible(
+                  child: Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: AppSpacing.sm,
+                    ),
                     child: FittedBox(
                       fit: BoxFit.scaleDown,
                       child: Text(
@@ -644,28 +657,38 @@ class _Footer extends StatelessWidget {
             ),
           ),
           AppSpacing.vMd,
-          SizedBox(
-            height: AppSizes.buttonHeight,
-            width: double.infinity,
-            child: FilledButton.icon(
-              onPressed: submitting ? null : onSave,
-              style: FilledButton.styleFrom(
-                backgroundColor: pos.primary,
-                foregroundColor: pos.onPrimary,
-              ),
-              icon: submitting
-                  ? SizedBox(
-                      width: AppSizes.iconSm,
-                      height: AppSizes.iconSm,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: pos.onPrimary,
-                      ),
-                    )
-                  : const Icon(Icons.check_circle_outline),
-              label: Text(
-                submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
-                style: const TextStyle(fontWeight: FontWeight.w700),
+          // الزرّ بعرض نصّه لا بعرض اللوحة، وعلى آخر السطر (يسارِه في
+          // العربية): عرضُه الكامل كان جداراً أخضر يملأ أسفل اللوحة فيزاحم
+          // الصافيَ على النظر — وهو الرقم الذي جاء الكاشير يقرؤه. وموضعُه
+          // في الآخر يضعه تحت المبالغ مباشرةً، فتنتهي العينُ عند الصافي
+          // وتجد الزرَّ حيث وقفت.
+          Align(
+            alignment: AlignmentDirectional.centerEnd,
+            child: SizedBox(
+              height: AppSizes.buttonHeight,
+              child: FilledButton.icon(
+                onPressed: submitting ? null : onSave,
+                style: FilledButton.styleFrom(
+                  backgroundColor: pos.primary,
+                  foregroundColor: pos.onPrimary,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.lg,
+                  ),
+                ),
+                icon: submitting
+                    ? SizedBox(
+                        width: AppSizes.iconSm,
+                        height: AppSizes.iconSm,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: pos.onPrimary,
+                        ),
+                      )
+                    : const Icon(Icons.check_circle_outline),
+                label: Text(
+                  submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
               ),
             ),
           ),
@@ -680,11 +703,15 @@ class _Footer extends StatelessWidget {
     required String value,
   }) {
     final pos = context.pos;
+    // التسمية في أوّل السطر والمبلغ في آخره. كانا `Flexible` و`Expanded`
+    // بوزنٍ واحد، فيقتطع الثاني نصفَ السطر لنفسه ثمّ يُحاذي المبلغ إلى نهاية
+    // **نصفه** — فيقف الرقم في وسط السطر لا على حافّته، ولا يتحاذى مع حقل
+    // الخصم تحته ولا مع الصافي. و`spaceBetween` يدفع الفائض بين الطرفين
+    // فيلتصق كلٌّ بحافّته مهما اتّسعت اللوحة.
     return SizedBox(
       height: AppPosSizes.summaryRowHeight,
-      // التسمية تُختصَر والمبلغ يتصاغر: لوحةٌ ضيّقة أو مبلغٌ بعشرة أرقام لا
-      // يدفعان السطر خارج حدوده، والمبلغ لا يُقطَع أبداً.
       child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
           Flexible(
             child: Text(
@@ -694,10 +721,11 @@ class _Footer extends StatelessWidget {
               style: pos.summaryLabel,
             ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Align(
-              alignment: AlignmentDirectional.centerEnd,
+          // التسمية تُختصَر والمبلغ يتصاغر: لوحةٌ ضيّقة أو مبلغٌ بعشرة أرقام
+          // لا يدفعان السطر خارج حدوده، والمبلغ لا يُقطَع أبداً.
+          Flexible(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: AppSpacing.sm),
               child: FittedBox(
                 fit: BoxFit.scaleDown,
                 child: Text(value, style: pos.summaryValue),

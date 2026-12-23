@@ -264,16 +264,15 @@ class _PosPageState extends ConsumerState<PosPage> {
         final hi = maxW > lo ? maxW : lo;
         final invoiceW = (_invoiceWidth ?? lo).clamp(lo, hi);
 
-        return Row(
+        return Column(
           children: [
+            // شريطٌ واحد يعبر الشاشة كلّها: هو شريط **الشاشة** لا شريط
+            // الكتالوج، وحصرُه في عموده كان يرفع فوق لوحة الفاتورة رأساً
+            // ثانياً بمحاذاته، فيُقرأ أنّ لكلّ عمودٍ شريطَ أدواته.
+            PosToolbar(onRefresh: _refresh, refreshing: _refreshing),
             Expanded(
-              child: Column(
+              child: Row(
                 children: [
-                  PosToolbar(
-                    onImportFromCatalog: () => _importFromCatalog(),
-                    onRefresh: _refresh,
-                    refreshing: _refreshing,
-                  ),
                   Expanded(
                     // الكتالوج يُعاد بناؤه حين تتبدّل أسطرُ **اللسان النشط**
                     // وحده: الكروت تُميَّز بما عليه، وإعادةُ بناء الصفحة
@@ -290,48 +289,52 @@ class _PosPageState extends ConsumerState<PosPage> {
                       ),
                     ),
                   ),
-                ],
-              ),
-            ),
-            _ResizeHandle(
-              onDrag: (dx) =>
-                  setState(() => _invoiceWidth = (invoiceW + dx).clamp(lo, hi)),
-            ),
-            SizedBox(
-              width: invoiceW,
-              child: Column(
-                children: [
-                  // الشريط يُعيد رسم نقاطه حين تتبدّل أسطرُ **أيّ** لسان —
-                  // لا النشط وحده: النقطة تقول «فيها شيء» عن فواتير مخفيّة
-                  // أيضاً، وهي أهمّ ما يُقال عنها وهي غائبة عن النظر.
-                  AnimatedBuilder(
-                    animation: Listenable.merge([
-                      for (final t in _tabs) t.lines,
-                    ]),
-                    builder: (context, _) => PosInvoiceTabs(
-                      tabs: [
-                        for (final t in _tabs)
-                          PosInvoiceTabInfo(
-                            id: t.id,
-                            title: t.title,
-                            hasLines: t.lines.value.isNotEmpty,
-                          ),
-                      ],
-                      activeId: _activeId,
-                      onSelect: (id) => setState(() => _activeId = id),
-                      onClose: _tabs.length > 1 ? _closeTab : null,
-                      onAdd: _addTab,
+                  _ResizeHandle(
+                    onDrag: (dx) => setState(
+                      () => _invoiceWidth = (invoiceW + dx).clamp(lo, hi),
                     ),
                   ),
-                  Expanded(
-                    // IndexedStack لا PageView: الألسنة المخفيّة تبقى
-                    // **مُركَّبة** فتحتفظ بحالتها كاملةً — وهو عين المطلوب
-                    // من فاتورةٍ تُترك ويُعاد إليها.
-                    child: IndexedStack(
-                      index: _activeIndex,
+                  SizedBox(
+                    width: invoiceW,
+                    child: Column(
                       children: [
-                        for (final t in _tabs)
-                          PosInvoicePane(key: t.key, lineQuantities: t.lines),
+                        // الشريط يُعيد رسم نقاطه حين تتبدّل أسطرُ **أيّ** لسان —
+                        // لا النشط وحده: النقطة تقول «فيها شيء» عن فواتير مخفيّة
+                        // أيضاً، وهي أهمّ ما يُقال عنها وهي غائبة عن النظر.
+                        AnimatedBuilder(
+                          animation: Listenable.merge([
+                            for (final t in _tabs) t.lines,
+                          ]),
+                          builder: (context, _) => PosInvoiceTabs(
+                            tabs: [
+                              for (final t in _tabs)
+                                PosInvoiceTabInfo(
+                                  id: t.id,
+                                  title: t.title,
+                                  hasLines: t.lines.value.isNotEmpty,
+                                ),
+                            ],
+                            activeId: _activeId,
+                            onSelect: (id) => setState(() => _activeId = id),
+                            onClose: _tabs.length > 1 ? _closeTab : null,
+                            onAdd: _addTab,
+                          ),
+                        ),
+                        Expanded(
+                          // IndexedStack لا PageView: الألسنة المخفيّة تبقى
+                          // **مُركَّبة** فتحتفظ بحالتها كاملةً — وهو عين المطلوب
+                          // من فاتورةٍ تُترك ويُعاد إليها.
+                          child: IndexedStack(
+                            index: _activeIndex,
+                            children: [
+                              for (final t in _tabs)
+                                PosInvoicePane(
+                                  key: t.key,
+                                  lineQuantities: t.lines,
+                                ),
+                            ],
+                          ),
+                        ),
                       ],
                     ),
                   ),
