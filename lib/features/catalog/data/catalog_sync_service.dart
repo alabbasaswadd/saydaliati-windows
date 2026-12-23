@@ -78,7 +78,12 @@ class CatalogSyncService {
     final cursor = await _local.cursor();
 
     final check = force ? null : await _checkUpdate(cursor?.since, localCount);
+    // ختمُ الخادم يُحفظ ولو لم يكن ثمّة جديد: «لا جديد» خبرٌ عن وقتٍ أيضاً،
+    // وبه تُقاس تأخّرُنا دون سؤال الشبكة مرّةً أخرى.
+    final serverAt = check?.lastUpdatedOn;
+    if (serverAt != null) await _local.saveServerUpdatedAt(serverAt);
     if (check != null && !check.needsUpdate) {
+      await _local.saveLastSyncedAt(DateTime.now());
       return const CatalogSyncOutcome.upToDate();
     }
 
@@ -123,21 +128,37 @@ class CatalogSyncService {
     }
 
     onProgress?.call(1);
+    await _local.saveLastSyncedAt(DateTime.now());
     return pulled > 0
         ? CatalogSyncOutcome.updated(pulled)
         : const CatalogSyncOutcome.upToDate();
   }
 
-  /// **إعادةُ تخزين المرآة**: تُنسى الحالةُ المحلّية ويُعاد بناءُ الكاتلوغ من
-  /// الخادم من أوّله — البابُ حين يكون الخللُ في المؤشّر نفسه لا في الفرق.
+  /// متى حدّثنا الكاتلوغَ آخرَ مرّة، ومتى تحدّث عند الخادم.
   ///
-  /// **ولا تُمحى المرآةُ أوّلاً.** محوُها ثمّ السحب كان يترك الصيدلية بلا
-  /// كاتلوغٍ على أوّل انقطاع؛ والسحبُ من الصفر يكتب فوق كلّ صفٍّ موجود ويحذف
-  /// المؤرشَف (`isActive: false`) — فالنتيجةُ هي هي، بلا تلك الفجوة.
+  /// الرقمان مخزَّنان لا محسوبان في اللحظة: تُقرأ الحالةُ وتُعرض بلا طلبِ
+  /// شبكة، وتبقى مقروءةً دون اتصال.
+  Future<({DateTime? localAt, DateTime? serverAt})> freshness() async => (
+        localAt: await _local.lastSyncedAt(),
+        serverAt: await _local.serverUpdatedAt(),
+      );
+
+  /// **إعادةُ تخزين المرآة — تفاضليةً لا من الصفر.**
+  ///
+  /// كانت تمحو المؤشّر فتُنزّل ٢٢٫٥ ألف صنفٍ كاملةً في كلّ مرّة. والصوابُ أنّ
+  /// «إعادة التخزين» طلبُ مطابقةٍ لا طلبُ تنزيل: يُسحب ما تغيّر بعد مؤشّرنا
+  /// فيُضاف الجديدُ ويُعدَّل المعدَّلُ ويُحذف المؤرشَف — وهو ما يفعله الموبايل.
+  ///
+  /// وتتخطّى الفحصَ وحدَه ([sync] بـ`force`): الفحصُ يقيس «كم عندك؟» فيردّ
+  /// «لا جديد» على مرآةٍ عددُها صحيحٌ ومحتواها ليس كذلك، وهي حالةُ مَن ضغط
+  /// الزرّ.
+  ///
+  /// **ومرآةٌ فارغةٌ مؤشّرُها كذبة**، فيُمحى عندها وحدها ليبدأ التنزيلُ من
+  /// أوّل الكاتلوغ — لا سبيل غيرَه حين لا يكون عندنا شيءٌ أصلاً.
   Future<CatalogSyncOutcome> restore({
     void Function(double progress)? onProgress,
   }) async {
-    await _local.clearCursor();
+    if ((await _local.count()) == 0) await _local.clearCursor();
     return sync(force: true, onProgress: onProgress);
   }
 

@@ -1,3 +1,4 @@
+import 'package:drift/drift.dart';
 import 'package:saydaliati/core/offline/cache/entity_cache.dart';
 import 'package:saydaliati/core/offline/cache/json_entity_cache.dart';
 import 'package:saydaliati/core/offline/db/app_database.dart';
@@ -22,7 +23,8 @@ const catalogNameSeparator = '\u0001';
 /// them; `code` is the barcode for offline scan lookup.
 class CatalogLocalDataSource {
   CatalogLocalDataSource({required AppDatabase db})
-    : _cache = jsonEntityCache(
+    : _db = db,
+      _cache = jsonEntityCache(
         db: db,
         tenantId: 'global',
         entityType: 'catalog',
@@ -39,6 +41,12 @@ class CatalogLocalDataSource {
       );
 
   final EntityCache<Map<String, dynamic>> _cache;
+
+  /// القاعدةُ نفسُها — لأختام الكاتلوغ في [SyncMetaEntries]. الكاتلوغُ مرآةٌ
+  /// عامّة (`tenantId: 'global'`) فأختامُه كذلك.
+  final AppDatabase _db;
+
+  static const String _tenant = 'global';
 
   Future<int> count() => _cache.count();
 
@@ -69,8 +77,42 @@ class CatalogLocalDataSource {
   Future<void> saveCursor(DateTime since, String? sinceId) =>
       _cache.saveCursor(since, sinceId);
 
-  /// يمحو المؤشّر — إعادةُ تخزين المرآة تبدأ من أوّل الكاتلوغ.
+  /// يمحو المؤشّر — تبدأ المرآةُ من أوّل الكاتلوغ.
   Future<void> clearCursor() => _cache.clearCursor();
+
+  /// **ختمان لا ختم:** متى حدّثنا نحن، ومتى تحدّث الكاتلوغُ عند الخادم.
+  ///
+  /// الفرقُ بينهما هو الجواب عن «هل أنا متأخّر؟» بلا سؤال الشبكة: ختمُ الخادم
+  /// يُحفظ كما جاء من `check-update`، وختمُنا وقتُ آخر سحبةٍ نجحت. ومؤشّرُ
+  /// المزامنة ([cursor]) ثالثٌ غيرُهما: هو `UpdatedOn` آخرِ صنفٍ طُبِّق، لا
+  /// وقتٌ بالساعة.
+  Future<DateTime?> lastSyncedAt() => _stamp(_kSynced);
+  Future<void> saveLastSyncedAt(DateTime at) => _saveStamp(_kSynced, at);
+
+  Future<DateTime?> serverUpdatedAt() => _stamp(_kServer);
+  Future<void> saveServerUpdatedAt(DateTime at) => _saveStamp(_kServer, at);
+
+  static const String _kSynced = 'catalog:synced';
+  static const String _kServer = 'catalog:server';
+
+  Future<DateTime?> _stamp(String key) async {
+    final row = await (_db.select(_db.syncMetaEntries)
+          ..where((t) => t.key.equals(key) & t.tenantId.equals(_tenant)))
+        .getSingleOrNull();
+    return row == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(row.lastPullAt);
+  }
+
+  Future<void> _saveStamp(String key, DateTime at) async {
+    await _db.into(_db.syncMetaEntries).insertOnConflictUpdate(
+          SyncMetaEntriesCompanion.insert(
+            key: key,
+            tenantId: _tenant,
+            lastPullAt: at.millisecondsSinceEpoch,
+          ),
+        );
+  }
 
   /// يُسقط صنفاً من المرآة — صنفٌ أُرشِف على الخادم يصل في الفرق بـ
   /// `isActive = false` لا بصمتٍ، فيُحذف بدل أن يبقى معروضاً للبيع.

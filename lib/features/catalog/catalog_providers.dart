@@ -254,3 +254,10 @@ final priceChangedTodayCountProvider = FutureProvider<int?>((ref) async {
     return null;
   }
 });
+
+/// حداثةُ الكاتلوغ: متى حدّثناه، ومتى تحدّث عند الخادم — مقروءةً من القاعدة
+/// بلا طلبِ شبكة، فتعمل دون اتصال.
+@riverpod
+Future<({DateTime? localAt, DateTime? serverAt})> catalogFreshness(
+  Ref ref,
+) => ref.watch(catalogSyncServiceProvider).freshness();

@@ -713,3 +713,51 @@ final class CatalogAddedProgressProvider
 
 String _$catalogAddedProgressHash() =>
     r'b062d7fde095ae25375f939006f02f6b743bc83f';
+
+/// حداثةُ الكاتلوغ: متى حدّثناه، ومتى تحدّث عند الخادم — مقروءةً من القاعدة
+/// بلا طلبِ شبكة، فتعمل دون اتصال.
+
+@ProviderFor(catalogFreshness)
+final catalogFreshnessProvider = CatalogFreshnessProvider._();
+
+/// حداثةُ الكاتلوغ: متى حدّثناه، ومتى تحدّث عند الخادم — مقروءةً من القاعدة
+/// بلا طلبِ شبكة، فتعمل دون اتصال.
+
+final class CatalogFreshnessProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<({DateTime? localAt, DateTime? serverAt})>,
+          ({DateTime? localAt, DateTime? serverAt}),
+          FutureOr<({DateTime? localAt, DateTime? serverAt})>
+        >
+    with
+        $FutureModifier<({DateTime? localAt, DateTime? serverAt})>,
+        $FutureProvider<({DateTime? localAt, DateTime? serverAt})> {
+  /// حداثةُ الكاتلوغ: متى حدّثناه، ومتى تحدّث عند الخادم — مقروءةً من القاعدة
+  /// بلا طلبِ شبكة، فتعمل دون اتصال.
+  CatalogFreshnessProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'catalogFreshnessProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$catalogFreshnessHash();
+
+  @$internal
+  @override
+  $FutureProviderElement<({DateTime? localAt, DateTime? serverAt})>
+  $createElement($ProviderPointer pointer) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<({DateTime? localAt, DateTime? serverAt})> create(Ref ref) {
+    return catalogFreshness(ref);
+  }
+}
+
+String _$catalogFreshnessHash() => r'9aa2f4293a54fed403c5705d7551ad60e8eac0da';
