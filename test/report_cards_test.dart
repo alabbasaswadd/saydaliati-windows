@@ -51,7 +51,7 @@ void main() {
       expect(find.text('1,836.64'), findsNWidgets(2));
     });
 
-    testWidgets('التفصيلُ لا يُبنى قبل أن يُطلب، ثم يُبنى مرّةً واحدة',
+    testWidgets('التفصيلُ نافذةٌ تُفتح وتُغلق، ولا يُبنى قبل أن يُطلب',
         (tester) async {
       var builds = 0;
       await pump(
@@ -59,6 +59,7 @@ void main() {
         ReportCard(
           icon: Icons.receipt_long_outlined,
           title: 'فاتورة #18',
+          subtitle: 'نقدي · 3 أصناف',
           expandLabel: 'عرض الأصناف',
           expandedBuilder: (_) {
             builds++;
@@ -67,22 +68,21 @@ void main() {
         ),
       );
 
-      expect(builds, 0, reason: 'بطاقةٌ مطويّة لا تبني تفصيلها');
+      expect(builds, 0, reason: 'بطاقةٌ مغلقةٌ لا تبني تفصيلها');
       expect(find.text('بانادول 500'), findsNothing);
 
       await tester.tap(find.text('عرض الأصناف'));
       await tester.pumpAndSettle();
       expect(builds, 1);
       expect(find.text('بانادول 500'), findsOneWidget);
+      // النافذةُ تحمل تعريفَ البطاقة معها: عنوانٌ وسطرٌ تحته.
+      expect(find.text('فاتورة #18'), findsNWidgets(2));
+      expect(find.text('نقدي · 3 أصناف'), findsNWidgets(2));
 
-      // طيٌّ ثم فتحٌ: التفصيلُ محفوظ، لا يُعاد بناؤه.
-      await tester.tap(find.text('عرض الأصناف'));
+      await tester.tap(find.byTooltip('إغلاق'));
       await tester.pumpAndSettle();
       expect(find.text('بانادول 500'), findsNothing);
-      await tester.tap(find.text('عرض الأصناف'));
-      await tester.pumpAndSettle();
-      expect(builds, 1);
-      expect(find.text('بانادول 500'), findsOneWidget);
+      expect(find.text('فاتورة #18'), findsOneWidget);
     });
 
     testWidgets('الوسمُ والحافّةُ الملوّنة للحالة، والإجراءاتُ تعمل',

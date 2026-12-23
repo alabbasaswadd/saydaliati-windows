@@ -44,10 +44,10 @@ void main() {
             body: ReportCardList<_Invoice>(
               header: const _StatsStrip(),
               groups: [
-                ReportGroup<_Invoice>(
+                const ReportGroup<_Invoice>(
                   label: 'اليوم',
                   summary: '1,836.64 ل.س · فاتورة واحدة',
-                  items: const [
+                  items: [
                     _Invoice(
                       number: 18,
                       party: 'نقدي',
@@ -59,10 +59,10 @@ void main() {
                     ),
                   ],
                 ),
-                ReportGroup<_Invoice>(
+                const ReportGroup<_Invoice>(
                   label: '2026-12-08',
                   summary: '2,215.50 ل.س · فاتورتان',
-                  items: const [
+                  items: [
                     _Invoice(
                       number: 17,
                       party: 'صيدلية الشفاء',
@@ -93,10 +93,9 @@ void main() {
     );
     await tester.pump();
 
-    // بطاقةٌ مفتوحة في اللقطة: التفصيلُ جزءٌ من التصميم لا ملحقٌ به.
-    await tester.tap(find.text('عرض الأصناف').first);
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
+    // بلا فتحِ نافذة: اللقطةُ عقدُ شكلِ **الشبكة** — توزيعُ البطاقات
+    // وترويساتُها وأرقامُها. والتفصيلُ صار نافذةً مستقلّة يحرسها اختبارُ
+    // البطاقة.
 
     await expectLater(
       find.byType(MaterialApp),
@@ -133,7 +132,7 @@ Widget _card(BuildContext context, _Invoice inv) {
   final theme = Theme.of(context);
   final profitColor =
       inv.loss ? theme.colorScheme.error : const Color(0xFF2E7D32);
-  final warning = const Color(0xFFEF6C00);
+  const warning = Color(0xFFEF6C00);
 
   return ReportCard(
     icon: Icons.receipt_long_outlined,
@@ -142,7 +141,7 @@ Widget _card(BuildContext context, _Invoice inv) {
         '${inv.party} · نقدي · ${arabicCount(inv.items, 'صنف واحد', 'صنفان', 'أصناف')}',
     trailing: '2026-12-08',
     accent: inv.loss ? warning : null,
-    badge: inv.loss ? ReportCardBadge('خسارة', color: warning) : null,
+    badge: inv.loss ? const ReportCardBadge('خسارة', color: warning) : null,
     metrics: [
       ReportMetric('الإجمالي', inv.total,
           color: theme.colorScheme.primary, strong: true),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/shared/widgets/dialogs/adaptive_modal.dart';
 
 /// رقمٌ واحد في شبكة أرقام البطاقة: تسميةٌ صغيرة فوق قيمةٍ بارزة.
 class ReportMetric {
@@ -41,9 +42,10 @@ class ReportCardAction {
 /// والصلاحيةُ وغيرُها. فما تعلّمه الصيدليّ في شاشةٍ يعرفه في البقيّة: الترويسةُ
 /// تقول «ما هذا ومتى»، والشبكةُ تقول «بكم»، والتفصيلُ لمن سأل.
 ///
-/// **والتفصيلُ لا يُبنى قبل أن يُطلب.** `expandedBuilder` يُستدعى عند أوّل
-/// فتح، ويُحفظ بعدها: تقريرُ شهرٍ فيه مئاتُ الفواتير كان سيبني أسطرَها كلَّها
-/// وهي مطويّةٌ لا تُرى.
+/// **والتفصيلُ نافذةٌ تُفتح، لا تمدُّدٌ في مكان البطاقة.** `expandedBuilder`
+/// لا يُستدعى حتى تُفتح النافذة: تقريرُ شهرٍ فيه مئاتُ الفواتير كان سيبني
+/// أسطرَها كلَّها وهي لا تُرى. وفتحُه في مكانه كان يدفع ما تحته ويُزيح الصفَّ
+/// كلَّه بعد أن صارت البطاقاتُ أعمدةً في صفّ.
 class ReportCard extends StatefulWidget {
   const ReportCard({
     required this.icon,
@@ -76,11 +78,10 @@ class ReportCard extends StatefulWidget {
 
   final List<ReportMetric> metrics;
 
-  /// نصُّ زرّ التوسيع — «عرض الأصناف». غيابُه مع وجود [expandedBuilder] يجعل
-  /// البطاقةَ كلَّها هي الزرّ.
+  /// نصُّ زرّ التفصيل — «عرض الأصناف».
   final String? expandLabel;
 
-  /// تفصيلُ البطاقة. `null` يعني بطاقةً لا تُفتَح.
+  /// محتوى نافذة التفصيل. `null` يعني بطاقةً لا تُفتَح.
   final WidgetBuilder? expandedBuilder;
 
   final List<ReportCardAction> actions;
@@ -104,19 +105,6 @@ class ReportCardBadge {
 }
 
 class _ReportCardState extends State<ReportCard> {
-  bool _open = false;
-
-  /// التفصيلُ المبنيّ مرّةً — إعادةُ بنائه عند كلّ طيٍّ وفتح عملٌ مكرَّر بلا
-  /// مقابل، والبطاقةُ لا تتغيّر بياناتُها وهي معروضة.
-  Widget? _expanded;
-
-  @override
-  void didUpdateWidget(ReportCard old) {
-    super.didUpdateWidget(old);
-    // بياناتٌ جديدة (فترةٌ أخرى، تحديث) ⇒ التفصيلُ المحفوظ لم يعد لها.
-    if (old.expandedBuilder != widget.expandedBuilder) _expanded = null;
-  }
-
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -133,7 +121,8 @@ class _ReportCardState extends State<ReportCard> {
           if (widget.accent != null)
             Container(height: 3, color: widget.accent),
           InkWell(
-            onTap: widget.onTap ?? (canExpand ? _toggle : null),
+            onTap:
+                widget.onTap ?? (canExpand ? () => _openDetails(context) : null),
             child: Padding(
               padding: const EdgeInsets.fromLTRB(
                 AppSpacing.md,
@@ -155,18 +144,6 @@ class _ReportCardState extends State<ReportCard> {
           ),
           if (canExpand || widget.actions.isNotEmpty)
             _footer(theme, semantic, canExpand: canExpand),
-          if (_open && _expanded != null)
-            Container(
-              width: double.infinity,
-              color: semantic.card,
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.sm,
-                AppSpacing.md,
-                AppSpacing.md,
-              ),
-              child: _expanded,
-            ),
         ],
       ),
     );
@@ -252,11 +229,8 @@ class _ReportCardState extends State<ReportCard> {
           const Spacer(),
           if (canExpand)
             TextButton.icon(
-              onPressed: _toggle,
-              icon: Icon(
-                _open ? Icons.expand_less : Icons.expand_more,
-                size: 18,
-              ),
+              onPressed: () => _openDetails(context),
+              icon: const Icon(Icons.format_list_bulleted, size: 18),
               label: Text(widget.expandLabel ?? 'التفاصيل'),
               style: TextButton.styleFrom(
                 visualDensity: VisualDensity.compact,
@@ -268,11 +242,74 @@ class _ReportCardState extends State<ReportCard> {
     );
   }
 
-  void _toggle() {
-    setState(() {
-      _open = !_open;
-      _expanded ??= _open ? widget.expandedBuilder!(context) : null;
-    });
+  /// **التفصيلُ نافذةٌ لا تمدُّدٌ في مكانه.**
+  ///
+  /// كان يفتح داخل البطاقة فيدفع ما تحتها ويُزيح الصفَّ كلَّه (البطاقاتُ الآن
+  /// أعمدةٌ في صفّ)، ويُقرأ في عرضِ عمودٍ ضيّق. والنافذةُ تُعطيه عرضَها
+  /// كاملاً، وتُغلق فتعود القائمةُ كما كانت بلا قفزةِ تمرير.
+  Future<void> _openDetails(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = context.semantic;
+    return showAdaptiveModal<void>(
+      context,
+      builder: (ctx) => Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.lg,
+              AppSpacing.lg,
+              AppSpacing.sm,
+              AppSpacing.sm,
+            ),
+            child: Row(
+              children: [
+                Icon(widget.icon, size: 20, color: theme.colorScheme.primary),
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        widget.title,
+                        style: theme.textTheme.titleSmall
+                            ?.copyWith(fontWeight: FontWeight.w700),
+                      ),
+                      if (widget.subtitle != null)
+                        Text(
+                          widget.subtitle!,
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: semantic.textSecondary),
+                        ),
+                    ],
+                  ),
+                ),
+                if (widget.trailing != null)
+                  Text(
+                    widget.trailing!,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: semantic.textSecondary),
+                  ),
+                IconButton(
+                  icon: const Icon(Icons.close),
+                  tooltip: 'إغلاق',
+                  onPressed: () => Navigator.of(ctx).maybePop(),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Flexible(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.all(AppSpacing.lg),
+              child: widget.expandedBuilder!(ctx),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 
