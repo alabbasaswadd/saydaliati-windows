@@ -16,6 +16,7 @@ class SupplierPickerField extends StatelessWidget {
     this.hint,
     this.allowClear = false,
     this.onCleared,
+    this.onCreate,
     super.key,
   });
 
@@ -29,6 +30,13 @@ class SupplierPickerField extends StatelessWidget {
   final bool allowClear;
   final VoidCallback? onCleared;
 
+  /// إنشاءُ مورّدٍ من داخل المنتقي — يأخذ الاسمَ المكتوب في البحث ويُعيد
+  /// المورّدَ المُنشأ (أو `null` إن أُلغي).
+  ///
+  /// **مَن يبحث عن مورّدٍ لا يجده هو أولى الناس بإضافته**، وهو في لحظته:
+  /// إرسالُه إلى «إدارة البيانات ← الموردون» يعني ترْكَ فاتورةٍ نصفَ مكتوبة.
+  final Future<Supplier?> Function(String name)? onCreate;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -37,7 +45,11 @@ class SupplierPickerField extends StatelessWidget {
     return InkWell(
       borderRadius: AppRadius.brMd,
       onTap: () async {
-        final picked = await showSupplierPicker(context, suppliers);
+        final picked = await showSupplierPicker(
+          context,
+          suppliers,
+          onCreate: onCreate,
+        );
         if (picked != null) onSelected(picked);
       },
       child: InputDecorator(
@@ -67,17 +79,25 @@ class SupplierPickerField extends StatelessWidget {
 }
 
 /// بوب أب بحث عن مورّد بالاسم، يُعاد التركيز للبحث تلقائياً.
-Future<Supplier?> showSupplierPicker(BuildContext context, List<Supplier> suppliers) {
+Future<Supplier?> showSupplierPicker(
+  BuildContext context,
+  List<Supplier> suppliers, {
+  Future<Supplier?> Function(String name)? onCreate,
+}) {
   return showDialog<Supplier>(
     context: context,
-    builder: (_) => _SupplierPickerDialog(suppliers: suppliers),
+    builder: (_) => _SupplierPickerDialog(
+      suppliers: suppliers,
+      onCreate: onCreate,
+    ),
   );
 }
 
 class _SupplierPickerDialog extends StatefulWidget {
-  const _SupplierPickerDialog({required this.suppliers});
+  const _SupplierPickerDialog({required this.suppliers, this.onCreate});
 
   final List<Supplier> suppliers;
+  final Future<Supplier?> Function(String name)? onCreate;
 
   @override
   State<_SupplierPickerDialog> createState() => _SupplierPickerDialogState();
@@ -85,6 +105,12 @@ class _SupplierPickerDialog extends StatefulWidget {
 
 class _SupplierPickerDialogState extends State<_SupplierPickerDialog> {
   String _query = '';
+
+  Future<void> _create() async {
+    final created = await widget.onCreate!(_query.trim());
+    if (created == null || !mounted) return;
+    Navigator.of(context).pop(created);
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +153,23 @@ class _SupplierPickerDialogState extends State<_SupplierPickerDialog> {
                 onChanged: (v) => setState(() => _query = v),
               ),
               const SizedBox(height: AppSpacing.sm),
+              if (widget.onCreate != null) ...[
+                // زرُّ الإضافة فوق النتائج لا تحتها: مَن كتب اسماً لا يجده
+                // يراه في مكان النتيجة الأولى، لا بعد تمرير قائمةٍ طويلة.
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: TextButton.icon(
+                    onPressed: _create,
+                    icon: const Icon(Icons.add, size: 18),
+                    label: Text(
+                      _query.trim().isEmpty
+                          ? 'إضافة مورّد جديد'
+                          : 'إضافة «${_query.trim()}» مورّداً جديداً',
+                    ),
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               Expanded(
                 child: items.isEmpty
                     ? const EmptyState(message: 'لا يوجد موردون مطابقون')
@@ -137,7 +180,7 @@ class _SupplierPickerDialogState extends State<_SupplierPickerDialog> {
                           final s = items[i];
                           return ListTile(
                             dense: true,
-                            shape: RoundedRectangleBorder(borderRadius: AppRadius.brSm),
+                            shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),
                             leading: CircleAvatar(
                               radius: 16,
                               backgroundColor:

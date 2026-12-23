@@ -44,6 +44,7 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 import 'package:saydaliati/shared/widgets/cards/app_cards.dart';
 import 'package:saydaliati/shared/widgets/cards/invoice_total_badge.dart';
+import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/header_fields.dart';
@@ -151,10 +152,10 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// البناء فيحتاج آخر قيمة معروفة (نفس حل فاتورة المبيعات).
   List<Medicine> _lastCatalog = const [];
 
-  /// نسبة سعر الشراء المقترَح من سعر المبيع. الافتراضي 74%، والمستخدم
-  /// يغيّره من تنويه أعلى الفاتورة.
+  /// نسبة سعر الشراء المقترَح من سعر المبيع. الافتراضي 82%، ويغيّره
+  /// المستخدم من شريحة النسبة في ترويسة الفاتورة.
   double _costPercent = _defaultCostPercent;
-  static const double _defaultCostPercent = 74;
+  static const double _defaultCostPercent = 82;
 
   /// التكلفة المقترَحة لوحدة بعملة الفاتورة = سعر مبيعها × النسبة.
   double _suggestedCost(MedicineUnit unit, Currency? base, Currency? selected) =>
@@ -684,15 +685,6 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                     onTap: _pickPurchaseDate,
                   ),
                 ] else ...[
-                  _CostSuggestionNotice(
-                    percent: _costPercent,
-                    isDefault: _costPercent == _defaultCostPercent,
-                    onEdit: _editPercent,
-                    onReset: _costPercent == _defaultCostPercent
-                        ? null
-                        : () => _applyPercent(_defaultCostPercent),
-                  ),
-                  const SizedBox(height: AppSpacing.sm),
                   // **حقولُ الترويسة صفٌّ واحد يتكسّر عند الحاجة.** كانت
                   // أربعةً تتقاسم عرضَ الشاشة بالتساوي ثمّ «المورّد» وحدَه في
                   // سطرٍ بعرضها كلِّه: حقلُ تاريخٍ يأخذ أربعَمئة بكسلٍ لكلمتين،
@@ -744,6 +736,20 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                           onChanged: (v) => setState(
                             () => _payMethod = v ?? PaymentMethod.cash,
                           ),
+                        ),
+                      ),
+                      // نسبةُ الكلفة شريحةٌ في الصفّ لا شريطٌ فوقه: كانت
+                      // تحجز سطراً كاملاً بعرض الشاشة لجملةٍ تُقرأ مرّةً
+                      // ويُعمَل بها دائماً — ونصُّها الآن في تلميحها.
+                      (
+                        flex: 2,
+                        child: _CostPercentField(
+                          percent: _costPercent,
+                          isDefault: _costPercent == _defaultCostPercent,
+                          onEdit: _editPercent,
+                          onReset: _costPercent == _defaultCostPercent
+                              ? null
+                              : () => _applyPercent(_defaultCostPercent),
                         ),
                       ),
                       if (_payMethod != PaymentMethod.credit)
@@ -993,37 +999,65 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         ],
       ]));
 
-  /// حقلُ المورّد — **ظاهرٌ دائماً**.
+  /// حقلُ المورّد — **ظاهرٌ دائماً، وبابُ إضافةٍ في جوفه**.
   ///
-  /// كان يُخفى كلياً إن لم يكن في الصيدلية موردون
-  /// (`if (suppliers.isEmpty) return SizedBox.shrink()`) — فمَن لم يُضف
-  /// مورّداً بعد لا يرى الحقل ولا يعرف أن الفاتورة تقبل مورّداً أصلاً، ولا
-  /// يُرشده شيءٌ إلى إضافته.
+  /// كان يُستبدَل برسالةٍ («لا موردون مسجَّلون — أضف من إدارة البيانات») حين
+  /// لا موردين: حقلٌ يختفي ورسالةٌ تحجز مكانه وتُحيل صاحبَ فاتورةٍ نصفَ
+  /// مكتوبة إلى شاشةٍ أخرى. والآن: الحقلُ قائمٌ في الحالين، ومَن بحث عن
+  /// مورّدٍ لا يجده أضافه من المنتقي نفسِه بالاسم الذي كتبه.
   Widget _supplierField() {
     final suppliers = ref.watch(suppliersProvider).value ?? const <Supplier>[];
     final isCredit = _payMethod == PaymentMethod.credit;
 
-    if (suppliers.isEmpty) {
-      return InfoCard(
-        icon: Icons.local_shipping_outlined,
-        color: isCredit ? Theme.of(context).colorScheme.error : null,
-        message: isCredit
-            ? 'الشراء الآجل يتطلّب مورّداً — أضف مورّداً من «إدارة البيانات ← '
-                  'الموردون» أولاً.'
-            : 'لا موردون مسجَّلون — أضف مورّداً من «إدارة البيانات ← الموردون» '
-                  'لربط الفاتورة به.',
-      );
-    }
-
     return SupplierPickerField(
       // الآجل يُنشئ ذمّة على مورّد بعينه، فلا يصحّ بلا مورّد.
       label: isCredit ? 'المورّد (إلزامي للآجل)' : 'المورّد',
-      hint: '— بلا مورّد —',
+      hint: suppliers.isEmpty ? '— أضف مورّداً —' : '— بلا مورّد —',
       suppliers: suppliers,
       selectedId: _supplierId,
       allowClear: !isCredit,
       onCleared: () => setState(() => _supplierId = null),
       onSelected: (s) => setState(() => _supplierId = s.id),
+      onCreate: _createSupplier,
+    );
+  }
+
+  /// يُنشئ مورّداً بالاسم المكتوب في البحث ويُعيده مختاراً.
+  Future<Supplier?> _createSupplier(String name) async {
+    final values = await showEntityFormDialog(
+      context,
+      title: AppStrings.addSupplier,
+      fields: [
+        EntityField(
+          key: 'name',
+          label: AppStrings.name,
+          initial: name,
+          isRequired: true,
+        ),
+        const EntityField(key: 'contactPerson', label: AppStrings.contactPerson),
+        const EntityField(key: 'email', label: AppStrings.email),
+      ],
+    );
+    if (values == null || !mounted) return null;
+
+    final result = await ref.read(supplierRepositoryProvider).create(
+          name: values['name']!,
+          contactPerson: values['contactPerson'] ?? '',
+          email: values['email'] ?? '',
+        );
+    if (!mounted) return null;
+
+    return result.fold(
+      (_) {
+        ref.invalidate(suppliersProvider);
+        AppSnackbar.success(context, AppStrings.createdSuccess);
+        // المستودعُ لا يُعيد الكيانَ المُنشأ، فيُلتقط من القائمة بعد إبطالها.
+        return null;
+      },
+      (failure) {
+        showFailureSnackbar(context, failure);
+        return null;
+      },
     );
   }
 
@@ -1467,8 +1501,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
 /// تنويه أعلى فاتورة الشراء: يشرح أن سعر الشراء مقترَح تلقائياً من سعر المبيع،
 /// ويتيح تغيير النسبة أو إعادتها لافتراضيّها. القيمة نفسها تبقى قابلة للتعديل
 /// مباشرةً في خلية السعر داخل الجدول.
-class _CostSuggestionNotice extends StatelessWidget {
-  const _CostSuggestionNotice({
+/// شريحةُ نسبة الكلفة — في صفّ الترويسة لا فوقه.
+///
+/// كانت شريطاً بعرض الشاشة يشرح القاعدة بجملةٍ كاملة؛ وهي قاعدةٌ تُقرأ مرّةً
+/// ويُعمَل بها كلَّ يوم. فبقي منها ما يُنظر إليه فعلاً — الرقمُ وزرُّ تغييره —
+/// وذهب الشرحُ إلى التلميح.
+class _CostPercentField extends StatelessWidget {
+  const _CostPercentField({
     required this.percent,
     required this.isDefault,
     required this.onEdit,
@@ -1488,65 +1527,38 @@ class _CostSuggestionNotice extends StatelessWidget {
         ? percent.toInt().toString()
         : percent.toString();
 
-    return Container(
-      padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.md, vertical: AppSpacing.sm),
-      decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.08),
-        borderRadius: AppRadius.brSm,
-        border: Border.all(color: accent.withValues(alpha: 0.28)),
-      ),
-      child: Row(
-        children: [
-          Icon(Icons.auto_awesome_outlined,
-              size: AppSizes.iconSm, color: accent),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Text.rich(
-              TextSpan(children: [
-                const TextSpan(text: 'سعر الشراء مقترَح تلقائياً = '),
-                TextSpan(
-                  text: '$shown٪',
-                  style: TextStyle(
-                      fontWeight: FontWeight.w700, color: accent),
-                ),
-                const TextSpan(
-                  text: ' من سعر المبيع — غيّر النسبة، أو اكتب السعر مباشرةً '
-                      'في عمود «سعر التكلفة».',
-                ),
-              ]),
-              style: theme.textTheme.bodySmall,
-            ),
+    return Tooltip(
+      message: 'سعر الشراء المقترَح = $shown٪ من سعر المبيع. '
+          'غيّر النسبة، أو اكتب السعر مباشرةً في عمود «سعر التكلفة».',
+      child: InkWell(
+        onTap: onEdit,
+        borderRadius: AppRadius.brMd,
+        child: InputDecorator(
+          decoration: InputDecoration(
+            labelText: 'نسبة الكلفة من المبيع',
+            prefixIcon: Icon(Icons.auto_awesome_outlined, color: accent),
+            suffixIcon: isDefault
+                ? const Padding(
+                    padding: EdgeInsets.only(right: AppSpacing.sm),
+                    child: Icon(Icons.edit_outlined, size: 18),
+                  )
+                : IconButton(
+                    icon: const Icon(Icons.restart_alt, size: 18),
+                    tooltip: 'إرجاع النسبة الافتراضية',
+                    onPressed: onReset,
+                  ),
           ),
-          const SizedBox(width: AppSpacing.sm),
-          if (onReset != null)
-            IconButton(
-              icon: const Icon(Icons.restart_alt, size: AppSizes.iconXs),
-              tooltip: 'إرجاع النسبة الافتراضية',
-              visualDensity: VisualDensity.compact,
-              onPressed: onReset,
-            ),
-          OutlinedButton.icon(
-            onPressed: onEdit,
-            icon: const Icon(Icons.percent, size: AppSizes.iconXs),
-            label: const Text('تغيير النسبة'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 32),
-              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-              foregroundColor: accent,
-              side: BorderSide(color: accent.withValues(alpha: 0.45)),
-              shape: const RoundedRectangleBorder(borderRadius: AppRadius.brXs),
-              textStyle: theme.textTheme.labelMedium
-                  ?.copyWith(fontWeight: FontWeight.w600),
-            ),
+          child: Text(
+            '$shown٪',
+            style: theme.textTheme.bodyMedium
+                ?.copyWith(fontWeight: FontWeight.w700, color: accent),
           ),
-        ],
+        ),
       ),
     );
   }
 }
 
-/// نافذة تغيير نسبة سعر الشراء من سعر المبيع.
 class _CostPercentDialog extends StatefulWidget {
   const _CostPercentDialog({required this.initial});
 
