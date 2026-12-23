@@ -30,6 +30,7 @@ class PosInlineField extends StatefulWidget {
     this.width = AppPosSizes.inlineFieldWidth,
     this.enabled = true,
     this.textAlign = TextAlign.center,
+    this.extraFormatters = const [],
     super.key,
   });
 
@@ -38,6 +39,9 @@ class PosInlineField extends StatefulWidget {
   final double width;
   final bool enabled;
   final TextAlign textAlign;
+
+  /// مرشّحاتٌ تُضاف إلى المرشّح الرقميّ — دقّةُ العملة مثلاً.
+  final List<TextInputFormatter> extraFormatters;
 
   @override
   State<PosInlineField> createState() => _PosInlineFieldState();
@@ -87,7 +91,7 @@ class _PosInlineFieldState extends State<PosInlineField> {
         textAlign: widget.textAlign,
         style: pos.inlineFieldText,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        inputFormatters: [numericInputFormatter],
+        inputFormatters: [numericInputFormatter, ...widget.extraFormatters],
         decoration: const InputDecoration(
           isDense: true,
           border: InputBorder.none,

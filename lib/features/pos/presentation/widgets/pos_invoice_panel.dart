@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/pos/presentation/models/pos_line.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
@@ -362,10 +363,14 @@ class _LineRowState extends State<_LineRow> {
               ),
               const SizedBox(width: AppPosSizes.columnGap),
 
-              // الإفرادي — قابل للتعديل يدوياً.
+              // الإفرادي — قابل للتعديل يدوياً، بدقّة عملة الفاتورة: لا
+              // فاصلةَ عشرية أصلاً في عملةٍ لا تُكسَر.
               PosInlineField(
                 controller: line.priceController,
                 width: AppPosSizes.inlineFieldWidth,
+                extraFormatters: MoneyPrecision.inputFormatters(
+                  widget.currencyCode,
+                ),
                 onChanged: (v) => widget.onPriceChanged(line, v),
               ),
               const SizedBox(width: AppPosSizes.columnGap),

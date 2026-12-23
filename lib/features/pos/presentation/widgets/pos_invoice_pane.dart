@@ -1,9 +1,9 @@
 import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
@@ -127,7 +127,11 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   /// المقصود: سعرٌ كُتب بالليرة لا معنى له بعد التحويل إلى الدولار.
   void _repriceLines(Currency? base, Currency? from, Currency? to) {
     for (final line in _lines) {
-      line.unitPrice = convertFromBase(line.unit.salePrice, base, to);
+      line.currencyCode = to?.code ?? base?.code ?? '';
+      line.unitPrice = MoneyPrecision.round(
+        convertFromBase(line.unit.salePrice, base, to),
+        line.currencyCode,
+      );
       // الخصم مبلغٌ بعملة الفاتورة، فيُحوَّل معها: خصمُ ٥٠٠ ليرة يبقى ٥٠٠
       // بعد التبديل إلى الدولار وكأنه صار ٥٠٠ دولاراً.
       line.discount = convertFromBase(
@@ -178,10 +182,15 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       return;
     }
 
+    final code = selected?.code ?? base?.code ?? '';
     final line = PosLine(
       medicine: medicine,
       unit: unit,
-      price: convertFromBase(unit.salePrice, base, selected),
+      price: MoneyPrecision.round(
+        convertFromBase(unit.salePrice, base, selected),
+        code,
+      ),
+      currencyCode: code,
     );
     setState(() => _lines.add(line));
     _publishLines();
@@ -330,7 +339,10 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   // ── الحفظ ────────────────────────────────────────────────────────────────
 
   /// مجموع الأسطر بعد خصوماتها، قبل خصم الفاتورة.
-  double get _total => _lines.fold(0.0, (sum, l) => sum + l.total);
+  double get _total => MoneyPrecision.round(
+    _lines.fold(0.0, (sum, l) => sum + l.total),
+    _lines.isEmpty ? '' : _lines.first.currencyCode,
+  );
 
   /// ما يُطالَب به الزبون فعلاً — ولا يهبط دون الصفر.
   double get _net {

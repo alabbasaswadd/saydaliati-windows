@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/sales/domain/entities/medicine_batch.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -13,9 +14,13 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 ///
 /// [dispose] واجبٌ على المالك عند حذف السطر أو التخلّص من الشاشة.
 class PosLine {
-  PosLine({required this.medicine, required this.unit, required double price})
-    : quantity = 1,
-      unitPrice = price,
+  PosLine({
+    required this.medicine,
+    required this.unit,
+    required double price,
+    this.currencyCode = '',
+  }) : quantity = 1,
+       unitPrice = price,
       discount = 0,
       qtyController = TextEditingController(text: Formatters.qty(1)),
       priceController = TextEditingController(text: Formatters.editable(price));
@@ -25,6 +30,13 @@ class PosLine {
 
   double quantity;
   double unitPrice;
+
+  /// كودُ عملة الفاتورة — به تُقرَّب مبالغُ السطر.
+  ///
+  /// يرافق السطرَ لا الشاشة: الفاتورةُ تُبدَّل عملتُها وتُعاد تسعيرُ أسطرها،
+  /// فلو قُرِّب بعملةٍ تُقرأ من مكانٍ آخر لاختلف الحسابُ عن العرض لحظةَ
+  /// التبديل.
+  String currencyCode;
 
   /// خصم على هذا السطر — **مبلغ** بعملة الفاتورة لا نسبة، كما في شاشة
   /// المبيعات: الصيدلي يحسم «٥٠٠ ليرة» لا «٣٪»، والنسبة تُجبره على حسابٍ
@@ -46,16 +58,22 @@ class PosLine {
   final TextEditingController qtyController;
   final TextEditingController priceController;
 
-  double get total => quantity * unitPrice - discount;
+  /// **مُقرَّبٌ بدقّة العملة.** ليرةٌ لا تُكسَر، فإجماليُّ سطرٍ بكسورٍ لا
+  /// تُدفع يُجمَع مع إخوته إلى مبلغٍ لا يُطابق ما يُعرض.
+  double get total =>
+      MoneyPrecision.round(quantity * unitPrice - discount, currencyCode);
 
   /// الإجمالي قبل الخصم — يُعرَض مشطوباً حين يكون ثمّة خصم.
-  double get grossTotal => quantity * unitPrice;
+  double get grossTotal =>
+      MoneyPrecision.round(quantity * unitPrice, currencyCode);
 
   /// يكتب القيم في المتحكّمين — بعد تغيير جاء من غير لوحة المفاتيح (زرّا
   /// −/+ أو إعادة تسعيرٍ عند تبديل العملة).
   void syncQuantityText() => qtyController.text = Formatters.editable(quantity);
 
-  void syncPriceText() => priceController.text = Formatters.editable(unitPrice);
+  void syncPriceText() => priceController.text = Formatters.editable(
+    MoneyPrecision.round(unitPrice, currencyCode),
+  );
 
   void dispose() {
     qtyController.dispose();
