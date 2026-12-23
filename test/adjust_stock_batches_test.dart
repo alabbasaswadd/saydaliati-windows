@@ -1,0 +1,145 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:saydaliati/core/theme/app_theme.dart';
+import 'package:saydaliati/features/stocks/domain/stock_adjustment.dart';
+import 'package:saydaliati/features/stocks/presentation/widgets/adjust_stock_dialog.dart';
+import 'package:saydaliati/features/stocks/stock_providers.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
+
+/// تسويةُ الجرد على دفعات: لكلّ كميةٍ تاريخُ صلاحيتها، وتُرسَل سطراً سطراً.
+void main() {
+  late List<AdjustStockInput> sent;
+
+  Future<void> openDialog(WidgetTester tester, {DateTime? expiry}) async {
+    tester.view.physicalSize = const Size(1100, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    sent = [];
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          adjustStockProvider.overrideWithValue((input) async {
+            sent.add(input);
+            return AdjustStockResult(
+              previousQuantity: 0,
+              newQuantity: input.newQuantity,
+              delta: input.newQuantity,
+              invoiceType: 'Purchase',
+            );
+          }),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Directionality(
+            textDirection: TextDirection.rtl,
+            child: Builder(
+              builder: (context) => Scaffold(
+                body: Center(
+                  child: ElevatedButton(
+                    onPressed: () => showAdjustStockDialog(
+                      context,
+                      medicineId: 'm1',
+                      medicineName: 'بانادول 500 ملغ',
+                      warehouseId: 'w1',
+                      warehouseName: 'المستودع الرئيسي',
+                      expiryDate: expiry,
+                      currentQuantity: 5,
+                    ),
+                    child: const Text('افتح'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('افتح'));
+    await tester.pumpAndSettle();
+  }
+
+  Future<void> confirm(WidgetTester tester) async {
+    await tester.tap(find.text('تسوية'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('إصدار الفواتير'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('يفتح على دفعةٍ واحدة، وتاريخُها قابلٌ للتغيير', (tester) async {
+    await openDialog(tester, expiry: DateTime(2027, 5));
+
+    expect(find.text('إضافة دفعة بتاريخ آخر'), findsOneWidget);
+    // حقلُ تاريخ الصلاحية حاضرٌ في السطر، لا الكميةُ وحدها.
+    expect(find.byType(AppDatePicker), findsOneWidget);
+    // سطرٌ وحيد لا يُحذف.
+    final close = tester.widget<IconButton>(
+      find.widgetWithIcon(IconButton, Icons.close),
+    );
+    expect(close.onPressed, isNull);
+  });
+
+  testWidgets('كميتان بتاريخين ⇒ تسويتان مستقلّتان', (tester) async {
+    await openDialog(tester, expiry: DateTime(2027, 5));
+
+    // السطرُ الأوّل: من 5 إلى 8.
+    await tester.enterText(find.byType(TextField).first, '8');
+    await tester.pump();
+
+    await tester.tap(find.text('إضافة دفعة بتاريخ آخر'));
+    await tester.pumpAndSettle();
+    expect(find.byType(AppDatePicker), findsNWidgets(2));
+
+    // السطرُ الثاني: دفعةٌ جديدة بلا تاريخ، كميتُها 3.
+    await tester.enterText(find.byType(TextField).at(1), '3');
+    await tester.pump();
+
+    await confirm(tester);
+
+    expect(sent.length, 2, reason: 'سطرٌ لكلّ دفعة');
+    expect(sent[0].newQuantity, 8);
+    expect(sent[0].expiryDate, DateTime(2027, 5));
+    expect(sent[1].newQuantity, 3);
+    expect(sent[1].expiryDate, isNull);
+  });
+
+  testWidgets('سطرٌ جديد بصفرٍ لا يُرسَل، والمفتوحُ بكميته لا يُرسَل',
+      (tester) async {
+    await openDialog(tester, expiry: DateTime(2027, 5));
+
+    await tester.enterText(find.byType(TextField).first, '9');
+    await tester.tap(find.text('إضافة دفعة بتاريخ آخر'));
+    await tester.pumpAndSettle();
+    // السطرُ الثاني يبقى صفراً — دفعةٌ جديدةٌ لا شيء فيها.
+    await confirm(tester);
+
+    expect(sent.length, 1);
+    expect(sent.single.newQuantity, 9);
+  });
+
+  testWidgets('تاريخان متكرّران يُمنعان قبل الإرسال', (tester) async {
+    await openDialog(tester, expiry: null);
+
+    await tester.enterText(find.byType(TextField).first, '8');
+    await tester.tap(find.text('إضافة دفعة بتاريخ آخر'));
+    await tester.pumpAndSettle();
+    // كلاهما بلا تاريخ ⇒ الدفعةُ نفسُها.
+    await tester.enterText(find.byType(TextField).at(1), '3');
+    await tester.tap(find.text('تسوية'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('مكرَّر'), findsOneWidget);
+    expect(sent, isEmpty, reason: 'لا يُرسَل شيءٌ ما دام السطران يتنازعان');
+  });
+
+  testWidgets('لا تغيير ⇒ لا تسوية', (tester) async {
+    await openDialog(tester, expiry: DateTime(2027, 5));
+
+    await tester.tap(find.text('تسوية'));
+    await tester.pumpAndSettle();
+
+    expect(find.textContaining('لا شيء تغيّر'), findsOneWidget);
+    expect(sent, isEmpty);
+  });
+}

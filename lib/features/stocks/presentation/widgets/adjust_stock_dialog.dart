@@ -8,12 +8,18 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_text_field.dart';
 
-/// حوار تسوية جرد دفعة واحدة — يضبط الكمية المتوفّرة إلى العدد الفعليّ.
-/// الفرق (+/-) يُصدِر فاتورة **حقيقية** بالخادم (شراء عند الزيادة، بيع عند
-/// النقص) تُنشئ قيدها المحاسبي كأي فاتورة عادية — فتُنبَّه الواجهة بذلك
-/// صراحةً قبل التأكيد، بنوع الفاتورة والكمية بالضبط.
+/// حوار تسوية جرد — يضبط كميةَ دفعةٍ أو أكثر إلى العدد الفعليّ.
+///
+/// **التسويةُ تُجرى على دفعاتٍ لا على دواء.** يُفتح الحوارُ على الدفعة التي
+/// نُقرت، وتاريخُ صلاحيتها **قابلٌ للتغيير**، ويُضاف تحته ما شئتَ من دفعاتٍ
+/// أخرى — لكلّ واحدةٍ كميتُها وتاريخُها. فجردٌ يجد ثلاث علبٍ بصلاحية ٢٠٢٧/٥
+/// وعلبتين بـ٢٠٢٨/١ يُسجَّل كما وُجد، لا رقماً واحداً يُلصَق بتاريخٍ واحد.
+///
+/// وكلُّ سطرٍ يُصدِر فاتورتَه الحقيقية بالخادم (شراءٌ عند الزيادة، بيعٌ عند
+/// النقص) كأيّ فاتورةٍ عادية — فيُعرض ما سيحدث سطراً سطراً قبل التأكيد.
 Future<bool> showAdjustStockDialog(
   BuildContext context, {
   required String medicineId,
@@ -58,84 +64,149 @@ class _AdjustStockDialog extends ConsumerStatefulWidget {
   ConsumerState<_AdjustStockDialog> createState() => _AdjustStockDialogState();
 }
 
+/// سطرٌ في الحوار: كميةٌ وتاريخُ صلاحيتها.
+class _BatchDraft {
+  _BatchDraft({required this.quantity, this.expiry, this.known});
+
+  final TextEditingController quantity;
+  DateTime? expiry;
+
+  /// الكميةُ المعروفة لهذه الدفعة قبل التسوية — تُعرف للدفعة المفتوحة وحدها،
+  /// وتُجهَل لكلّ تاريخٍ يُضاف بعدها (الخادم هو من يحسب فرقَها).
+  final double? known;
+
+  void dispose() => quantity.dispose();
+}
+
 class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
-  late final TextEditingController _qty =
-      TextEditingController(text: Formatters.number(widget.currentQuantity));
+  late final List<_BatchDraft> _batches = [
+    _BatchDraft(
+      quantity:
+          TextEditingController(text: Formatters.number(widget.currentQuantity)),
+      expiry: widget.expiryDate,
+      known: widget.currentQuantity,
+    ),
+  ];
+
   final _note = TextEditingController();
   bool _saving = false;
-  String? _qtyError;
+  String? _error;
 
   @override
   void dispose() {
-    _qty.dispose();
+    for (final b in _batches) {
+      b.dispose();
+    }
     _note.dispose();
     super.dispose();
   }
 
-  double? get _parsedQty {
-    final v = double.tryParse(_qty.text.trim().replaceAll(',', ''));
+  static double? _parse(String raw) {
+    final v = double.tryParse(raw.trim().replaceAll(',', ''));
     if (v == null || v < 0) return null;
     return v;
   }
 
-  double get _delta => (_parsedQty ?? widget.currentQuantity) - widget.currentQuantity;
+  /// مفتاحُ الدفعة: الشهرُ والسنة، فتاريخان في الشهر نفسه دفعةٌ واحدة عند
+  /// الخادم — وسطران عليهما في الحوار يتنازعان كميتَها.
+  static String _key(DateTime? d) =>
+      d == null ? '' : '${d.year}-${d.month.toString().padLeft(2, '0')}';
+
+  void _add() {
+    setState(() {
+      _error = null;
+      _batches.add(_BatchDraft(quantity: TextEditingController(text: '0')));
+    });
+  }
+
+  void _remove(int index) {
+    setState(() {
+      _error = null;
+      _batches.removeAt(index).dispose();
+    });
+  }
+
+  /// ما سيُرسَل فعلاً: أسطرٌ صالحةٌ تُغيّر شيئاً. يُرجع `null` مع ضبط [_error]
+  /// حين لا يصحّ الإرسال.
+  List<_BatchDraft>? _pending() {
+    final seen = <String>{};
+    final pending = <_BatchDraft>[];
+
+    for (final b in _batches) {
+      final qty = _parse(b.quantity.text);
+      if (qty == null) {
+        _error = 'أدخل كميةً صحيحة (صفر أو أكبر) في كلّ سطر';
+        return null;
+      }
+      if (!seen.add(_key(b.expiry))) {
+        _error = 'تاريخُ صلاحيةٍ مكرَّر — ادمج كميتَيه في سطرٍ واحد';
+        return null;
+      }
+      // دفعةٌ جديدةٌ بصفر لا شيء فيها تُسوّى؛ والمفتوحةُ بكميتها نفسِها كذلك.
+      if (b.known == null && qty == 0) continue;
+      if (b.known != null && qty == b.known) continue;
+      pending.add(b);
+    }
+
+    if (pending.isEmpty) {
+      _error = 'لا شيء تغيّر — لا داعي للتسوية';
+      return null;
+    }
+    return pending;
+  }
 
   Future<void> _submit() async {
-    final newQty = _parsedQty;
-    if (newQty == null) {
-      setState(() => _qtyError = 'أدخل كميةً صحيحة (صفر أو أكبر)');
-      return;
-    }
-    if (newQty == widget.currentQuantity) {
-      setState(() => _qtyError = 'الكمية لم تتغيّر — لا داعي للتسوية');
+    setState(() => _error = null);
+    final pending = _pending();
+    if (pending == null) {
+      setState(() {});
       return;
     }
 
-    final delta = newQty - widget.currentQuantity;
-    final up = delta > 0;
     final confirmed = await showConfirmationDialog(
       context,
       title: 'تأكيد التسوية',
-      message: up
-          ? 'سيصدر هذا فاتورة شراء بكمية ${Formatters.number(delta)} '
-              '(دخول للمخزون) — هل تريد المتابعة؟'
-          : 'سيصدر هذا فاتورة بيع بكمية ${Formatters.number(delta.abs())} '
-              '(خروج من المخزون) — هل تريد المتابعة؟',
-      confirmLabel: 'إصدار الفاتورة',
-      icon: up ? Icons.shopping_cart_outlined : Icons.point_of_sale_outlined,
+      message: [
+        'ستُضبط كميةُ كلّ دفعةٍ إلى الرقم المكتوب، والفرقُ يُصدِر فاتورةً '
+            'حقيقية (شراءً عند الزيادة، بيعاً عند النقص):',
+        '',
+        for (final b in pending) '• ${_lineLabel(b)}',
+      ].join('\n'),
+      confirmLabel: 'إصدار الفواتير',
+      icon: Icons.fact_check_outlined,
     );
     if (!confirmed || !mounted) return;
 
-    setState(() {
-      _saving = true;
-      _qtyError = null;
-    });
+    setState(() => _saving = true);
 
     try {
       final adjust = ref.read(adjustStockProvider);
-      final result = await adjust(AdjustStockInput(
-        medicineId: widget.medicineId,
-        warehouseId: widget.warehouseId,
-        expiryDate: widget.expiryDate,
-        newQuantity: newQty,
-        note: _note.text.trim().isEmpty ? null : _note.text.trim(),
-      ));
+      final note = _note.text.trim();
+      var issued = 0;
+      var moved = 0.0;
+
+      // سطراً سطراً لا دفعةً واحدة: لكلّ دفعةٍ فاتورتُها عند الخادم، وفشلُ
+      // الثانية لا يُلغي الأولى — فيُقال ما تمّ لا «فشلت التسوية».
+      for (final b in pending) {
+        final result = await adjust(AdjustStockInput(
+          medicineId: widget.medicineId,
+          warehouseId: widget.warehouseId,
+          expiryDate: b.expiry,
+          newQuantity: _parse(b.quantity.text)!,
+          note: note.isEmpty ? null : note,
+        ));
+        if (result.delta != 0) issued++;
+        moved += result.delta.abs();
+      }
 
       if (!mounted) return;
       Navigator.of(context).pop(true);
-      final invoiceLabel = result.isPurchaseInvoice
-          ? 'فاتورة شراء'
-          : result.isSaleInvoice
-              ? 'فاتورة بيع'
-              : null;
       AppSnackbar.success(
         context,
-        invoiceLabel == null
-            ? '${up ? 'إدخال' : 'إخراج'} تسوية بمقدار '
-                '${Formatters.number(result.delta.abs())} — الكمية الآن '
-                '${Formatters.number(result.newQuantity)}'
-            : 'صدرت $invoiceLabel بكمية ${Formatters.number(result.delta.abs())} '
-                '— الكمية الآن ${Formatters.number(result.newQuantity)}',
+        issued == 0
+            ? 'لم يتغيّر شيء'
+            : '${arabicInvoices(issued)} بمجموع '
+                '${Formatters.number(moved)} وحدة',
       );
     } catch (error) {
       if (!mounted) return;
@@ -144,10 +215,21 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
     }
   }
 
+  String _lineLabel(_BatchDraft b) {
+    final qty = _parse(b.quantity.text) ?? 0;
+    final date = b.expiry == null
+        ? 'بلا تاريخ صلاحية'
+        : 'صلاحية ${Formatters.expiry(b.expiry!)}';
+    if (b.known == null) return '$date ← ${Formatters.number(qty)}';
+    final delta = qty - b.known!;
+    final sign = delta > 0 ? '+' : '−';
+    return '$date: ${Formatters.number(b.known!)} ← '
+        '${Formatters.number(qty)} ($sign${Formatters.number(delta.abs())})';
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final delta = _delta;
 
     return AlertDialog(
       title: Row(
@@ -155,41 +237,61 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
           Icon(Icons.fact_check_outlined, color: theme.colorScheme.primary),
           const SizedBox(width: AppSpacing.sm),
           const Expanded(
-            child: Text('تسوية جرد',
-                style: TextStyle(fontWeight: FontWeight.w600)),
+            child: Text(
+              'تسوية جرد',
+              style: TextStyle(fontWeight: FontWeight.w600),
+            ),
           ),
         ],
       ),
       content: SizedBox(
-        width: 380,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _BatchSummary(
-              medicineName: widget.medicineName,
-              warehouseName: widget.warehouseName,
-              expiryDate: widget.expiryDate,
-              currentQuantity: widget.currentQuantity,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppTextField(
-              controller: _qty,
-              label: 'الكمية الفعلية بعد الجرد',
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              errorText: _qtyError,
-              onChanged: (_) {
-                if (_qtyError != null) setState(() => _qtyError = null);
-                setState(() {}); // يحدّث سطر الفرق فوراً
-              },
-            ),
-            if (delta != 0) ...[
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _BatchSummary(
+                medicineName: widget.medicineName,
+                warehouseName: widget.warehouseName,
+                expiryDate: widget.expiryDate,
+                currentQuantity: widget.currentQuantity,
+              ),
+              const SizedBox(height: AppSpacing.md),
+              for (var i = 0; i < _batches.length; i++) ...[
+                if (i > 0) const SizedBox(height: AppSpacing.sm),
+                _BatchRow(
+                  draft: _batches[i],
+                  enabled: !_saving,
+                  // سطرٌ وحيد لا يُحذف: الحوارُ بلا أسطرٍ لا معنى له.
+                  onRemove: _batches.length > 1 && !_saving
+                      ? () => _remove(i)
+                      : null,
+                  onChanged: () => setState(() => _error = null),
+                ),
+              ],
               const SizedBox(height: AppSpacing.xs),
-              _DeltaLine(delta: delta),
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  onPressed: _saving ? null : _add,
+                  icon: const Icon(Icons.add, size: 18),
+                  label: const Text('إضافة دفعة بتاريخ آخر'),
+                ),
+              ),
+              if (_error != null)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                  child: Text(
+                    _error!,
+                    style: theme.textTheme.bodySmall
+                        ?.copyWith(color: theme.colorScheme.error),
+                  ),
+                ),
+              const SizedBox(height: AppSpacing.sm),
+              AppTextField(controller: _note, label: AppStrings.notes),
             ],
-            const SizedBox(height: AppSpacing.sm),
-            AppTextField(controller: _note, label: AppStrings.notes),
-          ],
+          ),
         ),
       ),
       actions: [
@@ -206,6 +308,100 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
                   child: CircularProgressIndicator(strokeWidth: 2),
                 )
               : const Text('تسوية'),
+        ),
+      ],
+    );
+  }
+}
+
+/// «صدرت فاتورةٌ» / «فاتورتان» / «٣ فواتير» — التمييزُ العربيّ على حاله.
+String arabicInvoices(int n) {
+  if (n == 1) return 'صدرت فاتورة واحدة';
+  if (n == 2) return 'صدرت فاتورتان';
+  if (n <= 10) return 'صدرت $n فواتير';
+  return 'صدرت $n فاتورة';
+}
+
+/// سطرُ دفعة: كميةٌ بزرّي زيادةٍ ونقصان، وتاريخُ صلاحيةٍ اختياريّ.
+class _BatchRow extends StatelessWidget {
+  const _BatchRow({
+    required this.draft,
+    required this.enabled,
+    required this.onChanged,
+    this.onRemove,
+  });
+
+  final _BatchDraft draft;
+  final bool enabled;
+  final VoidCallback onChanged;
+  final VoidCallback? onRemove;
+
+  void _step(int by) {
+    final current =
+        double.tryParse(draft.quantity.text.trim().replaceAll(',', '')) ?? 0;
+    final next = current + by;
+    draft.quantity.text = Formatters.number(next < 0 ? 0 : next);
+    onChanged();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        IconButton.filledTonal(
+          icon: const Icon(Icons.remove),
+          iconSize: AppSizes.iconSm,
+          onPressed: enabled ? () => _step(-1) : null,
+        ),
+        SizedBox(
+          width: 90,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+            child: TextField(
+              controller: draft.quantity,
+              enabled: enabled,
+              textAlign: TextAlign.center,
+              keyboardType:
+                  const TextInputType.numberWithOptions(decimal: true),
+              style: theme.textTheme.titleMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
+              decoration: const InputDecoration(
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+              onChanged: (_) => onChanged(),
+            ),
+          ),
+        ),
+        IconButton.filledTonal(
+          icon: const Icon(Icons.add),
+          iconSize: AppSizes.iconSm,
+          onPressed: enabled ? () => _step(1) : null,
+        ),
+        const SizedBox(width: AppSpacing.sm),
+        Expanded(
+          child: AppDatePicker.expiry(
+            value: draft.expiry,
+            label: 'تاريخ الصلاحية (اختياري)',
+            hint: 'بلا تاريخ',
+            enabled: enabled,
+            onChanged: (value) {
+              draft.expiry = value;
+              onChanged();
+            },
+            onCleared: () {
+              draft.expiry = null;
+              onChanged();
+            },
+          ),
+        ),
+        IconButton(
+          icon: const Icon(Icons.close),
+          iconSize: AppSizes.iconSm,
+          tooltip: 'حذف السطر',
+          color: theme.colorScheme.error,
+          onPressed: onRemove,
         ),
       ],
     );
@@ -237,9 +433,11 @@ class _BatchSummary extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(medicineName,
-              style: theme.textTheme.bodyLarge
-                  ?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            medicineName,
+            style:
+                theme.textTheme.bodyLarge?.copyWith(fontWeight: FontWeight.w600),
+          ),
           const SizedBox(height: 4),
           Text(
             [
@@ -251,39 +449,13 @@ class _BatchSummary extends StatelessWidget {
             style: theme.textTheme.bodySmall,
           ),
           const SizedBox(height: 4),
-          Text('الكمية الحالية: ${Formatters.number(currentQuantity)}',
-              style: theme.textTheme.bodySmall
-                  ?.copyWith(fontWeight: FontWeight.w600)),
+          Text(
+            'الكمية الحالية: ${Formatters.number(currentQuantity)}',
+            style:
+                theme.textTheme.bodySmall?.copyWith(fontWeight: FontWeight.w600),
+          ),
         ],
       ),
-    );
-  }
-}
-
-class _DeltaLine extends StatelessWidget {
-  const _DeltaLine({required this.delta});
-
-  final double delta;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final up = delta > 0;
-    final color = up ? Colors.green.shade700 : theme.colorScheme.error;
-    return Row(
-      children: [
-        Icon(up ? Icons.arrow_upward : Icons.arrow_downward,
-            size: 14, color: color),
-        const SizedBox(width: 4),
-        Expanded(
-          child: Text(
-            up
-                ? 'سطر إدخال بمقدار ${Formatters.number(delta)}'
-                : 'سطر إخراج بمقدار ${Formatters.number(delta.abs())}',
-            style: theme.textTheme.labelSmall?.copyWith(color: color),
-          ),
-        ),
-      ],
     );
   }
 }
