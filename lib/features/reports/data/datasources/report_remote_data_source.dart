@@ -1,5 +1,20 @@
+import 'dart:convert';
+
+import 'package:flutter/foundation.dart' show compute;
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/api_endpoints.dart';
+
+/// مُحلِّلٌ عُلويّ (صالحٌ للعزلة) لردود التقارير الطويلة — يعمل داخل `compute`
+/// ففكُّ حمولةِ شهرِ فواتيرَ يجري **خارج عزلة الواجهة**، لا يُجمِّد الشاشة.
+///
+/// يقبل غلافَ `ApiResult` أو قائمةً عاريةً، كما في `parseCatalogList`.
+List<Map<String, dynamic>> parseReportList(String body) {
+  if (body.isEmpty) return const [];
+  final decoded = jsonDecode(body);
+  final data = decoded is Map<String, dynamic> ? decoded['data'] : decoded;
+  final list = (data as List?) ?? const [];
+  return list.whereType<Map<String, dynamic>>().toList();
+}
 
 class ReportRemoteDataSource {
   const ReportRemoteDataSource(this._api);
@@ -35,28 +50,27 @@ class ReportRemoteDataSource {
 
   /// Sales tree-grid for a period (bare JSON array of invoices, each with its
   /// line items + profit). All filters optional.
+  /// فواتيرُ الفترة بأسطرها — **تُفكّ خارج عزلة الواجهة**: شهرٌ من البيع
+  /// حمولتُه مئاتُ الفواتير بأسطرها، وفكُّها على عزلة الواجهة يُسقط إطارات.
   Future<List<Map<String, dynamic>>> salesGrid(
       String from, String to) async {
-    final data = await _api.get(
+    final body = await _api.getRaw(
       ApiEndpoints.salesGrid,
       queryParameters: {'from': from, 'to': to},
     );
-    return (data as List)
-        .map((e) => (e as Map).cast<String, dynamic>())
-        .toList();
+    return compute(parseReportList, body);
   }
 
   /// Purchases tree-grid for a period (bare JSON array of invoices, each with
   /// its line items). All filters optional.
+  /// فواتيرُ المشتريات بأسطرها — تُفكّ خارج عزلة الواجهة كمثيلتها في المبيعات.
   Future<List<Map<String, dynamic>>> purchasesGrid(
       String from, String to) async {
-    final data = await _api.get(
+    final body = await _api.getRaw(
       ApiEndpoints.purchasesGrid,
       queryParameters: {'from': from, 'to': to},
     );
-    return (data as List)
-        .map((e) => (e as Map).cast<String, dynamic>())
-        .toList();
+    return compute(parseReportList, body);
   }
 
   Future<Map<String, dynamic>> expiryReport(int daysWindow) async {

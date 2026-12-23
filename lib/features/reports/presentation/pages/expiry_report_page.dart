@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/reports/domain/entities/expiry_report.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
-import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_bar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -14,10 +17,10 @@ import 'package:trina_grid/trina_grid.dart';
 
 enum _ExpiryView { all, soon, expired }
 
-/// Batch-level expiry report — the project-standard grid: clickable stat chips
-/// (الكل / قريبة الانتهاء / منتهية) filter the rows, a menu chip picks the
-/// warning window, and the batches render as one sortable/filterable grid with
-/// colored status + days-left.
+/// تقرير الصلاحية — **بطاقاتٌ مقسومةٌ بالحالة** افتراضاً، وجدولٌ لمن يريده.
+///
+/// «منتهية» أوّلاً ثمّ «قريبة الانتهاء»: ترتيبُ الإلحاح لا ترتيبُ الأبجدية.
+/// وشرائحُ الحالة فوقها تُصفّي المعروض، ونافذةُ التنبيه تُختار من قائمة.
 class ExpiryReportPage extends ConsumerStatefulWidget {
   const ExpiryReportPage({super.key});
 
@@ -46,16 +49,14 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
   Widget build(BuildContext context) {
     final async = ref.watch(expiryReportProvider(_window));
 
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text(AppStrings.expiryReport),
-        actions: [
+    return ReportScaffold(
+      title: AppStrings.expiryReport,
+      showViewSwitch: true,
+      actions: [
+        if (ref.watch(reportViewProvider) == ReportViewMode.table)
           AppGridColumnsButton(managerGetter: () => _gridManager),
-          AppRefreshButton(
-            onRefresh: () => ref.refresh(expiryReportProvider(_window).future),
-          ),
-        ],
-      ),
+      ],
+      onRefresh: () => ref.refresh(expiryReportProvider(_window).future),
       body: async.when(
         loading: () => const LoadingState(),
         error: (e, _) => ErrorState.fromError(
@@ -78,53 +79,69 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
     };
     final expiredIds = r.expired.map(identityHashCode).toSet();
 
+    final filters = FilterBar(
+      children: [
+        AppMenuChip<int>(
+          icon: Icons.filter_list,
+          tooltip: AppStrings.expiryWindow,
+          label: '${AppStrings.expiryWindow}: ${_windowLabel(_window)}',
+          items: [
+            for (final w in _windows)
+              PopupMenuItem(value: w, child: Text(_windowLabel(w))),
+          ],
+          onSelected: (w) => setState(() => _window = w),
+        ),
+      ],
+    );
+
+    final stats = StatChipsBar(chips: [
+      StatChip(
+        label: AppStrings.windowAll,
+        value: Formatters.integer(r.expiringSoon.length + r.expired.length),
+        icon: Icons.list_alt_rounded,
+        selected: _view == _ExpiryView.all,
+        onTap: () => setState(() => _view = _ExpiryView.all),
+      ),
+      StatChip(
+        label: AppStrings.expiringSoonTab,
+        value: Formatters.integer(r.expiringSoon.length),
+        icon: Icons.schedule_outlined,
+        color: soonColor,
+        selected: _view == _ExpiryView.soon,
+        onTap: () => setState(() => _view = _ExpiryView.soon),
+      ),
+      StatChip(
+        label: AppStrings.expiredTab,
+        value: Formatters.integer(r.expired.length),
+        icon: Icons.event_busy_outlined,
+        color: expiredColor,
+        selected: _view == _ExpiryView.expired,
+        onTap: () => setState(() => _view = _ExpiryView.expired),
+      ),
+    ]);
+
+    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+      return _cards(
+        context,
+        r,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [filters, const SizedBox(height: AppSpacing.sm), stats],
+        ),
+        soonColor: soonColor,
+        expiredColor: expiredColor,
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // شرائح الحالة القابلة للنقر (تفلتر العرض) + نافذة التنبيه.
-          FilterBar(
-            children: [
-              AppMenuChip<int>(
-                icon: Icons.filter_list,
-                tooltip: AppStrings.expiryWindow,
-                label: '${AppStrings.expiryWindow}: ${_windowLabel(_window)}',
-                items: [
-                  for (final w in _windows)
-                    PopupMenuItem(value: w, child: Text(_windowLabel(w))),
-                ],
-                onSelected: (w) => setState(() => _window = w),
-              ),
-            ],
-          ),
+          filters,
           const SizedBox(height: AppSpacing.sm),
-          StatChipsBar(chips: [
-            StatChip(
-              label: AppStrings.windowAll,
-              value: Formatters.integer(
-                  r.expiringSoon.length + r.expired.length),
-              icon: Icons.list_alt_rounded,
-              selected: _view == _ExpiryView.all,
-              onTap: () => setState(() => _view = _ExpiryView.all),
-            ),
-            StatChip(
-              label: AppStrings.expiringSoonTab,
-              value: Formatters.integer(r.expiringSoon.length),
-              icon: Icons.schedule_outlined,
-              color: soonColor,
-              selected: _view == _ExpiryView.soon,
-              onTap: () => setState(() => _view = _ExpiryView.soon),
-            ),
-            StatChip(
-              label: AppStrings.expiredTab,
-              value: Formatters.integer(r.expired.length),
-              icon: Icons.event_busy_outlined,
-              color: expiredColor,
-              selected: _view == _ExpiryView.expired,
-              onTap: () => setState(() => _view = _ExpiryView.expired),
-            ),
-          ]),
+          stats,
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: rows.isEmpty
@@ -163,6 +180,116 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
         ],
       ),
     );
+  }
+
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    BuildContext context,
+    ExpiryReport r, {
+    required Widget header,
+    required Color soonColor,
+    required Color expiredColor,
+  }) {
+    final showExpired = _view != _ExpiryView.soon && r.expired.isNotEmpty;
+    final showSoon = _view != _ExpiryView.expired && r.expiringSoon.isNotEmpty;
+
+    if (!showExpired && !showSoon) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.all(AppSpacing.lg),
+            child: header,
+          ),
+          Expanded(
+            child: EmptyState(
+              icon: Icons.event_busy_outlined,
+              message: _view == _ExpiryView.expired
+                  ? AppStrings.noExpired
+                  : AppStrings.noExpiringSoon,
+            ),
+          ),
+        ],
+      );
+    }
+
+    String qtyOf(List<ExpiryBatch> batches) {
+      final qty = batches.fold<double>(0, (s, b) => s + b.quantityAvailable);
+      final count = arabicCount(batches.length, 'دفعة واحدة', 'دفعتان', 'دفعات');
+      return '$count · ${Formatters.qty(qty)} ${AppStrings.qtyLabel}';
+    }
+
+    return ReportCardList<ExpiryBatch>(
+      header: header,
+      groups: [
+        // المنتهيةُ أوّلاً: بضاعةٌ لا تُباع وتُكلّف مالاً، والقريبةُ بعدها.
+        if (showExpired)
+          ReportGroup<ExpiryBatch>(
+            label: AppStrings.expiredTab,
+            summary: qtyOf(r.expired),
+            color: expiredColor,
+            items: r.expired,
+          ),
+        if (showSoon)
+          ReportGroup<ExpiryBatch>(
+            label: AppStrings.expiringSoonTab,
+            summary: qtyOf(r.expiringSoon),
+            color: soonColor,
+            items: r.expiringSoon,
+          ),
+      ],
+      cardBuilder: (context, b) => _batchCard(
+        context,
+        b,
+        soonColor: soonColor,
+        expiredColor: expiredColor,
+      ),
+    );
+  }
+
+  Widget _batchCard(
+    BuildContext context,
+    ExpiryBatch b, {
+    required Color soonColor,
+    required Color expiredColor,
+  }) {
+    final expired = b.daysLeft < 0;
+    final color = expired ? expiredColor : soonColor;
+
+    return ReportCard(
+      key: ValueKey(b.stockId),
+      icon: expired ? Icons.event_busy_outlined : Icons.schedule_outlined,
+      title: b.brandName,
+      subtitle: b.warehouseName.isEmpty ? null : b.warehouseName,
+      trailing: _ymd(b.expiryDate),
+      accent: color,
+      badge: ReportCardBadge(
+        expired ? AppStrings.expiredTab : AppStrings.expiringSoonTab,
+        color: color,
+      ),
+      metrics: [
+        ReportMetric(
+          AppStrings.qtyLabel,
+          Formatters.qty(b.quantityAvailable),
+          strong: true,
+        ),
+        ReportMetric(
+          AppStrings.daysLeftColumn,
+          expired
+              ? 'منذ ${-b.daysLeft} ${AppStrings.daysUnit}'
+              : '${b.daysLeft} ${AppStrings.daysUnit}',
+          color: color,
+        ),
+        ReportMetric(AppStrings.expiryColumn, _ymd(b.expiryDate)),
+      ],
+    );
+  }
+
+  static String _ymd(DateTime d) {
+    final l = d.toLocal();
+    return '${l.year}-${l.month.toString().padLeft(2, '0')}-'
+        '${l.day.toString().padLeft(2, '0')}';
   }
 
   List<TrinaColumn> _columns(Color soonColor, Color expiredColor) {

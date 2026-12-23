@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/providers/core_providers.dart';
 import 'package:saydaliati/features/reports/data/datasources/report_remote_data_source.dart';
@@ -14,6 +16,21 @@ import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
 import 'package:saydaliati/features/reports/domain/repositories/report_repository.dart';
 
 part 'report_providers.g.dart';
+
+/// يُبقي نتيجةَ تقريرٍ حيّةً بعد مغادرة شاشته — فالعودةُ إليها، أو التنقّلُ
+/// بين الفترات ثمّ الرجوع، يُقرأ من الذاكرة لا من الشبكة.
+///
+/// **ومدّةٌ محدودة لا أبدية.** تقريرُ فترةٍ ماضية لا يتغيّر، لكنّ «اليوم»
+/// يتغيّر مع كلّ فاتورة؛ فالإبقاءُ بلا مهلة يجعل الصيدليّ يرى أرقاماً قديمة
+/// وهو لا يدري. دقيقتان تكفيان للتنقّل بين الشاشات، ولا تُعمّر خطأً.
+///
+/// وزرُّ التحديث يتجاوز هذا كلَّه (`ref.refresh`) فالعودةُ إلى الخادم تبقى
+/// بيد المستخدم متى شاء.
+void _cacheBriefly(Ref ref) {
+  final link = ref.keepAlive();
+  final timer = Timer(const Duration(minutes: 2), link.close);
+  ref.onDispose(timer.cancel);
+}
 
 @riverpod
 ReportRemoteDataSource reportRemoteDataSource(Ref ref) =>
@@ -44,6 +61,7 @@ Future<SalesSummary> salesSummary(Ref ref, String startIso, String endIso) async
 @riverpod
 Future<List<SalesGridInvoice>> salesGrid(
     Ref ref, String startIso, String endIso) async {
+  _cacheBriefly(ref);
   final result =
       await ref.watch(reportRepositoryProvider).getSalesGrid(startIso, endIso);
   return result.fold((rows) => rows, (failure) => throw failure);
@@ -53,6 +71,7 @@ Future<List<SalesGridInvoice>> salesGrid(
 @riverpod
 Future<List<PurchasesGridInvoice>> purchasesGrid(
     Ref ref, String startIso, String endIso) async {
+  _cacheBriefly(ref);
   final result = await ref
       .watch(reportRepositoryProvider)
       .getPurchasesGrid(startIso, endIso);
@@ -63,6 +82,7 @@ Future<List<PurchasesGridInvoice>> purchasesGrid(
 @riverpod
 Future<ProfitReport> profitReport(
     Ref ref, String startIso, String endIso, String? currencyId) async {
+  _cacheBriefly(ref);
   final result = await ref
       .watch(reportRepositoryProvider)
       .getProfitReport(startIso, endIso, currencyId);
@@ -72,6 +92,7 @@ Future<ProfitReport> profitReport(
 /// Batch-level expiry report for a warning window (days). Online.
 @riverpod
 Future<ExpiryReport> expiryReport(Ref ref, int daysWindow) async {
+  _cacheBriefly(ref);
   final result =
       await ref.watch(reportRepositoryProvider).getExpiryReport(daysWindow);
   return result.fold((report) => report, (failure) => throw failure);
@@ -90,6 +111,7 @@ Future<PurchasesSummary> purchasesSummary(
 /// Inventory report (stock value, quantities, low-stock). Online.
 @riverpod
 Future<InventoryReport> inventoryReport(Ref ref) async {
+  _cacheBriefly(ref);
   final result = await ref.watch(reportRepositoryProvider).getInventoryReport();
   return result.fold((report) => report, (failure) => throw failure);
 }
@@ -97,6 +119,7 @@ Future<InventoryReport> inventoryReport(Ref ref) async {
 /// Stocktake: all medicines with per-unit cost/sale prices. Online.
 @riverpod
 Future<Stocktake> stocktake(Ref ref) async {
+  _cacheBriefly(ref);
   final result = await ref.watch(reportRepositoryProvider).getStocktake();
   return result.fold((report) => report, (failure) => throw failure);
 }

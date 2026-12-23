@@ -10,7 +10,11 @@ import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_p
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
 import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/sales/presentation/providers/sales_provider.dart';
 import 'package:saydaliati/features/stocks/presentation/widgets/adjust_stock_dialog.dart';
@@ -22,10 +26,13 @@ import 'package:saydaliati/shared/widgets/permission_gate.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
-/// Inventory report — the project-standard tree grid: a stat-chips strip
-/// (stock value / in-stock / low-stock) + a currency menu chip, over a tree
-/// grid (medicine → its expiry batches, only when it has more than one).
-/// Low-stock rows tinted orange; near/past-expiry batch rows tinted too.
+/// تقرير المخزون — **بطاقاتٌ مقسومةٌ بالحالة** افتراضاً، وجدولٌ شجريّ لمن
+/// يريد الأعمدة (مبدّل العرض في شريط الشاشة).
+///
+/// والتقسيمُ هنا ليس بالأيام (لا تاريخَ لصنفٍ في المخزون) بل بما يُطلب منه
+/// فعلاً: **«مخزون منخفض» أوّلاً** ثمّ «متوفّر» — فالشاشةُ تفتح على ما يحتاج
+/// قراراً لا على أوّل اسمٍ أبجدياً. وتفصيلُ البطاقة دفعاتُ الصنف بتواريخ
+/// صلاحيتها.
 class InventoryReportPage extends ConsumerStatefulWidget {
   const InventoryReportPage({super.key});
 
@@ -67,6 +74,7 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
 
     return ReportScaffold(
       title: AppStrings.inventoryReport,
+      showViewSwitch: true,
       actions: [
         ExcelExportButton(
           onExport: () =>
@@ -94,45 +102,69 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
             );
           }
 
+          final filters = FilterBar(
+            children: [
+              if (currencies.isNotEmpty)
+                AppMenuChip<String>(
+                  icon: Icons.payments_outlined,
+                  tooltip: AppStrings.selectCurrency,
+                  label: code,
+                  items: [
+                    for (final c in currencies)
+                      PopupMenuItem(value: c.id, child: Text(c.code)),
+                  ],
+                  onSelected: (v) => setState(() => _currencyId = v),
+                ),
+            ],
+          );
+
+          final stats = StatChipsBar(chips: [
+            StatChip(
+              label: AppStrings.stockValue,
+              value: Formatters.money(conv(r.totalStockValue), code),
+              icon: Icons.inventory_2_outlined,
+            ),
+            StatChip(
+              label: AppStrings.medicinesInStock,
+              value: Formatters.integer(r.medicinesInStock),
+              icon: Icons.medication_outlined,
+            ),
+            StatChip(
+              label: AppStrings.lowStockCount,
+              value: Formatters.integer(r.lowStockCount),
+              icon: Icons.warning_amber_outlined,
+              color: r.lowStockCount > 0 ? lowColor : null,
+            ),
+          ]);
+
+          if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+            return _cards(
+              context,
+              r,
+              conv: conv,
+              code: code,
+              header: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  filters,
+                  const SizedBox(height: AppSpacing.sm),
+                  stats,
+                ],
+              ),
+              lowColor: lowColor,
+              soonColor: soonColor,
+              expiredColor: expiredColor,
+            );
+          }
+
           return Padding(
             padding: const EdgeInsets.all(AppSpacing.lg),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                FilterBar(
-                  children: [
-                    if (currencies.isNotEmpty)
-                      AppMenuChip<String>(
-                        icon: Icons.payments_outlined,
-                        tooltip: AppStrings.selectCurrency,
-                        label: code,
-                        items: [
-                          for (final c in currencies)
-                            PopupMenuItem(value: c.id, child: Text(c.code)),
-                        ],
-                        onSelected: (v) => setState(() => _currencyId = v),
-                      ),
-                  ],
-                ),
+                filters,
                 const SizedBox(height: AppSpacing.sm),
-                StatChipsBar(chips: [
-                  StatChip(
-                    label: AppStrings.stockValue,
-                    value: Formatters.money(conv(r.totalStockValue), code),
-                    icon: Icons.inventory_2_outlined,
-                  ),
-                  StatChip(
-                    label: AppStrings.medicinesInStock,
-                    value: Formatters.integer(r.medicinesInStock),
-                    icon: Icons.medication_outlined,
-                  ),
-                  StatChip(
-                    label: AppStrings.lowStockCount,
-                    value: Formatters.integer(r.lowStockCount),
-                    icon: Icons.warning_amber_outlined,
-                    color: r.lowStockCount > 0 ? lowColor : null,
-                  ),
-                ]),
+                stats,
                 const SizedBox(height: AppSpacing.md),
                 Expanded(
                   child: AppGrid(
@@ -410,6 +442,153 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
     ref.invalidate(salesListProvider);
     ref.invalidate(purchasesListProvider);
     ref.invalidate(dashboardProvider);
+  }
+
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    BuildContext context,
+    InventoryReport r, {
+    required double Function(double) conv,
+    required String code,
+    required Widget header,
+    required Color lowColor,
+    required Color soonColor,
+    required Color expiredColor,
+  }) {
+    final low = <InventoryItem>[];
+    final rest = <InventoryItem>[];
+    for (final item in r.items) {
+      (item.isLowStock ? low : rest).add(item);
+    }
+
+    String valueOf(List<InventoryItem> items) {
+      final total = items.fold<double>(0, (s, i) => s + i.stockValue);
+      final count = arabicCount(items.length, 'صنف واحد', 'صنفان', 'أصناف');
+      return '${Formatters.money(conv(total), code)} · $count';
+    }
+
+    return ReportCardList<InventoryItem>(
+      header: header,
+      groups: [
+        if (low.isNotEmpty)
+          ReportGroup<InventoryItem>(
+            label: AppStrings.lowStockCount,
+            summary: valueOf(low),
+            color: lowColor,
+            items: low,
+          ),
+        if (rest.isNotEmpty)
+          ReportGroup<InventoryItem>(
+            label: AppStrings.medicinesInStock,
+            summary: valueOf(rest),
+            items: rest,
+          ),
+      ],
+      cardBuilder: (context, item) => _itemCard(
+        context,
+        item,
+        conv: conv,
+        code: code,
+        lowColor: lowColor,
+        soonColor: soonColor,
+        expiredColor: expiredColor,
+      ),
+    );
+  }
+
+  Widget _itemCard(
+    BuildContext context,
+    InventoryItem item, {
+    required double Function(double) conv,
+    required String code,
+    required Color lowColor,
+    required Color soonColor,
+    required Color expiredColor,
+  }) {
+    final theme = Theme.of(context);
+    final batches = item.batches;
+
+    return ReportCard(
+      key: ValueKey(item.medicineId),
+      icon: Icons.medication_outlined,
+      title: item.brandName,
+      subtitle: batches.isEmpty
+          ? null
+          : arabicCount(batches.length, 'دفعة واحدة', 'دفعتان', 'دفعات'),
+      accent: item.isLowStock ? lowColor : null,
+      badge: item.isLowStock
+          ? ReportCardBadge(AppStrings.lowStockCount, color: lowColor)
+          : null,
+      metrics: [
+        ReportMetric(
+          AppStrings.qtyLabel,
+          Formatters.qty(item.quantity),
+          color: item.isLowStock ? lowColor : null,
+          strong: true,
+        ),
+        ReportMetric(
+          AppStrings.stockValue,
+          Formatters.money(conv(item.stockValue), code),
+          color: theme.colorScheme.primary,
+        ),
+        if (item.baseUnitSalePrice != 0)
+          ReportMetric(
+            AppStrings.priceColumn,
+            Formatters.money(conv(item.baseUnitSalePrice), code),
+          ),
+        if (item.baseUnitCost != 0)
+          ReportMetric(
+            AppStrings.costShort,
+            Formatters.money(conv(item.baseUnitCost), code),
+          ),
+      ],
+      expandLabel: 'عرض الدفعات',
+      expandedBuilder: batches.isEmpty
+          ? null
+          : (context) => ReportLineTable(
+                headers: const [AppStrings.qtyLabel, AppStrings.stockValue],
+                lines: [
+                  for (final b in batches)
+                    ReportLine(
+                      title: b.expiryDate == null
+                          ? 'بلا تاريخ صلاحية'
+                          : _ymd(b.expiryDate!),
+                      subtitle: _batchSubtitle(b),
+                      // المنتهيةُ حمراء والقريبةُ برتقالية — اللونُ على السطر
+                      // كلِّه لا على التاريخ وحده، فيُلتقط بلمحة.
+                      color: b.daysLeft == null
+                          ? null
+                          : b.daysLeft! < 0
+                              ? expiredColor
+                              : b.daysLeft! <= 90
+                                  ? soonColor
+                                  : null,
+                      values: [
+                        Formatters.qty(b.quantity),
+                        Formatters.money(conv(b.batchValue), code),
+                      ],
+                    ),
+                ],
+              ),
+    );
+  }
+
+  static String? _batchSubtitle(InventoryBatch b) {
+    final parts = [
+      if (b.warehouseName.isNotEmpty) b.warehouseName,
+      if (b.daysLeft != null)
+        b.daysLeft! < 0
+            ? 'منتهية منذ ${-b.daysLeft!} يوماً'
+            : 'يتبقّى ${b.daysLeft} يوماً',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  static String _ymd(DateTime d) {
+    final l = d.toLocal();
+    return '${l.year}-${l.month.toString().padLeft(2, '0')}-'
+        '${l.day.toString().padLeft(2, '0')}';
   }
 }
 

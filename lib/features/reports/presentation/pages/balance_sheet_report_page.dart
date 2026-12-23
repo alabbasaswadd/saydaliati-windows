@@ -270,13 +270,9 @@ class _BsSection extends StatelessWidget {
     final hasNetIncome = ni != null && ni.abs() > 0.001;
     final isEmpty = flat.isEmpty && !hasNetIncome;
 
+    // الهيئةُ من سمة البطاقات في التطبيق (`cardTheme`) لا من هنا: نصفُ قطرٍ
+    // وحدٌّ يُكتبان في الشاشة يجعلان بطاقاتِ التقارير بأشكالٍ شتّى.
     return Card(
-      elevation: 0,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-            color: theme.extension<AppSemanticColors>()!.border, width: 1.5),
-      ),
       child: Column(
         children: [
           _BsSectionHeader(
@@ -300,7 +296,7 @@ class _BsSection extends StatelessWidget {
                 baseCode: baseCode,
               ),
             if (hasNetIncome)
-              _BsNetIncomeRow(value: ni!, baseCode: baseCode),
+              _BsNetIncomeRow(value: ni, baseCode: baseCode),
           ],
           _BsSectionTotal(
               label: totalLabel,
@@ -664,10 +660,11 @@ class _BsEquation extends StatelessWidget {
     final icon =
         isBalanced ? Icons.check_circle_outline : Icons.error_outline;
 
+    // حدٌّ ملوّن هنا دلالةٌ لا زينة: الميزانيةُ متوازنةٌ أو ليست — فيبقى
+    // الشكلُ الخاصّ، بنصف قطر السمة نفسِه.
     return Card(
-      elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: AppRadius.brLg,
         side: BorderSide(color: color.withValues(alpha: 0.5), width: 1.5),
       ),
       color: color.withValues(alpha: 0.05),

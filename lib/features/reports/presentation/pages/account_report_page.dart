@@ -7,14 +7,21 @@ import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/accounts/presentation/widgets/account_picker_field.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
-/// تقرير كشف الحساب — اختر حساباً (زبون / صندوق / أي حساب) لعرض حركاته
-/// مع الرصيد المتراكم خلال الفترة المحدَّدة.
+/// تقرير كشف الحساب — اختر حساباً (زبون / صندوق / أي حساب) لعرض حركاته مع
+/// الرصيد المتراكم خلال الفترة المحدَّدة.
+///
+/// **بطاقاتٌ مقسَّمةٌ بالأيام** افتراضاً وجدولٌ لمن يريده: كلُّ حركةٍ بطاقة
+/// تقول بيانَها ومدينَها ودائنَها والرصيدَ بعدها — والرصيدُ هو ما يُقرأ، فله
+/// لونُ حالته.
 class AccountReportPage extends ConsumerStatefulWidget {
   const AccountReportPage({super.key});
 
@@ -34,6 +41,7 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
     return ReportScaffold(
       title: 'كشف حساب',
       period: _period,
+      showViewSwitch: true,
       onPeriodChanged: (p) => setState(() => _period = p),
       onRefresh: _selected == null
           ? null
@@ -132,11 +140,13 @@ class _StatementBody extends ConsumerWidget {
                   ? const EmptyState(
                       icon: Icons.receipt_long_outlined,
                       message: 'لا توجد حركات في هذه الفترة')
-                  : Padding(
-                      padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
-                      child: _grid(context, statement),
-                    ),
+                  : ref.watch(reportViewProvider) == ReportViewMode.cards
+                      ? _cards(context, statement, base: base, own: own)
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.lg, AppSpacing.lg, AppSpacing.lg, 0),
+                          child: _grid(context, statement),
+                        ),
             ),
             if (statement.entries.isNotEmpty)
               _totalsBar(
@@ -152,6 +162,76 @@ class _StatementBody extends ConsumerWidget {
           ],
         );
       },
+    );
+  }
+
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    BuildContext context,
+    AccountStatement statement, {
+    required String? base,
+    required String? own,
+  }) {
+    return ReportCardList<AccountStatementLine>(
+      padding: const EdgeInsets.fromLTRB(
+          AppSpacing.lg, AppSpacing.md, AppSpacing.lg, AppSpacing.lg),
+      groups: groupByDay<AccountStatementLine>(
+        statement.entries,
+        dateOf: (e) => e.date,
+        summaryOf: (day) {
+          final debit = day.fold<double>(0, (s, e) => s + e.debit);
+          final credit = day.fold<double>(0, (s, e) => s + e.credit);
+          final count =
+              arabicCount(day.length, 'حركة واحدة', 'حركتان', 'حركات');
+          return '$count · مدين ${Formatters.number(debit)} · '
+              'دائن ${Formatters.number(credit)}';
+        },
+      ),
+      cardBuilder: (context, e) => _entryCard(context, e, base: base, own: own),
+    );
+  }
+
+  Widget _entryCard(
+    BuildContext context,
+    AccountStatementLine e, {
+    required String? base,
+    required String? own,
+  }) {
+    final theme = Theme.of(context);
+    final debit = e.debit != 0;
+    final balanceColor = e.runningBalance < 0
+        ? theme.colorScheme.error
+        : context.semantic.success;
+    String amount(String label) => base == null ? label : '$label ($base)';
+
+    return ReportCard(
+      key: ValueKey('${e.journalEntryId}-${e.date.microsecondsSinceEpoch}'),
+      // سهمٌ يقول وجهةَ الحركة قبل قراءة الرقم: مدينٌ داخلٌ، دائنٌ خارج.
+      icon: debit
+          ? Icons.south_west_outlined
+          : Icons.north_east_outlined,
+      title: e.description.isEmpty ? 'حركة' : e.description,
+      trailing: AppDate.ymdHm(e.date.toLocal()),
+      subtitle: e.currencyCode == null || e.currencyCode == base
+          ? null
+          : e.currencyCode,
+      metrics: [
+        if (e.debit != 0)
+          ReportMetric(amount('مدين'), Formatters.number(e.debit)),
+        if (e.credit != 0)
+          ReportMetric(amount('دائن'), Formatters.number(e.credit)),
+        ReportMetric(
+          amount('الرصيد المتراكم'),
+          Formatters.number(e.runningBalance),
+          color: balanceColor,
+          strong: true,
+        ),
+        if (own != null && e.originalDebit != 0)
+          ReportMetric('مدين ($own)', Formatters.number(e.originalDebit)),
+        if (own != null && e.originalCredit != 0)
+          ReportMetric('دائن ($own)', Formatters.number(e.originalCredit)),
+      ],
     );
   }
 

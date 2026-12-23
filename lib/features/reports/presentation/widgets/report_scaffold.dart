@@ -1,11 +1,13 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/period_menu_chip.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/period_side_sheet.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_bar.dart';
 
@@ -14,7 +16,7 @@ import 'package:saydaliati/shared/widgets/filters/filter_bar.dart';
 /// Responsive: on medium/wide windows the period (and [inlineFilters]) render
 /// in an inline [FilterBar] above the body — desktop style; on compact widths
 /// they fall back to the period end-drawer behind an app-bar chip.
-class ReportScaffold extends StatelessWidget {
+class ReportScaffold extends ConsumerWidget {
   const ReportScaffold({
     required this.title,
     required this.body,
@@ -25,8 +27,13 @@ class ReportScaffold extends StatelessWidget {
     this.endDrawerExtra = const [],
     this.inlineFilters = const [],
     this.actions = const [],
+    this.showViewSwitch = false,
     super.key,
   });
+
+  /// يُظهر مبدّل «بطاقات/جدول». الشاشةُ نفسها تقرأ [reportViewProvider] لتبني
+  /// العرضَ المختار — ولا تبني الآخر: جدولٌ يُبنى وهو مخفيّ ثمنٌ بلا مقابل.
+  final bool showViewSwitch;
 
   /// Extra leading app-bar actions (e.g. a tutorial help button).
   final List<Widget> actions;
@@ -52,7 +59,7 @@ class ReportScaffold extends StatelessWidget {
   final PreferredSizeWidget? bottom;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final hasPeriod = period != null && onPeriodChanged != null;
     final inline = !context.isCompact && hasPeriod;
     return Scaffold(
@@ -60,6 +67,11 @@ class ReportScaffold extends StatelessWidget {
         title: Text(title),
         bottom: bottom,
         actions: [
+          if (showViewSwitch)
+            ReportViewSwitch(
+              mode: ref.watch(reportViewProvider),
+              onChanged: (m) => ref.read(reportViewProvider.notifier).set(m),
+            ),
           ...actions,
           // Compact: period chip opens the end-drawer (the mobile pattern).
           if (hasPeriod && !inline)

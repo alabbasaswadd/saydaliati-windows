@@ -12,7 +12,9 @@ import 'package:saydaliati/features/expenses/domain/entities/expense.dart';
 import 'package:saydaliati/features/expenses/expense_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/profit_report.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -138,6 +140,7 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
             report: r,
             conv: conv,
             code: code,
+            cards: ref.watch(reportViewProvider) == ReportViewMode.cards,
             expanded: _showInvoices,
             onToggle: () => setState(() => _showInvoices = !_showInvoices),
             gridManager: _gridManager,
@@ -205,7 +208,7 @@ class _PlStatement extends StatelessWidget {
             const SizedBox(height: AppSpacing.lg),
 
             // ── القسم (I): الإيرادات ──────────────────────────────────────
-            _SectionHeader(
+            const _SectionHeader(
               number: 'I',
               label: 'الإيرادات',
               subtitle: 'Ricavi delle vendite',
@@ -225,7 +228,7 @@ class _PlStatement extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
 
             // ── القسم (II): تكلفة البضاعة المباعة ────────────────────────
-            _SectionHeader(
+            const _SectionHeader(
               number: 'II',
               label: 'تكلفة البضاعة المباعة',
               subtitle: 'Costo del venduto — COGS',
@@ -257,7 +260,7 @@ class _PlStatement extends StatelessWidget {
             const SizedBox(height: AppSpacing.md),
 
             // ── القسم (III): المصاريف التشغيلية ──────────────────────────
-            _SectionHeader(
+            const _SectionHeader(
               number: 'III',
               label: 'المصاريف التشغيلية',
               subtitle: 'Costi operativi',
@@ -707,6 +710,7 @@ class _InvoicesSection extends StatelessWidget {
     required this.report,
     required this.conv,
     required this.code,
+    required this.cards,
     required this.expanded,
     required this.onToggle,
     required this.gridManager,
@@ -723,6 +727,10 @@ class _InvoicesSection extends StatelessWidget {
   final ProfitReport report;
   final double Function(double) conv;
   final String code;
+
+  /// بطاقاتٌ بدل الجدول — اختيارُ المستخدم نفسُه في بقيّة التقارير.
+  final bool cards;
+
   final bool expanded;
   final VoidCallback onToggle;
   final TrinaGridStateManager? gridManager;
@@ -760,7 +768,8 @@ class _InvoicesSection extends StatelessWidget {
                           ?.copyWith(fontWeight: FontWeight.w600),
                     ),
                   ),
-                  AppGridColumnsButton(managerGetter: () => gridManager),
+                  if (!cards)
+                    AppGridColumnsButton(managerGetter: () => gridManager),
                   AnimatedRotation(
                     turns: expanded ? 0.5 : 0,
                     duration: const Duration(milliseconds: 200),
@@ -774,6 +783,19 @@ class _InvoicesSection extends StatelessWidget {
             Divider(
                 height: 1,
                 color: theme.extension<AppSemanticColors>()!.border),
+            // قائمةٌ بارتفاعٍ محدود داخل صفحةٍ تُمرَّر: البطاقاتُ تُبنى عند
+            // ظهورها وحدها، فمئةُ فاتورةٍ لا تُبنى كلُّها لتُطوى.
+            if (cards)
+              SizedBox(
+                height: 480,
+                child: ListView.builder(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  itemCount: report.invoices.length,
+                  itemBuilder: (context, i) =>
+                      _invoiceCard(context, report.invoices[i]),
+                ),
+              )
+            else
             SizedBox(
               height: 420,
               child: Padding(
@@ -834,7 +856,53 @@ class _InvoicesSection extends StatelessWidget {
             width: 140, hide: true),
       ];
 
-  List<TrinaRow> _rows() => [
+  Widget _invoiceCard(BuildContext context, ProfitInvoice inv) {
+    final theme = Theme.of(context);
+    final loss = inv.profit < 0;
+    final profitColor =
+        loss ? theme.colorScheme.error : context.semantic.success;
+    final margin = inv.revenue == 0 ? 0.0 : inv.profit / inv.revenue * 100;
+
+    return ReportCard(
+      key: ValueKey(inv.invoiceNumber),
+      icon: Icons.receipt_long_outlined,
+      title: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
+      subtitle: _payLabel(inv.paymentMethod),
+      trailing: AppDate.ymd(inv.saleDate),
+      accent: loss ? theme.colorScheme.error : null,
+      metrics: [
+        ReportMetric(
+          AppStrings.revenueShort,
+          Formatters.money(conv(inv.revenue), code),
+          color: theme.colorScheme.primary,
+          strong: true,
+        ),
+        ReportMetric(
+          AppStrings.costShort,
+          Formatters.money(conv(inv.cost), code),
+        ),
+        ReportMetric(
+          AppStrings.profitShort,
+          Formatters.money(conv(inv.profit), code),
+          color: profitColor,
+        ),
+        ReportMetric(
+          AppStrings.marginLabel,
+          '${Formatters.number(margin)}%',
+          color: profitColor,
+        ),
+        // فاتورةٌ بعملةٍ أخرى: مبلغُها الأصليّ يُقال كما هو، لا يُخفى خلف
+        // التحويل.
+        if (inv.originalCurrencyCode.isNotEmpty)
+          ReportMetric(
+            inv.originalCurrencyCode,
+            Formatters.money(inv.revenue * inv.originalExchangeRate),
+          ),
+      ],
+    );
+  }
+
+  List<TrinaRow<dynamic>> _rows() => [
         for (final inv in report.invoices)
           TrinaRow(cells: {
             fInvoice: TrinaCell(

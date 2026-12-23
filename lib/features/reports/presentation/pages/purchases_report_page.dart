@@ -8,7 +8,11 @@ import 'package:saydaliati/features/purchases/presentation/pages/purchase_return
 import 'package:saydaliati/features/reports/domain/entities/purchases_grid.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/utils/invoice_grid_pdf.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -19,10 +23,13 @@ import 'package:saydaliati/shared/widgets/grids/grid_group_memory.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
-/// Purchases report — the project-standard tree grid (TrinaGrid): each parent
-/// row is a purchase invoice (number, date, supplier, total); expanding it
-/// shows its line items (unit price, pieces count, batch, expiry, total).
-/// Per-column "contains" filters, sortable headers, stat chips on top.
+/// تقرير المشتريات — **بطاقاتٌ مقسَّمةٌ بالأيام** افتراضاً، وجدولٌ شجريّ لمن
+/// يريد الأعمدة والفرز (مبدّل العرض في شريط الشاشة).
+///
+/// كلّ فاتورةٍ بطاقة: المورّدُ وطريقةُ الدفع في ترويستها، والإجماليُّ والحسمُ
+/// والبونصُ في شبكة أرقامها، وأسطرُها — بدفعاتها وتواريخ صلاحيتها — في
+/// تفصيلٍ يُفتح بالطلب. وهي بنيةُ تقرير المبيعات نفسُها: شاشتان توأم بروحٍ
+/// واحدة.
 class PurchasesReportPage extends ConsumerStatefulWidget {
   const PurchasesReportPage({required this.initialPeriod, super.key});
 
@@ -77,6 +84,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     return ReportScaffold(
       title: AppStrings.purchasesReport,
       period: _period,
+      showViewSwitch: true,
       onPeriodChanged: (p) => setState(() => _period = p),
       onRefresh: () => ref.refresh(
           purchasesGridProvider(_period.startUtcIso, _period.endUtcIso)
@@ -114,7 +122,9 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
   }
 
   Widget _content(BuildContext context, List<PurchasesGridInvoice> invoices) {
-    _syncRows(invoices);
+    // مزامنةُ صفوف الشبكة لا تُعنى بها البطاقات — ولا شبكةَ مركَّبة لتتلقّاها.
+    final cards = ref.watch(reportViewProvider) == ReportViewMode.cards;
+    if (!cards) _syncRows(invoices);
     if (invoices.isEmpty) {
       return const EmptyState(
         icon: Icons.local_shipping_outlined,
@@ -124,9 +134,33 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     final sym = invoices.first.currencySymbol.isNotEmpty
         ? invoices.first.currencySymbol
         : invoices.first.currencyCode;
-    final totalAmount = invoices.fold<double>(0, (s, i) => s + i.totalAmount);
-    final totalDiscount =
-        invoices.fold<double>(0, (s, i) => s + i.discountAmount);
+    var totalAmount2 = 0.0, totalDiscount = 0.0;
+    for (final inv in invoices) {
+      totalAmount2 += inv.totalAmount;
+      totalDiscount += inv.discountAmount;
+    }
+
+    final stats = StatChipsBar(chips: [
+      StatChip(
+        label: AppStrings.totalCost,
+        value: Formatters.money(totalAmount2, sym),
+        icon: Icons.shopping_cart_outlined,
+      ),
+      StatChip(
+        label: AppStrings.invoicesCount,
+        value: Formatters.integer(invoices.length),
+        icon: Icons.receipt_long_outlined,
+      ),
+      if (totalDiscount > 0)
+        StatChip(
+          label: AppStrings.discountShort,
+          value: Formatters.money(totalDiscount, sym),
+          icon: Icons.percent_outlined,
+          color: Theme.of(context).colorScheme.secondary,
+        ),
+    ]);
+
+    if (cards) return _cards(context, invoices, stats: stats, sym: sym);
 
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -136,27 +170,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
           Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              Expanded(
-                child: StatChipsBar(chips: [
-                  StatChip(
-                    label: AppStrings.totalCost,
-                    value: Formatters.money(totalAmount, sym),
-                    icon: Icons.shopping_cart_outlined,
-                  ),
-                  StatChip(
-                    label: AppStrings.invoicesCount,
-                    value: Formatters.integer(invoices.length),
-                    icon: Icons.receipt_long_outlined,
-                  ),
-                  if (totalDiscount > 0)
-                    StatChip(
-                      label: AppStrings.discountShort,
-                      value: Formatters.money(totalDiscount, sym),
-                      icon: Icons.percent_outlined,
-                      color: Theme.of(context).colorScheme.secondary,
-                    ),
-                ]),
-              ),
+              Expanded(child: stats),
               const SizedBox(width: AppSpacing.sm),
               AppGridColumnsButton(managerGetter: () => _gridManager),
             ],
@@ -364,6 +378,149 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         ),
       ],
     );
+  }
+
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    BuildContext context,
+    List<PurchasesGridInvoice> invoices, {
+    required Widget stats,
+    required String sym,
+  }) {
+    return ReportCardList<PurchasesGridInvoice>(
+      header: stats,
+      groups: groupByDay<PurchasesGridInvoice>(
+        invoices,
+        dateOf: (inv) => inv.purchaseDate,
+        summaryOf: (day) {
+          final total = day.fold<double>(0, (s, i) => s + i.totalAmount);
+          final count =
+              arabicCount(day.length, 'فاتورة واحدة', 'فاتورتان', 'فواتير');
+          return '${Formatters.money(total, sym)} · $count';
+        },
+      ),
+      cardBuilder: (context, inv) => _invoiceCard(context, inv),
+    );
+  }
+
+  Widget _invoiceCard(BuildContext context, PurchasesGridInvoice inv) {
+    final theme = Theme.of(context);
+    final semantic = context.semantic;
+    final sym = inv.currencySymbol.isNotEmpty
+        ? inv.currencySymbol
+        : inv.currencyCode;
+    final supplier =
+        inv.supplierName.isNotEmpty ? inv.supplierName : 'مورّد غير محدّد';
+    final items = arabicCount(
+      inv.items.isNotEmpty ? inv.items.length : inv.itemsCount,
+      'صنف واحد',
+      'صنفان',
+      'أصناف',
+    );
+
+    return ReportCard(
+      key: ValueKey(
+        inv.purchaseId.isEmpty ? '${inv.invoiceNumber}' : inv.purchaseId,
+      ),
+      icon: Icons.local_shipping_outlined,
+      title: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
+      subtitle: '$supplier · ${_payLabel(inv.paymentMethod)} · $items',
+      trailing: _ymd(inv.purchaseDate),
+      // البونص كميةٌ دخلت بلا ثمن — تُعلَن على الترويسة لا تُدفن في الأسطر.
+      badge: inv.bonusQuantity > 0
+          ? ReportCardBadge(
+              'بونص ${Formatters.number(inv.bonusQuantity)}',
+              color: semantic.success,
+            )
+          : null,
+      metrics: [
+        ReportMetric(
+          AppStrings.total,
+          Formatters.money(inv.totalAmount, sym),
+          color: theme.colorScheme.primary,
+          strong: true,
+        ),
+        if (inv.discountAmount != 0)
+          ReportMetric(
+            AppStrings.discountShort,
+            Formatters.money(inv.discountAmount, sym),
+          ),
+        if (inv.warehouseName.isNotEmpty)
+          ReportMetric('المستودع', inv.warehouseName),
+        ReportMetric(AppStrings.filterByCurrency, sym),
+      ],
+      expandLabel: 'عرض الأصناف',
+      expandedBuilder: (context) => ReportLineTable(
+        headers: const [
+          AppStrings.unitPriceColumn,
+          AppStrings.piecesCountColumn,
+          AppStrings.total,
+        ],
+        lines: [
+          for (final it in inv.items)
+            ReportLine(
+              title: it.brandName,
+              subtitle: _lineSubtitle(it),
+              values: [
+                Formatters.number(it.unitPrice),
+                Formatters.number(it.quantity),
+                Formatters.number(it.subTotal),
+              ],
+            ),
+        ],
+      ),
+      actions: inv.purchaseId.isEmpty
+          ? const []
+          : [
+              ReportCardAction(
+                icon: Icons.picture_as_pdf_outlined,
+                tooltip: 'تصدير PDF',
+                onPressed: () => _exportPdf(context, inv),
+              ),
+              ReportCardAction(
+                icon: Icons.assignment_return_outlined,
+                tooltip: AppStrings.purchaseReturnAction,
+                onPressed: () => _openReturn(context, inv),
+              ),
+            ],
+    );
+  }
+
+  /// الوحدةُ والدفعةُ والصلاحية في سطرٍ واحد تحت اسم الدواء — ثلاثةُ أعمدةٍ
+  /// في الجدول، وهي هنا سطرُ تعريفٍ واحد لا يزاحم الأرقام.
+  static String? _lineSubtitle(PurchasesGridItem it) {
+    final parts = [
+      if (it.unitName.isNotEmpty) it.unitName,
+      if (it.bonusQuantity > 0) 'بونص ${Formatters.number(it.bonusQuantity)}',
+      if (it.batchNumber.isNotEmpty) 'دفعة ${it.batchNumber}',
+      if (it.expiryDate != null) 'صلاحية ${_ymd(it.expiryDate!)}',
+    ];
+    return parts.isEmpty ? null : parts.join(' · ');
+  }
+
+  Future<void> _exportPdf(
+      BuildContext context, PurchasesGridInvoice inv) async {
+    try {
+      await sharePurchaseInvoicePdf(inv,
+          pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+    } catch (e) {
+      if (context.mounted) showFailureSnackbar(context, e);
+    }
+  }
+
+  Future<void> _openReturn(
+      BuildContext context, PurchasesGridInvoice inv) async {
+    final changed = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => PurchaseReturnPage(
+            purchaseId: inv.purchaseId, invoiceNumber: inv.invoiceNumber),
+      ),
+    );
+    if (changed == true && mounted) {
+      ref.invalidate(
+          purchasesGridProvider(_period.startUtcIso, _period.endUtcIso));
+    }
   }
 
   static String _ymd(DateTime d) {

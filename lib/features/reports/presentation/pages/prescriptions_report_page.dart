@@ -6,6 +6,10 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/customers/customer_providers.dart';
 import 'package:saydaliati/features/customers/domain/entities/customer.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale.dart';
 import 'package:saydaliati/features/sales/presentation/providers/sales_provider.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -17,10 +21,9 @@ import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
-/// تقرير الوصفات الطبية — غريد شجري حقيقي بنفس أسلوب تقرير المبيعات: صف الأب
-/// وصفة (رقمها، تاريخها، عميلها، إجماليها)، وتوسيعه يُظهر أدويتها سطراً سطراً.
-/// فلترة «يحتوي» تحت كل رأس عمود، فرز، وشريط إحصاءات أعلى الشبكة. الفلاتر
-/// (الفترة/العميل) تبقى في اللوحة الجانبية كما كانت.
+/// تقرير الوصفات الطبية — بروح تقرير المبيعات نفسِها: **بطاقاتٌ مقسَّمةٌ
+/// بالأيام** افتراضاً (كلُّ وصفةٍ بطاقة، وأدويتها تفصيلٌ يُفتح بالطلب)، وجدولٌ
+/// شجريّ لمن يريده. والفلاتر (الفترة/العميل) تبقى في اللوحة الجانبية.
 class PrescriptionsReportPage extends ConsumerStatefulWidget {
   const PrescriptionsReportPage({super.key});
 
@@ -70,7 +73,12 @@ class _PrescriptionsReportPageState
       appBar: AppBar(
         title: const Text(AppStrings.prescriptionsReport),
         actions: [
-          AppGridColumnsButton(managerGetter: () => _gridManager),
+          ReportViewSwitch(
+            mode: ref.watch(reportViewProvider),
+            onChanged: (m) => ref.read(reportViewProvider.notifier).set(m),
+          ),
+          if (ref.watch(reportViewProvider) == ReportViewMode.table)
+            AppGridColumnsButton(managerGetter: () => _gridManager),
           IconButton(
             tooltip: AppStrings.filters,
             onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
@@ -133,33 +141,39 @@ class _PrescriptionsReportPageState
     final patients =
         sales.map((s) => s.customerId).where((id) => id.isNotEmpty).toSet().length;
 
+    final stats = StatChipsBar(chips: [
+      StatChip(
+        label: 'عدد الوصفات',
+        value: Formatters.integer(sales.length),
+        icon: Icons.medical_services_outlined,
+      ),
+      StatChip(
+        label: AppStrings.total,
+        value: Formatters.money(total, code),
+        icon: Icons.payments_outlined,
+      ),
+      StatChip(
+        label: AppStrings.piecesCountColumn,
+        value: Formatters.integer(items),
+        icon: Icons.medication_outlined,
+      ),
+      StatChip(
+        label: 'عدد المرضى',
+        value: Formatters.integer(patients),
+        icon: Icons.person_outline,
+      ),
+    ]);
+
+    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+      return _cards(sales, customerName, stats: stats, code: code);
+    }
+
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          StatChipsBar(chips: [
-            StatChip(
-              label: 'عدد الوصفات',
-              value: Formatters.integer(sales.length),
-              icon: Icons.medical_services_outlined,
-            ),
-            StatChip(
-              label: AppStrings.total,
-              value: Formatters.money(total, code),
-              icon: Icons.payments_outlined,
-            ),
-            StatChip(
-              label: AppStrings.piecesCountColumn,
-              value: Formatters.integer(items),
-              icon: Icons.medication_outlined,
-            ),
-            StatChip(
-              label: 'عدد المرضى',
-              value: Formatters.integer(patients),
-              icon: Icons.person_outline,
-            ),
-          ]),
+          stats,
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: AppGrid(
@@ -171,6 +185,83 @@ class _PrescriptionsReportPageState
               onLoaded: (m) => _gridManager = m,
             ),
           ),
+        ],
+      ),
+    );
+  }
+
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    List<Sale> sales,
+    String Function(String) customerName, {
+    required Widget stats,
+    required String code,
+  }) {
+    return ReportCardList<Sale>(
+      header: stats,
+      groups: groupByDay<Sale>(
+        sales,
+        dateOf: (s) => s.saleDate,
+        summaryOf: (day) {
+          final total = day.fold<double>(0, (s, x) => s + x.totalAmount);
+          final count =
+              arabicCount(day.length, 'وصفة واحدة', 'وصفتان', 'وصفات');
+          return '${Formatters.money(total, code)} · $count';
+        },
+      ),
+      cardBuilder: (context, sale) => _saleCard(context, sale, customerName),
+    );
+  }
+
+  Widget _saleCard(
+    BuildContext context,
+    Sale sale,
+    String Function(String) customerName,
+  ) {
+    final theme = Theme.of(context);
+    final patient = customerName(sale.customerId);
+    final items =
+        arabicCount(sale.items.length, 'دواء واحد', 'دواءان', 'أدوية');
+
+    return ReportCard(
+      key: ValueKey(sale.id),
+      icon: Icons.medical_services_outlined,
+      title: '${AppStrings.prescriptionLabel} #${sale.invoiceNumber}',
+      subtitle: '${patient.isEmpty ? AppStrings.cashSale : patient} · $items',
+      trailing: AppDate.ymdHm(sale.saleDate),
+      metrics: [
+        ReportMetric(
+          AppStrings.total,
+          Formatters.money(sale.totalAmount, sale.currencyCode),
+          color: theme.colorScheme.primary,
+          strong: true,
+        ),
+        if (sale.discountAmount != 0)
+          ReportMetric(
+            AppStrings.discountShort,
+            Formatters.money(sale.discountAmount, sale.currencyCode),
+          ),
+        ReportMetric(AppStrings.paymentMethod, sale.paymentMethod.label),
+      ],
+      expandLabel: 'عرض الأدوية',
+      expandedBuilder: (context) => ReportLineTable(
+        headers: const [
+          AppStrings.unitPriceColumn,
+          AppStrings.piecesCountColumn,
+          AppStrings.total,
+        ],
+        lines: [
+          for (final it in sale.items)
+            ReportLine(
+              title: it.medicineName,
+              subtitle: it.unitName.isEmpty ? null : it.unitName,
+              values: [
+                Formatters.number(it.individual),
+                Formatters.number(it.quantity),
+                Formatters.number(it.subTotal),
+              ],
+            ),
         ],
       ),
     );

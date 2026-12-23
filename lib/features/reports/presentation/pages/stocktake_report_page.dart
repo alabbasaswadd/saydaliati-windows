@@ -7,6 +7,10 @@ import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
 import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
@@ -20,9 +24,10 @@ import 'package:trina_grid/trina_grid.dart';
 
 enum _Basis { cost, sale }
 
-/// Stocktake — the project-standard tree grid: inline filter bar (price basis
-/// + currency) and stat chips over a tree grid (medicine → units priced by the
-/// chosen basis). Values convert on the client from the base currency.
+/// الجرد — **بطاقاتٌ** افتراضاً وجدولٌ شجريّ لمن يريده، بروح بقيّة التقارير.
+///
+/// كلُّ صنفٍ بطاقة: كميتُه وقيمتُه بالأساس المختار (تكلفةً أو بيعاً) في شبكة
+/// أرقامها، ووحداتُه المسعَّرة في تفصيلٍ يُفتح بالطلب.
 class StocktakeReportPage extends ConsumerStatefulWidget {
   const StocktakeReportPage({this.embedded = false, super.key});
 
@@ -115,6 +120,96 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
     );
   }
 
+  // ───────────────────────────── بطاقات ─────────────────────────────
+
+  Widget _cards(
+    BuildContext context,
+    Stocktake s, {
+    required double Function(double) conv,
+    required String code,
+    required String basisLabel,
+    required Widget header,
+  }) {
+    double valueOf(StocktakeItem it) {
+      if (_basis == _Basis.cost) return it.costValue;
+      if (it.units.isEmpty) return 0;
+      final base = it.units.firstWhere((u) => u.isBaseUnit,
+          orElse: () => it.units.first);
+      return it.onHandQuantity * base.salePrice;
+    }
+
+    final total = s.items.fold<double>(0, (t, it) => t + valueOf(it));
+
+    return ReportCardList<StocktakeItem>(
+      header: header,
+      groups: [
+        ReportGroup<StocktakeItem>(
+          label: AppStrings.materialsCount,
+          summary: '${Formatters.money(conv(total), code)} · '
+              '${arabicCount(s.items.length, 'صنف واحد', 'صنفان', 'أصناف')}',
+          items: s.items,
+        ),
+      ],
+      cardBuilder: (context, it) => _itemCard(
+        context,
+        it,
+        conv: conv,
+        code: code,
+        basisLabel: basisLabel,
+        value: valueOf(it),
+      ),
+    );
+  }
+
+  Widget _itemCard(
+    BuildContext context,
+    StocktakeItem it, {
+    required double Function(double) conv,
+    required String code,
+    required String basisLabel,
+    required double value,
+  }) {
+    return ReportCard(
+      key: ValueKey(it.medicineId),
+      icon: Icons.fact_check_outlined,
+      title: it.brandName,
+      subtitle: it.units.isEmpty
+          ? null
+          : arabicCount(it.units.length, 'وحدة واحدة', 'وحدتان', 'وحدات'),
+      metrics: [
+        ReportMetric(
+          AppStrings.qtyLabel,
+          Formatters.qty(it.onHandQuantity),
+          strong: true,
+        ),
+        ReportMetric(
+          '${AppStrings.stocktakeValue} ($basisLabel)',
+          Formatters.money(conv(value), code),
+          color: Theme.of(context).colorScheme.primary,
+        ),
+      ],
+      expandLabel: 'عرض الوحدات',
+      expandedBuilder: it.units.isEmpty
+          ? null
+          : (context) => ReportLineTable(
+                headers: ['$basisLabel ($code)'],
+                lines: [
+                  for (final u in it.units)
+                    ReportLine(
+                      title: u.isBaseUnit
+                          ? '${u.unitName} (${AppStrings.baseBadge})'
+                          : u.unitName,
+                      values: [
+                        Formatters.number(conv(_basis == _Basis.cost
+                            ? u.costPrice
+                            : u.salePrice)),
+                      ],
+                    ),
+                ],
+              ),
+    );
+  }
+
   /// Inventory valued at SALE price: Σ(on-hand qty × base-unit sale price).
   /// (Cost valuation comes authoritatively from the backend as totalCostValue.)
   double _saleTotal(Stocktake s) {
@@ -141,63 +236,86 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
       );
     }
 
+    final filters = FilterBar(
+      children: [
+        // نفس أسلوب مُنتقي الفترة بقسم الربح بالشاشة الرئيسية — لا كروم
+        // SegmentedButton القياسي الذي كان يبدو غريباً هنا.
+        AppSegmentedPill<_Basis>(
+          options: const [
+            (_Basis.cost, AppStrings.basisCost),
+            (_Basis.sale, AppStrings.basisSale),
+          ],
+          selected: _basis,
+          onChanged: (v) => setState(() => _basis = v),
+        ),
+        if (currencies.isNotEmpty)
+          AppMenuChip<String>(
+            icon: Icons.payments_outlined,
+            tooltip: AppStrings.selectCurrency,
+            label: code,
+            items: [
+              for (final c in currencies)
+                PopupMenuItem(value: c.id, child: Text(c.code)),
+            ],
+            onSelected: (v) => setState(() => _currencyId = v),
+          ),
+      ],
+    );
+
+    final stats = StatChipsBar(chips: [
+      StatChip(
+        label: '${AppStrings.stocktakeValue} ($basisLabel)',
+        value: Formatters.money(
+            conv(_basis == _Basis.cost ? s.totalCostValue : _saleTotal(s)),
+            code),
+        icon: Icons.fact_check_outlined,
+      ),
+      StatChip(
+        label: AppStrings.materialsCount,
+        value: Formatters.integer(s.medicinesCount),
+        icon: Icons.medication_outlined,
+      ),
+    ]);
+
+    final hint = _basis != _Basis.cost
+        ? null
+        : Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Text(AppStrings.costCalcHint,
+                style: Theme.of(context)
+                    .textTheme
+                    .bodySmall
+                    ?.copyWith(color: Theme.of(context).hintColor)),
+          );
+
+    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+      return _cards(
+        context,
+        s,
+        conv: conv,
+        code: code,
+        basisLabel: basisLabel,
+        header: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            filters,
+            const SizedBox(height: AppSpacing.sm),
+            stats,
+            ?hint,
+          ],
+        ),
+      );
+    }
+
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.lg),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          // فلاتر مضمّنة: أساس التسعير + عملة العرض.
-          FilterBar(
-            children: [
-              // نفس أسلوب مُنتقي الفترة بقسم الربح بالشاشة الرئيسية — لا
-              // كروم SegmentedButton القياسي الذي كان يبدو غريباً هنا.
-              AppSegmentedPill<_Basis>(
-                options: const [
-                  (_Basis.cost, AppStrings.basisCost),
-                  (_Basis.sale, AppStrings.basisSale),
-                ],
-                selected: _basis,
-                onChanged: (v) => setState(() => _basis = v),
-              ),
-              if (currencies.isNotEmpty)
-                AppMenuChip<String>(
-                  icon: Icons.payments_outlined,
-                  tooltip: AppStrings.selectCurrency,
-                  label: code,
-                  items: [
-                    for (final c in currencies)
-                      PopupMenuItem(value: c.id, child: Text(c.code)),
-                  ],
-                  onSelected: (v) => setState(() => _currencyId = v),
-                ),
-            ],
-          ),
+          filters,
           const SizedBox(height: AppSpacing.sm),
-          StatChipsBar(chips: [
-            StatChip(
-              label: '${AppStrings.stocktakeValue} ($basisLabel)',
-              value: Formatters.money(
-                  conv(_basis == _Basis.cost
-                      ? s.totalCostValue
-                      : _saleTotal(s)),
-                  code),
-              icon: Icons.fact_check_outlined,
-            ),
-            StatChip(
-              label: AppStrings.materialsCount,
-              value: Formatters.integer(s.medicinesCount),
-              icon: Icons.medication_outlined,
-            ),
-          ]),
-          if (_basis == _Basis.cost)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.xs),
-              child: Text(AppStrings.costCalcHint,
-                  style: Theme.of(context)
-                      .textTheme
-                      .bodySmall
-                      ?.copyWith(color: Theme.of(context).hintColor)),
-            ),
+          stats,
+          ?hint,
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: AppGrid(

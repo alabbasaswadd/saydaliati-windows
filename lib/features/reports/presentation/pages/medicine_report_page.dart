@@ -5,16 +5,20 @@ import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/entities/medicine_report.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/async_value_widget.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
-import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
-import 'package:trina_grid/trina_grid.dart';
 
-/// A per-medicine report — the project-standard grid style: stat chips, an
-/// info grid (field/value), and a stock-batches grid (expiry-colored).
+/// تقرير دواءٍ واحد — بروح بطاقات التقارير نفسها: شرائحُ أرقام، ثمّ بطاقةُ
+/// تفاصيل، ثمّ بطاقةُ دفعاتٍ بتواريخ صلاحيتها ملوّنةً بحالتها.
+///
+/// ولا مبدّلَ عرضٍ هنا: هذه شاشةُ كيانٍ واحد لا قائمة، فالجدولُ فيها كان
+/// جدولين صغيرين بارتفاعٍ ثابت داخل قائمةٍ تُمرَّر — شكلٌ لا يفيد أحداً.
 class MedicineReportPage extends ConsumerWidget {
   const MedicineReportPage({required this.medicineId, super.key});
 
@@ -50,11 +54,6 @@ class _ReportBody extends StatelessWidget {
 
   final MedicineReport report;
   final String code;
-
-  static const _fWarehouse = 'warehouse';
-  static const _fExpiry = 'expiry';
-  static const _fQty = 'qty';
-  static const _fDays = 'days';
 
   @override
   Widget build(BuildContext context) {
@@ -139,22 +138,12 @@ class _ReportBody extends StatelessWidget {
           const SizedBox(height: AppSpacing.lg),
           Text(AppStrings.details, style: theme.textTheme.titleMedium),
           const SizedBox(height: AppSpacing.sm),
-          SizedBox(
-            height: 40 + 37.0 * infoRows.length,
-            child: AppGrid(
-              showColumnFilter: false,
-              columns: [
-                appGridTextColumn('الحقل', 'field', width: 170),
-                appGridTextColumn('القيمة', 'value', width: 300, flexible: true),
-              ],
-              rows: [
-                for (final (f, v) in infoRows)
-                  TrinaRow(cells: {
-                    'field': TrinaCell(value: f),
-                    'value': TrinaCell(value: v),
-                  }),
-              ],
-            ),
+          ReportCard(
+            icon: Icons.info_outline,
+            title: AppStrings.details,
+            metrics: [
+              for (final (f, v) in infoRows) ReportMetric(f, v),
+            ],
           ),
         ],
         const SizedBox(height: AppSpacing.lg),
@@ -167,54 +156,39 @@ class _ReportBody extends StatelessWidget {
                     style: theme.textTheme.bodyMedium
                         ?.copyWith(color: theme.hintColor)),
               )
-            : SizedBox(
-                height: 320,
-                child: AppGrid(
-                  showColumnFilter: false,
-                  columns: [
-                    appGridTextColumn(AppStrings.warehouseColumn, _fWarehouse,
-                        width: 160),
-                    appGridTextColumn(AppStrings.expiryColumn, _fExpiry,
-                        width: 110, textAlign: TrinaColumnTextAlign.center),
-                    appGridNumberColumn(AppStrings.qtyLabel, _fQty, width: 100),
-                    appGridNumberColumn(AppStrings.daysLeftColumn, _fDays,
-                        width: 100, format: '#', renderer: (ctx) {
-                      final v = ctx.cell.value;
-                      final n = v is num
-                          ? v.toInt()
-                          : int.tryParse(v?.toString() ?? '');
-                      if (n == null) return const SizedBox.shrink();
-                      return Directionality(
-                        textDirection: TextDirection.ltr,
-                        child: Text(
-                          '$n',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: _daysColor(n) ?? theme.colorScheme.onSurface,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      );
-                    }),
+            : ReportCard(
+                icon: Icons.inventory_2_outlined,
+                title: AppStrings.stockBatchesTitle,
+                subtitle: arabicBatches(report.batches.length),
+                metrics: [
+                  ReportMetric(
+                    AppStrings.qtyLabel,
+                    Formatters.qty(report.batches
+                        .fold<double>(0, (s, b) => s + b.quantityAvailable)),
+                    strong: true,
+                  ),
+                ],
+                expandLabel: 'عرض الدفعات',
+                expandedBuilder: (context) => ReportLineTable(
+                  headers: const [
+                    AppStrings.qtyLabel,
+                    AppStrings.daysLeftColumn,
                   ],
-                  rows: [
+                  lines: [
                     for (final b in report.batches)
-                      TrinaRow(cells: {
-                        _fWarehouse: TrinaCell(value: b.warehouseName),
-                        _fExpiry: TrinaCell(
-                            value: b.expiryDate == null
-                                ? ''
-                                : Formatters.expiry(b.expiryDate!)),
-                        _fQty: TrinaCell(value: b.quantityAvailable),
-                        _fDays: TrinaCell(value: b.daysLeft ?? ''),
-                      }),
+                      ReportLine(
+                        title: b.expiryDate == null
+                            ? 'بلا تاريخ صلاحية'
+                            : Formatters.expiry(b.expiryDate!),
+                        subtitle:
+                            b.warehouseName.isEmpty ? null : b.warehouseName,
+                        color: _daysColor(b.daysLeft),
+                        values: [
+                          Formatters.qty(b.quantityAvailable),
+                          b.daysLeft == null ? '—' : '${b.daysLeft}',
+                        ],
+                      ),
                   ],
-                  rowColorCallback: (ctx) {
-                    final d = ctx.row.cells[_fDays]?.value;
-                    final n = d is num ? d.toInt() : int.tryParse(d?.toString() ?? '');
-                    final color = _daysColor(n);
-                    return color?.withValues(alpha: 0.06) ?? Colors.transparent;
-                  },
                 ),
               ),
       ],
