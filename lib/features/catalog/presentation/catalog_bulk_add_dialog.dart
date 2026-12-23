@@ -143,30 +143,40 @@ class _BulkAddDialogState extends ConsumerState<_BulkAddDialog> {
     var total = 0.0;
 
     try {
+      // **الإنشاءُ أوّلاً كلُّه، ثمّ القراءةُ دفعةً واحدة.** كان كلُّ صنفٍ
+      // يُنشأ ثمّ يُقرأ ثمّ تُنشَر الحالة: عشرون صنفاً = أربعون رحلةَ شبكةٍ
+      // بالتتابع، وعشرون إعادةَ فرزٍ لقائمة الأدوية وإعادةَ بناءٍ لشبكة
+      // الكروت خلف الحوار — فيبدو الجهازُ متجمّداً وهو يعمل.
+      final createdIds = <String>[];
       for (var i = 0; i < _lines.length; i++) {
         final l = _lines[i];
         setState(() => _progress = '${i + 1} / ${_lines.length}');
-        final salePrice = catalogSalePriceInBase(l.item, base, currencies);
         final owned =
             ref.read(medicineCatalogProvider).value ?? const <Medicine>[];
-        var medicine = matchOwnedMedicine(l.item, owned);
+        if (matchOwnedMedicine(l.item, owned) != null) continue;
+        final id = await remote.addToStock(
+          catalogId: l.item.id,
+          quantity: 0,
+          purchasePrice: 0,
+          salePrice: catalogSalePriceInBase(l.item, base, currencies),
+          barcode: l.item.barcode,
+        );
+        createdIds.add(id);
+        created++;
+      }
+
+      if (createdIds.isNotEmpty) {
+        setState(() => _progress = 'قراءة الأصناف…');
+        await ref.read(medicineCatalogProvider.notifier).insertAll(createdIds);
+      }
+
+      // وبعد أن صارت كلُّها في القائمة، تُبنى أسطرُ أول المدّة.
+      final owned =
+          ref.read(medicineCatalogProvider).value ?? const <Medicine>[];
+      for (final l in _lines) {
+        final medicine = matchOwnedMedicine(l.item, owned);
         if (medicine == null) {
-          final id = await remote.addToStock(
-            catalogId: l.item.id,
-            quantity: 0,
-            purchasePrice: 0,
-            salePrice: salePrice,
-            barcode: l.item.barcode,
-          );
-          await ref.read(medicineCatalogProvider.notifier).insertNew(id);
-          medicine = (ref.read(medicineCatalogProvider).value ??
-                  const <Medicine>[])
-              .where((m) => m.id == id)
-              .firstOrNull;
-          if (medicine == null) {
-            throw StateError('تعذّرت إضافة «${l.item.displayName}»');
-          }
-          created++;
+          throw StateError('تعذّرت إضافة «${l.item.displayName}»');
         }
         if (l.quantity <= 0) continue;
         final units = medicine.units;

@@ -66,6 +66,38 @@ class MedicineCatalog extends _$MedicineCatalog {
     upsert(created);
   }
 
+  /// مثلُ [insertNew] لكن لجماعةٍ دفعةً واحدة: **جلبٌ متوازٍ وتحديثُ حالةٍ
+  /// واحد**.
+  ///
+  /// إضافةُ عشرين صنفاً من الكاتلوغ كانت عشرين `insertNew` متتالية: عشرون
+  /// رحلةَ شبكةٍ **بالتتابع**، وعشرون إعادةَ ترتيبٍ لقائمة الأدوية كلِّها،
+  /// وعشرون إعادةَ بناءٍ لشبكة الكروت خلف الحوار — فيبدو الجهازُ متجمّداً
+  /// وهو يعمل. وهنا: الطلباتُ معاً، والفرزُ مرّة، والحالةُ تُنشَر مرّة.
+  Future<void> insertAll(List<String> ids) async {
+    final wanted = ids.where((id) => id.isNotEmpty).toSet();
+    if (wanted.isEmpty) return;
+    final current = state.asData?.value;
+    if (current == null) {
+      ref.invalidateSelf();
+      return;
+    }
+
+    final repo = ref.read(medicineRepositoryProvider);
+    final fetched = await Future.wait(wanted.map(repo.fetchOne));
+    final created = fetched.nonNulls.toList();
+    if (created.length != wanted.length) {
+      // بعضُها لم يصل: القائمةُ المحلّية لن تطابق الخادم، فتُعاد قراءتُها.
+      ref.invalidateSelf();
+      return;
+    }
+
+    final byId = {for (final m in current) m.id: m};
+    for (final m in created) {
+      byId[m.id] = m;
+    }
+    state = AsyncData(_sorted(byId.values.toList()));
+  }
+
   /// Patch the in-memory list immediately with an already-known medicine (e.g.
   /// just after linking a barcode or adding one) — no network. Replaces by id or
   /// appends if new, keeping the list sorted by display name.
