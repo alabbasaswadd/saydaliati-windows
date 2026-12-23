@@ -98,6 +98,80 @@ abstract class _$PosSidebarVisible extends $Notifier<bool> {
   }
 }
 
+/// هل تظهر أزرارُ التسوية على كروت الأدوية؟
+///
+/// **مخفيّةٌ افتراضاً.** التسويةُ فعلٌ نادر يُصدِر فاتورةً حقيقية، وزرٌّ لها
+/// على كلّ كرتٍ يزاحم البيعَ على النظر ويُغري بنقرةٍ في غير محلّها. فتُطلب
+/// حين يُجرَد الرفّ، وتُخفى بعده — بمفتاحٍ واحد في شريط الشاشة.
+
+@ProviderFor(PosAdjustVisible)
+final posAdjustVisibleProvider = PosAdjustVisibleProvider._();
+
+/// هل تظهر أزرارُ التسوية على كروت الأدوية؟
+///
+/// **مخفيّةٌ افتراضاً.** التسويةُ فعلٌ نادر يُصدِر فاتورةً حقيقية، وزرٌّ لها
+/// على كلّ كرتٍ يزاحم البيعَ على النظر ويُغري بنقرةٍ في غير محلّها. فتُطلب
+/// حين يُجرَد الرفّ، وتُخفى بعده — بمفتاحٍ واحد في شريط الشاشة.
+final class PosAdjustVisibleProvider
+    extends $NotifierProvider<PosAdjustVisible, bool> {
+  /// هل تظهر أزرارُ التسوية على كروت الأدوية؟
+  ///
+  /// **مخفيّةٌ افتراضاً.** التسويةُ فعلٌ نادر يُصدِر فاتورةً حقيقية، وزرٌّ لها
+  /// على كلّ كرتٍ يزاحم البيعَ على النظر ويُغري بنقرةٍ في غير محلّها. فتُطلب
+  /// حين يُجرَد الرفّ، وتُخفى بعده — بمفتاحٍ واحد في شريط الشاشة.
+  PosAdjustVisibleProvider._()
+    : super(
+        from: null,
+        argument: null,
+        retry: null,
+        name: r'posAdjustVisibleProvider',
+        isAutoDispose: true,
+        dependencies: null,
+        $allTransitiveDependencies: null,
+      );
+
+  @override
+  String debugGetCreateSourceHash() => _$posAdjustVisibleHash();
+
+  @$internal
+  @override
+  PosAdjustVisible create() => PosAdjustVisible();
+
+  /// {@macro riverpod.override_with_value}
+  Override overrideWithValue(bool value) {
+    return $ProviderOverride(
+      origin: this,
+      providerOverride: $SyncValueProvider<bool>(value),
+    );
+  }
+}
+
+String _$posAdjustVisibleHash() => r'cc56a860947289db6642a0435361de0dc238595e';
+
+/// هل تظهر أزرارُ التسوية على كروت الأدوية؟
+///
+/// **مخفيّةٌ افتراضاً.** التسويةُ فعلٌ نادر يُصدِر فاتورةً حقيقية، وزرٌّ لها
+/// على كلّ كرتٍ يزاحم البيعَ على النظر ويُغري بنقرةٍ في غير محلّها. فتُطلب
+/// حين يُجرَد الرفّ، وتُخفى بعده — بمفتاحٍ واحد في شريط الشاشة.
+
+abstract class _$PosAdjustVisible extends $Notifier<bool> {
+  bool build();
+  @$mustCallSuper
+  @override
+  WhenComplete runBuild() {
+    final ref = this.ref as $Ref<bool, bool>;
+    final element =
+        ref.element
+            as $ClassProviderElement<
+              AnyNotifier<bool, bool>,
+              bool,
+              Object?,
+              Object?
+            >;
+    return element.handleCreate(ref, build);
+  }
+}
+
 /// فلترةٌ تنتظر قائمةَ الفواتير — تُوضَع قبل الانتقال إليها، وتُستهلَك مرّة.
 ///
 /// الصفحة تعيش في فرعٍ من `StatefulShellRoute` فتبقى **مُركَّبة** بعد أول

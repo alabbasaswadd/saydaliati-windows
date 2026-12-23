@@ -29,6 +29,8 @@ Future<bool> showAdjustStockDialog(
   required DateTime? expiryDate,
   required double currentQuantity,
   List<({DateTime? expiry, double quantity})>? batches,
+  Future<String?> Function(List<({DateTime? expiry, double quantity})>)?
+      onCreateBatches,
 }) async {
   final done = await showDialog<bool>(
     context: context,
@@ -40,6 +42,7 @@ Future<bool> showAdjustStockDialog(
       expiryDate: expiryDate,
       currentQuantity: currentQuantity,
       batches: batches,
+      onCreateBatches: onCreateBatches,
     ),
   );
   return done ?? false;
@@ -54,7 +57,19 @@ class _AdjustStockDialog extends ConsumerStatefulWidget {
     required this.expiryDate,
     required this.currentQuantity,
     this.batches,
+    this.onCreateBatches,
   });
+
+  /// إنشاءُ دفعاتٍ جديدة (صلاحيةٌ لا وجودَ لها بعد) — يُرجع رسالةَ خطأٍ أو
+  /// `null` عند النجاح.
+  ///
+  /// **التسويةُ تضبط الموجود ولا تُنشئ.** الخادمُ يردّ «لا توجد دفعة مطابقة
+  /// للتسوية» على تاريخٍ ليس في المخزون، وهو محقّ: الضبطُ يفترض دفعةً قائمة.
+  /// والصوابُ لِما وُجد على الرفّ ولا سجلَّ له أن يُقيَّد **فاتورةَ أول
+  /// مدّة** — فيدخل المخزونَ بقيده المحاسبيّ كما يدخل أيُّ شراء.
+  final Future<String?> Function(
+    List<({DateTime? expiry, double quantity})> batches,
+  )? onCreateBatches;
 
   /// دفعاتُ الدواء المعروفةُ كلُّها — يُفتح الحوارُ عليها جميعاً بدل دفعةٍ
   /// واحدة. يُمرَّرها مَن يعرفها (كرتُ نقطة البيع يرى دفعاتِ الدواء كلَّها)،
@@ -218,9 +233,30 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       var issued = 0;
       var moved = 0.0;
 
+      // **دفعةٌ لا وجودَ لها تُقيَّد ولا تُسوَّى.** الضبطُ يفترض دفعةً قائمة،
+      // فإرسالُه على تاريخٍ جديد يردّ «لا توجد دفعة مطابقة للتسوية».
+      final fresh = [
+        for (final b in pending)
+          if (b.known == null)
+            (expiry: b.expiry, quantity: _parse(b.quantity.text)!),
+      ];
+      if (fresh.isNotEmpty) {
+        final creator = widget.onCreateBatches;
+        if (creator == null) {
+          throw StateError(
+            'دفعةٌ جديدة لا تُسوَّى — أدخلها من «أول المدة».',
+          );
+        }
+        final error = await creator(fresh);
+        if (error != null) throw StateError(error);
+        issued += fresh.length;
+        moved += fresh.fold<double>(0, (t, b) => t + b.quantity);
+      }
+
       // سطراً سطراً لا دفعةً واحدة: لكلّ دفعةٍ فاتورتُها عند الخادم، وفشلُ
       // الثانية لا يُلغي الأولى — فيُقال ما تمّ لا «فشلت التسوية».
       for (final b in pending) {
+        if (b.known == null) continue;
         final result = await adjust(AdjustStockInput(
           medicineId: widget.medicineId,
           warehouseId: widget.warehouseId,
@@ -253,7 +289,9 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
     final date = b.expiry == null
         ? 'بلا تاريخ صلاحية'
         : 'صلاحية ${Formatters.expiry(b.expiry!)}';
-    if (b.known == null) return '$date ← ${Formatters.number(qty)}';
+    if (b.known == null) {
+      return '$date: دفعةٌ جديدة ← ${Formatters.number(qty)} (قيدُ أول مدّة)';
+    }
     final delta = qty - b.known!;
     final sign = delta > 0 ? '+' : '−';
     return '$date: ${Formatters.number(b.known!)} ← '

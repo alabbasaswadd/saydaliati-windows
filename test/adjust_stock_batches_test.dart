@@ -11,7 +11,12 @@ import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 void main() {
   late List<AdjustStockInput> sent;
 
-  Future<void> openDialog(WidgetTester tester, {DateTime? expiry}) async {
+  Future<void> openDialog(
+    WidgetTester tester, {
+    DateTime? expiry,
+    Future<String?> Function(List<({DateTime? expiry, double quantity})>)?
+        onCreateBatches,
+  }) async {
     tester.view.physicalSize = const Size(1100, 900);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
@@ -46,6 +51,7 @@ void main() {
                       warehouseName: 'المستودع الرئيسي',
                       expiryDate: expiry,
                       currentQuantity: 5,
+                      onCreateBatches: onCreateBatches,
                     ),
                     child: const Text('افتح'),
                   ),
@@ -80,8 +86,38 @@ void main() {
     expect(close.onPressed, isNull);
   });
 
-  testWidgets('كميتان بتاريخين ⇒ تسويتان مستقلّتان', (tester) async {
-    await openDialog(tester, expiry: DateTime(2027, 5));
+  testWidgets('دفعةٌ جديدة تُقيَّد ولا تُرسَل تسويةً', (tester) async {
+    // الخادمُ يردّ «لا توجد دفعة مطابقة للتسوية» على تاريخٍ لا دفعةَ له،
+    // فالجديدُ يمرّ بقيد أول المدّة لا بالضبط.
+    final created = <({DateTime? expiry, double quantity})>[];
+    await openDialog(
+      tester,
+      expiry: DateTime(2027, 5),
+      onCreateBatches: (fresh) async {
+        created.addAll(fresh);
+        return null;
+      },
+    );
+
+    await tester.tap(find.text('إضافة دفعة بتاريخ آخر'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byType(TextField).at(1), '4');
+    await confirm(tester);
+
+    expect(sent, isEmpty, reason: 'لا تسويةَ على دفعةٍ لا وجودَ لها');
+    expect(created.single.quantity, 4);
+  });
+
+  testWidgets('كميتان بتاريخين ⇒ ضبطٌ للقائمة وقيدٌ للجديدة', (tester) async {
+    final created = <({DateTime? expiry, double quantity})>[];
+    await openDialog(
+      tester,
+      expiry: DateTime(2027, 5),
+      onCreateBatches: (fresh) async {
+        created.addAll(fresh);
+        return null;
+      },
+    );
 
     // السطرُ الأوّل: من 5 إلى 8.
     await tester.enterText(find.byType(TextField).first, '8');
@@ -97,11 +133,11 @@ void main() {
 
     await confirm(tester);
 
-    expect(sent.length, 2, reason: 'سطرٌ لكلّ دفعة');
-    expect(sent[0].newQuantity, 8);
-    expect(sent[0].expiryDate, DateTime(2027, 5));
-    expect(sent[1].newQuantity, 3);
-    expect(sent[1].expiryDate, isNull);
+    expect(sent.length, 1, reason: 'الضبطُ للدفعة القائمة وحدها');
+    expect(sent.single.newQuantity, 8);
+    expect(sent.single.expiryDate, DateTime(2027, 5));
+    expect(created.single.quantity, 3, reason: 'والجديدةُ قيدُ أول مدّة');
+    expect(created.single.expiry, isNull);
   });
 
   testWidgets('سطرٌ جديد بصفرٍ لا يُرسَل، والمفتوحُ بكميته لا يُرسَل',

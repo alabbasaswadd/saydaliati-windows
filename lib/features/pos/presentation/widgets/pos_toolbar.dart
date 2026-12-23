@@ -26,6 +26,9 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 ///  * **التحديث** مخرجٌ من انتظارٍ لا نهاية له: أول إقلاعٍ يُنزّل الكاتلوغ
 ///    والمخزون، وإن تأخّر طلبٌ أو فشل صامتاً بقيت الشبكة فارغة بلا ما
 ///    يُحرّكها.
+///
+/// وثالثٌ يُظهر أزرارَ التسوية على الكروت ويُخفيها — مخفيّةٌ افتراضاً، فلا
+/// تزاحم البيعَ إلا حين يُجرَد الرفّ.
 class PosToolbar extends ConsumerWidget {
   const PosToolbar({
     required this.onRefresh,
@@ -43,6 +46,7 @@ class PosToolbar extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final pos = context.pos;
     final sidebarOpen = ref.watch(posSidebarVisibleProvider);
+    final adjustVisible = ref.watch(posAdjustVisibleProvider);
 
     return Container(
       height: AppPosSizes.toolbarHeight,
@@ -87,6 +91,17 @@ class PosToolbar extends ConsumerWidget {
               tooltip: 'تحديث الأدوية والمخزون',
               onPressed: onRefresh,
             ),
+          // مفتاحُ أزرار التسوية — يُضاء حين تكون ظاهرة، فتُعرَف حالتُه بلا
+          // نظرٍ إلى الكروت.
+          IconButton(
+            icon: Icon(adjustVisible ? Icons.tune : Icons.tune_outlined),
+            iconSize: AppSizes.iconMd,
+            color: adjustVisible ? Theme.of(context).colorScheme.primary : pos.textMuted,
+            tooltip: adjustVisible
+                ? 'إخفاء أزرار التسوية'
+                : 'إظهار أزرار التسوية على الكروت',
+            onPressed: ref.read(posAdjustVisibleProvider.notifier).toggle,
+          ),
         ],
       ),
     );

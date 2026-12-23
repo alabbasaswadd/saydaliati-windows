@@ -6,6 +6,7 @@ import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.d
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_manufacturer_bar.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
@@ -13,6 +14,7 @@ import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/stocks/presentation/create_opening_batches.dart';
 import 'package:saydaliati/features/stocks/presentation/widgets/adjust_stock_dialog.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -326,6 +328,14 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
       expiryDate: batches.length == 1 ? batches.first.expiry : null,
       currentQuantity: batches.fold<double>(0, (t, b) => t + b.quantity),
       batches: batches,
+      // تاريخٌ لا دفعةَ له لا يُسوَّى بل يُقيَّد فاتورةَ أول مدّة — وإلا ردّ
+      // الخادمُ «لا توجد دفعة مطابقة للتسوية» على جردٍ صحيح.
+      onCreateBatches: (fresh) => createOpeningBatches(
+        ref: ref,
+        medicine: medicine,
+        warehouseId: warehouseId,
+        batches: fresh,
+      ),
     );
     if (!done || !mounted) return;
 
@@ -366,7 +376,9 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
           // دواء بلا وحدة مسعَّرة لا يُباع — الكرت يُعطَّل بدل أن يُقبل ثم
           // يُرفض برسالة خطأ بعد النقر.
           onTap: m.units.isEmpty ? null : () => widget.onPick(m),
-          onAdjust: () => _adjust(m),
+          onAdjust: ref.watch(posAdjustVisibleProvider)
+              ? () => _adjust(m)
+              : null,
         );
       },
     );

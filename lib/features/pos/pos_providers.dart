@@ -23,6 +23,19 @@ class PosSidebarVisible extends _$PosSidebarVisible {
   void hide() => state = false;
 }
 
+/// هل تظهر أزرارُ التسوية على كروت الأدوية؟
+///
+/// **مخفيّةٌ افتراضاً.** التسويةُ فعلٌ نادر يُصدِر فاتورةً حقيقية، وزرٌّ لها
+/// على كلّ كرتٍ يزاحم البيعَ على النظر ويُغري بنقرةٍ في غير محلّها. فتُطلب
+/// حين يُجرَد الرفّ، وتُخفى بعده — بمفتاحٍ واحد في شريط الشاشة.
+@riverpod
+class PosAdjustVisible extends _$PosAdjustVisible {
+  @override
+  bool build() => false;
+
+  void toggle() => state = !state;
+}
+
 /// فلترةٌ تنتظر قائمةَ الفواتير — تُوضَع قبل الانتقال إليها، وتُستهلَك مرّة.
 ///
 /// الصفحة تعيش في فرعٍ من `StatefulShellRoute` فتبقى **مُركَّبة** بعد أول

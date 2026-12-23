@@ -252,8 +252,15 @@ class _TopRow extends StatelessWidget {
 /// ضيّق) — فيبقى لجارها أربعون بالمئة على الأقلّ مهما ضاق الكرت.
 double _badgeCap(double rowWidth, double absolute) {
   final relative = rowWidth * 0.6;
-  return relative < absolute ? relative : absolute;
+  final cap = relative < absolute ? relative : absolute;
+  // **وأرضيةٌ تحت السقف.** الشارةُ نفسُها لها أقلُّ عرضٍ تَسَعه (علمُ الصحّ
+  // وحشوتُه)، وسقفٌ ينزل دونه يُفيضها من داخلها — وهو ما حدث حين صار السقفُ
+  // يُحسب ممّا يفضل بعد ثوابت الصفّ.
+  return cap < _badgeMinWidth ? _badgeMinWidth : cap;
 }
+
+/// علمُ الصحّ وحشوتُه — أقلُّ ما تَسَعه الشارة.
+const double _badgeMinWidth = 34;
 
 /// «على الفاتورة × كذا» — شارةٌ خضراء في زاوية الكرت.
 ///
