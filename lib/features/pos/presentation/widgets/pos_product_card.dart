@@ -33,6 +33,7 @@ class PosProductCard extends StatefulWidget {
     required this.price,
     required this.onInvoiceQuantity,
     required this.onTap,
+    this.onAdjust,
     super.key,
   });
 
@@ -58,6 +59,12 @@ class PosProductCard extends StatefulWidget {
   final double? onInvoiceQuantity;
 
   final VoidCallback? onTap;
+
+  /// تسويةُ مخزون هذا الدواء — زرٌّ في زاوية الكرت العليا.
+  ///
+  /// الرفُّ أمام الكاشير وهو يبيع، فحين يجد العدّ مخالفاً لما على الشاشة
+  /// يُصحّحه من مكانه: لا رحلةَ إلى شاشة المخزون ثمّ عودةٌ إلى الفاتورة.
+  final VoidCallback? onAdjust;
 
   @override
   State<PosProductCard> createState() => _PosProductCardState();
@@ -112,6 +119,7 @@ class _PosProductCardState extends State<PosProductCard> {
                       label: form.label,
                       selected: selected,
                       onInvoiceQuantity: widget.onInvoiceQuantity,
+                      onAdjust: widget.onAdjust,
                     ),
                     AppSpacing.vSm,
                     Text(
@@ -160,6 +168,7 @@ class _TopRow extends StatelessWidget {
     required this.label,
     required this.selected,
     required this.onInvoiceQuantity,
+    this.onAdjust,
   });
 
   final IconData icon;
@@ -167,6 +176,7 @@ class _TopRow extends StatelessWidget {
   final String label;
   final bool selected;
   final double? onInvoiceQuantity;
+  final VoidCallback? onAdjust;
 
   @override
   Widget build(BuildContext context) {
@@ -197,9 +207,35 @@ class _TopRow extends StatelessWidget {
             AppSpacing.hSm,
             _OnInvoiceBadge(
               quantity: onInvoiceQuantity,
-              maxWidth: _badgeCap(box.maxWidth, AppPosSizes.cardBadgeMaxWidth),
+              // **حصّةُ الشارة ممّا يفضل، لا من عرض الصفّ.** الصفُّ فيه
+              // ثوابتُ لا تنضغط (صندوقُ الأيقونة، زرُّ الضبط، الفواصل)،
+              // فستّون بالمئة من العرض الكامل تفيض عن كرتٍ ضيّق مهما انكمشت
+              // التسمية.
+              maxWidth: _badgeCap(
+                box.maxWidth -
+                    AppPosSizes.productIconBox -
+                    AppSpacing.sm * 2 -
+                    (onAdjust != null ? AppSizes.iconLg : 0),
+                AppPosSizes.cardBadgeMaxWidth,
+              ),
             ),
           ],
+          if (onAdjust != null)
+            // زرٌّ صغيرٌ هادئ في الزاوية: لا يُزاحم اسمَ الدواء ولا يُلتقط
+            // بالنقر العابر على الكرت (له مساحتُه الخاصة).
+            SizedBox(
+              width: AppSizes.iconLg,
+              height: AppSizes.iconLg,
+              child: IconButton(
+                icon: const Icon(Icons.tune),
+                iconSize: AppSizes.iconSm,
+                padding: EdgeInsets.zero,
+                visualDensity: VisualDensity.compact,
+                tooltip: 'تسوية المخزون',
+                color: pos.textMuted,
+                onPressed: onAdjust,
+              ),
+            ),
         ],
       ),
     );

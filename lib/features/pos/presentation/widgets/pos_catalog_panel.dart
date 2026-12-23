@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/manufacturers/domain/entities/manufacturer.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
@@ -8,9 +9,13 @@ import 'package:saydaliati/features/medicines/presentation/providers/medicines_p
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_manufacturer_bar.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
+import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/stocks/presentation/widgets/adjust_stock_dialog.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
@@ -288,6 +293,47 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     return out;
   }
 
+  /// يفتح تسويةَ مخزون الدواء **على دفعاته كلِّها**، ثمّ يُحدِّث ما تراه
+  /// الشاشة.
+  ///
+  /// الكرتُ يعرض مجموعَ الدفعات، والتسويةُ تجري على دفعةٍ بعينها — فتُمرَّر
+  /// الدفعاتُ كما هي بكمياتها وتواريخها، ويُصحّح الصيدليُّ ما يخالف الرفّ.
+  ///
+  /// **والأثرُ يصل إلى الشاشة.** الكميةُ على الكرت مشتقّةٌ من
+  /// [stockListProvider]، فبلا إبطاله يبقى الرقمُ القديمَ معروضاً بعد تسويةٍ
+  /// نجحت — ويظنّ الكاشير أنّ شيئاً لم يحدث فيُعيدها.
+  Future<void> _adjust(Medicine medicine) async {
+    final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
+    if (!mounted) return;
+    if (warehouseId == null || warehouseId.isEmpty) {
+      AppSnackbar.error(context, AppStrings.warehouseNotSet);
+      return;
+    }
+
+    final stocks = ref.read(stockListProvider).value ?? const <Stock>[];
+    final batches = [
+      for (final s in stocks)
+        if (s.medicineId == medicine.id)
+          (expiry: s.expiryDate, quantity: s.quantityAvailable),
+    ];
+
+    final done = await showAdjustStockDialog(
+      context,
+      medicineId: medicine.id,
+      medicineName: medicine.displayName,
+      warehouseId: warehouseId,
+      warehouseName: '',
+      expiryDate: batches.length == 1 ? batches.first.expiry : null,
+      currentQuantity: batches.fold<double>(0, (t, b) => t + b.quantity),
+      batches: batches,
+    );
+    if (!done || !mounted) return;
+
+    ref
+      ..invalidate(stockListProvider)
+      ..invalidate(inventoryReportProvider);
+  }
+
   // ── العرض ────────────────────────────────────────────────────────────────
 
   Widget _grid(List<Medicine> items, Map<String, double> available) {
@@ -320,6 +366,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
           // دواء بلا وحدة مسعَّرة لا يُباع — الكرت يُعطَّل بدل أن يُقبل ثم
           // يُرفض برسالة خطأ بعد النقر.
           onTap: m.units.isEmpty ? null : () => widget.onPick(m),
+          onAdjust: () => _adjust(m),
         );
       },
     );

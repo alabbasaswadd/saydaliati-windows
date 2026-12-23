@@ -28,6 +28,7 @@ Future<bool> showAdjustStockDialog(
   required String warehouseName,
   required DateTime? expiryDate,
   required double currentQuantity,
+  List<({DateTime? expiry, double quantity})>? batches,
 }) async {
   final done = await showDialog<bool>(
     context: context,
@@ -38,6 +39,7 @@ Future<bool> showAdjustStockDialog(
       warehouseName: warehouseName,
       expiryDate: expiryDate,
       currentQuantity: currentQuantity,
+      batches: batches,
     ),
   );
   return done ?? false;
@@ -51,7 +53,13 @@ class _AdjustStockDialog extends ConsumerStatefulWidget {
     required this.warehouseName,
     required this.expiryDate,
     required this.currentQuantity,
+    this.batches,
   });
+
+  /// دفعاتُ الدواء المعروفةُ كلُّها — يُفتح الحوارُ عليها جميعاً بدل دفعةٍ
+  /// واحدة. يُمرَّرها مَن يعرفها (كرتُ نقطة البيع يرى دفعاتِ الدواء كلَّها)،
+  /// وتُترك فارغةً لمن فتح على دفعةٍ بعينها (سطرُ تقرير المخزون).
+  final List<({DateTime? expiry, double quantity})>? batches;
 
   final String medicineId;
   final String medicineName;
@@ -79,14 +87,39 @@ class _BatchDraft {
 }
 
 class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
-  late final List<_BatchDraft> _batches = [
-    _BatchDraft(
-      quantity:
-          TextEditingController(text: Formatters.number(widget.currentQuantity)),
-      expiry: widget.expiryDate,
-      known: widget.currentQuantity,
-    ),
-  ];
+  late final List<_BatchDraft> _batches = _seed();
+
+  /// سطرٌ لكلّ دفعةٍ معروفة، أو سطرٌ واحدٌ للدفعة المفتوح عليها الحوار.
+  ///
+  /// والترتيبُ بالصلاحية: الأقربُ انتهاءً أوّلاً — هو ما يُعَدّ أوّلاً على
+  /// الرفّ، وما بلا تاريخٍ في الآخر.
+  List<_BatchDraft> _seed() {
+    final batches = widget.batches;
+    if (batches == null || batches.isEmpty) {
+      return [
+        _BatchDraft(
+          quantity: TextEditingController(
+            text: Formatters.number(widget.currentQuantity),
+          ),
+          expiry: widget.expiryDate,
+          known: widget.currentQuantity,
+        ),
+      ];
+    }
+    final sorted = [...batches]..sort((a, b) {
+      if (a.expiry == null) return b.expiry == null ? 0 : 1;
+      if (b.expiry == null) return -1;
+      return a.expiry!.compareTo(b.expiry!);
+    });
+    return [
+      for (final b in sorted)
+        _BatchDraft(
+          quantity: TextEditingController(text: Formatters.number(b.quantity)),
+          expiry: b.expiry,
+          known: b.quantity,
+        ),
+    ];
+  }
 
   final _note = TextEditingController();
   bool _saving = false;
