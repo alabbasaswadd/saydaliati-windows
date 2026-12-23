@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
@@ -121,7 +123,17 @@ Future<Medicine?> createMedicineFromCatalog({
   // شركةُ الدواء الجديد قد تكون جديدةً على الصيدلية — وقائمةُ الشركات
   // مُبقاةٌ حيّة، فبلا إبطالٍ لا تظهر شريحتُها في نقطة البيع حتى إعادة
   // التشغيل، ويبقى الدواء بلا لونٍ ولا تصفية.
-  ref.invalidate(manufacturersProvider);
+  //
+  // **لكن لا يُبطَل إلا إن كانت جديدةً فعلاً.** الإبطالُ يُعيد جلبَ القائمة
+  // من الخادم، وجُلُّ ما يُضاف من الكاتلوغ شركاتُه معروفةٌ عند الصيدلية —
+  // فرحلةُ شبكةٍ كاملة تُدفع في كلّ إضافةٍ ثمناً لحالةٍ نادرة.
+  final known = ref.read(manufacturersProvider).value;
+  final name = item.manufacturerName.trim();
+  if (known == null ||
+      name.isEmpty ||
+      !known.any((m) => m.name.trim() == name)) {
+    ref.invalidate(manufacturersProvider);
+  }
 
   return (ref.read(medicineCatalogProvider).value ?? const <Medicine>[])
       .where((m) => m.id == medicineId)
@@ -211,7 +223,7 @@ Future<Medicine?> _createWithOpeningBatches({
           ),
         );
 
-    var outcome = created;
+    final outcome = created;
     await result.fold(
       (_) async {
         ref
@@ -220,13 +232,14 @@ Future<Medicine?> _createWithOpeningBatches({
           ..invalidate(purchasesListProvider)
           ..invalidate(openingBalancesListProvider)
           ..invalidate(dashboardProvider);
-        // إعادة قراءةٍ حتى يعرف السطرُ الذي سيُضاف للتوّ كميّتَه الجديدة.
-        await ref.read(medicineCatalogProvider.notifier).insertNew(created.id);
-        outcome =
-            (ref.read(medicineCatalogProvider).value ?? const <Medicine>[])
-                    .where((m) => m.id == created.id)
-                    .firstOrNull ??
-                created;
+        // **قراءةٌ في الخلفية لا في الطريق.** كانت تُنتظَر هنا رحلةُ شبكةٍ
+        // ثالثة قبل أن يصل الدواءُ إلى الفاتورة، وما تُحدِّثه (سجلُّ الدواء
+        // بعد فاتورة أول المدّة) ليس ممّا يُقرأ في السطر الذي يُضاف للتوّ:
+        // اسمُه ووحداتُه وسعرُه جاءت مع إنشائه. فتمضي الإضافةُ ويُحدَّث
+        // السجلُّ بعدها.
+        unawaited(
+          ref.read(medicineCatalogProvider.notifier).insertNew(created.id),
+        );
         if (context.mounted) {
           AppSnackbar.success(
             context,
