@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/gestures.dart' show kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -44,10 +45,21 @@ final _medicine = Medicine(
   ],
 );
 
-/// يفتح قائمة «⋮» وينقر بنداً بنصّه.
-Future<void> _pickFromMenu(WidgetTester tester, String label) async {
-  await tester.tap(find.byIcon(Icons.more_vert));
+/// يفتح قائمةَ السطر بالنقرة اليمنى وينقر بنداً بنصّه.
+///
+/// لا أيقونةَ «⋮» بعد اليوم: ثالثُ زرٍّ في ذيل كلّ سطر أُزيل، وأفعالُه هنا.
+Future<void> _openLineMenu(WidgetTester tester) async {
+  // زرُّ الحذف نقطةٌ داخل السطر مضمونةُ الوجود — والنقرةُ اليمنى عليه تصل
+  // إلى السطر نفسِه، فزرُّ الحذف يلتقط النقرةَ اليسرى وحدها.
+  await tester.tapAt(
+    tester.getCenter(find.byIcon(Icons.delete_outline).first),
+    buttons: kSecondaryButton,
+  );
   await tester.pumpAndSettle();
+}
+
+Future<void> _pickFromMenu(WidgetTester tester, String label) async {
+  await _openLineMenu(tester);
   expect(
     find.text(label),
     findsOneWidget,
@@ -134,9 +146,11 @@ void main() {
 
     // الوضع المضغوط يُخفي زرّ الحذف المستقلّ — فيجب أن يبقى الحذف في القائمة،
     // وإلا اختفت الوظيفة كلّها في نافذةٍ مصغَّرة.
-    testWidgets('في الوضع المضغوط يبقى الحذف في القائمة', (tester) async {
+    testWidgets('في الوضع المضغوط يبقى زرُّ الحذف ظاهراً', (tester) async {
       final calls = await pump(tester, width: 360);
-      await _pickFromMenu(tester, 'حذف');
+      // كان يختفي في المضغوط ويُترك لقائمة «⋮»؛ وقد ذهبت القائمةُ من الذيل.
+      await tester.tap(find.byIcon(Icons.delete_outline).first);
+      await tester.pumpAndSettle();
       expect(calls.removed, 1);
     });
   });
@@ -223,8 +237,7 @@ void main() {
       tester,
     ) async {
       await pump(tester);
-      await tester.tap(find.byIcon(Icons.more_vert));
-      await tester.pumpAndSettle();
+      await _openLineMenu(tester);
       await tester.tap(find.text('اختيار الدفعة'));
       await tester.pump(); // تُغلَق القائمة ويبدأ الجلب
       await tester.pump(const Duration(milliseconds: 50)); // يعود بلا مستودع

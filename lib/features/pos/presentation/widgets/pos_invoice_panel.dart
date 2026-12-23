@@ -263,129 +263,184 @@ class _LineRowState extends State<_LineRow> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      child: Container(
-        height: AppPosSizes.lineRowHeight,
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppPosSizes.invoicePadding,
-        ),
-        color: _hovered ? pos.rowHoverColor : null,
-        child: Row(
-          children: [
-            // المادة — الاسم فوق تفاصيله.
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
+      // **النقرةُ اليمنى بدل أيقونة «⋮» في كلّ سطر.** الأيقونةُ كانت ثالثَ
+      // زرٍّ في ذيل السطر وتتكرّر بتكرار الأسطر، وما تحتها ثلاثةُ أفعالٍ
+      // لاثنين منها منفذٌ ظاهر أصلاً: الحذفُ زرُّه، والدفعةُ شارةُ صلاحيتها.
+      // فبقي الخصمُ وحده، وله الآن منفذان: رقمُه يُنقَر حين يكون، والقائمةُ
+      // بالنقرة اليمنى حين لا يكون.
+      child: GestureDetector(
+        onSecondaryTapDown: (d) => _openMenu(context, d.globalPosition),
+        onLongPressStart: (d) => _openMenu(context, d.globalPosition),
+        child: Container(
+          height: AppPosSizes.lineRowHeight,
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppPosSizes.invoicePadding,
+          ),
+          color: _hovered ? pos.rowHoverColor : null,
+          child: Row(
+            children: [
+              // المادة — الاسم فوق تفاصيله.
+              Expanded(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      line.medicine.displayName,
+                      style: pos.lineTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    AppSpacing.gapXs,
+                    Row(
+                      children: [
+                        Flexible(
+                          child: Text(
+                            line.unit.unitName,
+                            style: pos.lineSubtitle,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                        // الخصم يُعلَن تحت الاسم لا يُخبَّأ في القائمة: سطرٌ
+                        // إجماليُّه أقلّ من سعره×كميته بلا سببٍ ظاهر يُقرأ
+                        // كخطأ حساب، فيُراجَع مرّةً بعد مرّة.
+                        // تاريخ الصلاحية بجانب الوحدة ويُنقَر لتغييره: الدفعة
+                        // تُختار افتراضياً (الأقرب انتهاءً)، وإظهارُها هنا يجعل
+                        // الاختيار مرئياً بلا فتح نافذة — ومَن أراد غيرها نقرها.
+                        if (line.selectedBatch != null) ...[
+                          AppSpacing.gapXs,
+                          _ExpiryChip(
+                            batch: line.selectedBatch!,
+                            onTap: () => widget.onPickBatch(line),
+                          ),
+                        ],
+                        if (line.discount > 0) ...[
+                          AppSpacing.gapXs,
+                          // الرقمُ نفسُه هو زرُّ تعديله.
+                          InkWell(
+                            onTap: () => widget.onLineDiscount(line),
+                            child: Text(
+                              '− ${Formatters.money(line.discount, widget.currencyCode)}',
+                              style: pos.lineDiscount,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppPosSizes.columnGap),
+
+              // الكمية — زرّان حول حقلٍ قابل للكتابة.
+              Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Text(
-                    line.medicine.displayName,
-                    style: pos.lineTitle,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
+                  PosStepperButton(
+                    icon: Icons.remove,
+                    tooltip: 'إنقاص',
+                    size: stepper,
+                    onPressed: () => widget.onStep(line, -1),
                   ),
                   AppSpacing.gapXs,
-                  Row(
-                    children: [
-                      Flexible(
-                        child: Text(
-                          line.unit.unitName,
-                          style: pos.lineSubtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ),
-                      // الخصم يُعلَن تحت الاسم لا يُخبَّأ في القائمة: سطرٌ
-                      // إجماليُّه أقلّ من سعره×كميته بلا سببٍ ظاهر يُقرأ
-                      // كخطأ حساب، فيُراجَع مرّةً بعد مرّة.
-                      // تاريخ الصلاحية بجانب الوحدة ويُنقَر لتغييره: الدفعة
-                      // تُختار افتراضياً (الأقرب انتهاءً)، وإظهارُها هنا يجعل
-                      // الاختيار مرئياً بلا فتح نافذة — ومَن أراد غيرها نقرها.
-                      if (line.selectedBatch != null) ...[
-                        AppSpacing.gapXs,
-                        _ExpiryChip(
-                          batch: line.selectedBatch!,
-                          onTap: () => widget.onPickBatch(line),
-                        ),
-                      ],
-                      if (line.discount > 0) ...[
-                        AppSpacing.gapXs,
-                        Text(
-                          '− ${Formatters.money(line.discount, widget.currencyCode)}',
-                          style: pos.lineDiscount,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ],
+                  PosInlineField(
+                    controller: line.qtyController,
+                    width: AppPosSizes.qtyFieldWidth,
+                    onChanged: (v) => widget.onQuantityChanged(line, v),
+                  ),
+                  AppSpacing.gapXs,
+                  PosStepperButton(
+                    icon: Icons.add,
+                    tooltip: 'زيادة',
+                    size: stepper,
+                    onPressed: () => widget.onStep(line, 1),
                   ),
                 ],
               ),
-            ),
-            const SizedBox(width: AppPosSizes.columnGap),
+              const SizedBox(width: AppPosSizes.columnGap),
 
-            // الكمية — زرّان حول حقلٍ قابل للكتابة.
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                PosStepperButton(
-                  icon: Icons.remove,
-                  tooltip: 'إنقاص',
-                  size: stepper,
-                  onPressed: () => widget.onStep(line, -1),
-                ),
-                AppSpacing.gapXs,
-                PosInlineField(
-                  controller: line.qtyController,
-                  width: AppPosSizes.qtyFieldWidth,
-                  onChanged: (v) => widget.onQuantityChanged(line, v),
-                ),
-                AppSpacing.gapXs,
-                PosStepperButton(
-                  icon: Icons.add,
-                  tooltip: 'زيادة',
-                  size: stepper,
-                  onPressed: () => widget.onStep(line, 1),
-                ),
-              ],
-            ),
-            const SizedBox(width: AppPosSizes.columnGap),
+              // الإفرادي — قابل للتعديل يدوياً.
+              PosInlineField(
+                controller: line.priceController,
+                width: AppPosSizes.inlineFieldWidth,
+                onChanged: (v) => widget.onPriceChanged(line, v),
+              ),
+              const SizedBox(width: AppPosSizes.columnGap),
 
-            // الإفرادي — قابل للتعديل يدوياً.
-            PosInlineField(
-              controller: line.priceController,
-              width: AppPosSizes.inlineFieldWidth,
-              onChanged: (v) => widget.onPriceChanged(line, v),
-            ),
-            const SizedBox(width: AppPosSizes.columnGap),
-
-            // الإجمالي — محسوب، لا يُحرَّر.
-            SizedBox(
-              width: AppPosSizes.totalColumnWidth,
-              // يتصاغر ولا يُقصّ: إجماليُّ سطرٍ مقطوعُ الخانات («…414.88»)
-              // يُراجَع مرّتين ولا يُقرأ مرّة.
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  // بلا رمز عملة: عملةُ الفاتورة واحدة ومكتوبةٌ في الملخّص،
-                  // وتكرارُها في كل سطر كان يقتطع عرضاً ويقصّ الرقم نفسه.
-                  Formatters.number(line.total),
-                  style: pos.lineValue,
-                  maxLines: 1,
+              // الإجمالي — محسوب، لا يُحرَّر.
+              SizedBox(
+                width: AppPosSizes.totalColumnWidth,
+                // يتصاغر ولا يُقصّ: إجماليُّ سطرٍ مقطوعُ الخانات («…414.88»)
+                // يُراجَع مرّتين ولا يُقرأ مرّة.
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    // بلا رمز عملة: عملةُ الفاتورة واحدة ومكتوبةٌ في الملخّص،
+                    // وتكرارُها في كل سطر كان يقتطع عرضاً ويقصّ الرقم نفسه.
+                    Formatters.number(line.total),
+                    style: pos.lineValue,
+                    maxLines: 1,
+                  ),
                 ),
               ),
-            ),
-            const SizedBox(width: AppPosSizes.columnGap),
+              const SizedBox(width: AppPosSizes.columnGap),
 
-            // الذيل — الحذف ظاهراً (في الوضع الكامل) وقائمةُ السطر.
-            if (!widget.compact) ...[
+              // الذيل — زرُّ الحذف وحده. وهو ظاهرٌ في الوضع المضغوط أيضاً:
+              // كان يُترك فيه للقائمة، وقد ذهبت.
               _DeleteButton(onPressed: () => widget.onRemove(line)),
-              AppSpacing.gapXs,
             ],
-            _LineMenu(line: line, parent: widget),
-          ],
+          ),
         ),
       ),
     );
+  }
+
+  /// أفعالُ السطر حيث نُقر: الدفعةُ والخصمُ والحذف.
+  Future<void> _openMenu(BuildContext context, Offset at) async {
+    final line = widget.line;
+    final pos = context.pos;
+    final overlay =
+        Overlay.of(context).context.findRenderObject()! as RenderBox;
+    final action = await showMenu<_LineAction>(
+      context: context,
+      position: RelativeRect.fromRect(
+        at & const Size(1, 1),
+        Offset.zero & overlay.size,
+      ),
+      items: [
+        const PopupMenuItem(
+          value: _LineAction.batch,
+          child: _MenuRow(icon: Icons.event_outlined, label: 'اختيار الدفعة'),
+        ),
+        PopupMenuItem(
+          value: _LineAction.discount,
+          child: _MenuRow(
+            icon: Icons.local_offer_outlined,
+            label: line.discount > 0 ? 'تعديل خصم السطر' : 'خصم على السطر',
+          ),
+        ),
+        PopupMenuItem(
+          value: _LineAction.remove,
+          child: _MenuRow(
+            icon: Icons.delete_outline,
+            label: AppStrings.delete,
+            color: pos.dangerColor,
+          ),
+        ),
+      ],
+    );
+    if (!mounted || action == null) return;
+    switch (action) {
+      case _LineAction.batch:
+        widget.onPickBatch(line);
+      case _LineAction.discount:
+        widget.onLineDiscount(line);
+      case _LineAction.remove:
+        widget.onRemove(line);
+    }
   }
 }
 
@@ -430,64 +485,6 @@ class _DeleteButtonState extends State<_DeleteButton> {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-/// قائمة السطر (⋮) — دفعتُه وخصمُه وحذفُه.
-class _LineMenu extends StatelessWidget {
-  const _LineMenu({required this.line, required this.parent});
-
-  final PosLine line;
-  final _LineRow parent;
-
-  @override
-  Widget build(BuildContext context) {
-    final pos = context.pos;
-    return SizedBox(
-      width: AppPosSizes.lineMenuButton,
-      child: PopupMenuButton<_LineAction>(
-        tooltip: 'خيارات السطر',
-        icon: Icon(Icons.more_vert, color: pos.textMuted),
-        iconSize: AppSizes.iconSm,
-        padding: EdgeInsets.zero,
-        position: PopupMenuPosition.under,
-        onSelected: (action) {
-          debugPrint('[POSDBG] menu onSelected = $action');
-          switch (action) {
-            case _LineAction.batch:
-              parent.onPickBatch(line);
-            case _LineAction.discount:
-              parent.onLineDiscount(line);
-            case _LineAction.remove:
-              parent.onRemove(line);
-          }
-        },
-        // صفوفٌ بسيطة لا `ListTile`: الأخير يتجاوز ارتفاع
-        // `PopupMenuItem` (٤٨) بحشوته الخاصة، فيُرسَم نصّه **خارج**
-        // منطقة النقر — يُرى البند ولا يستجيب لضغطةٍ عليه.
-        itemBuilder: (_) => [
-          const PopupMenuItem(
-            value: _LineAction.batch,
-            child: _MenuRow(icon: Icons.event_outlined, label: 'اختيار الدفعة'),
-          ),
-          PopupMenuItem(
-            value: _LineAction.discount,
-            child: _MenuRow(
-              icon: Icons.local_offer_outlined,
-              label: line.discount > 0 ? 'تعديل خصم السطر' : 'خصم على السطر',
-            ),
-          ),
-          PopupMenuItem(
-            value: _LineAction.remove,
-            child: _MenuRow(
-              icon: Icons.delete_outline,
-              label: AppStrings.delete,
-              color: pos.dangerColor,
-            ),
-          ),
-        ],
       ),
     );
   }
