@@ -67,7 +67,8 @@ class ReportScaffold extends ConsumerWidget {
         title: Text(title),
         bottom: bottom,
         actions: [
-          if (showViewSwitch)
+          // لا مبدّلَ على نافذةٍ لا يُعرض فيها إلا وجهٌ واحد.
+          if (showViewSwitch && !context.isCompact)
             ReportViewSwitch(
               mode: ref.watch(reportViewProvider),
               onChanged: (m) => ref.read(reportViewProvider.notifier).set(m),

@@ -288,7 +288,7 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
                     ?.copyWith(color: Theme.of(context).hintColor)),
           );
 
-    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+    if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards) {
       return _cards(
         context,
         s,

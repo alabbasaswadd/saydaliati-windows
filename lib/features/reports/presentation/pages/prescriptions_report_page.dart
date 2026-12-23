@@ -74,10 +74,10 @@ class _PrescriptionsReportPageState
         title: const Text(AppStrings.prescriptionsReport),
         actions: [
           ReportViewSwitch(
-            mode: ref.watch(reportViewProvider),
+            mode: effectiveReportView(context, ref.watch(reportViewProvider)),
             onChanged: (m) => ref.read(reportViewProvider.notifier).set(m),
           ),
-          if (ref.watch(reportViewProvider) == ReportViewMode.table)
+          if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.table)
             AppGridColumnsButton(managerGetter: () => _gridManager),
           IconButton(
             tooltip: AppStrings.filters,
@@ -164,7 +164,7 @@ class _PrescriptionsReportPageState
       ),
     ]);
 
-    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+    if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards) {
       return _cards(sales, customerName, stats: stats, code: code);
     }
 

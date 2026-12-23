@@ -24,11 +24,68 @@ class ReportGroup<T> {
   final List<T> items;
 }
 
-/// قائمةُ بطاقاتٍ مقسَّمةٌ بعناوين لاصقة.
+/// أقلُّ عرضٍ مقبولٍ لبطاقةِ تقرير — دونه تنضغط أرقامُها إلى سطرين وثلاثة.
+const double _minCardWidth = 320;
+
+/// أكثرُ ما يُعرض في الصفّ. أبعدُ من ذلك يصير مسحُ الصفّ بالعين مشقّة، ويضيق
+/// كلُّ عمودٍ عن أرقامه.
+const int _maxColumns = 4;
+
+/// كم عموداً يَسَع هذا العرض؟ تُستعمل حيث لا تُستعمل [ReportCardList] نفسُها
+/// (تفاصيلُ فواتير تقرير الأرباح مثلاً) فيبقى التوزيعُ واحداً في التقارير.
+int reportCardColumns(double width) =>
+    (width / _minCardWidth).floor().clamp(1, _maxColumns);
+
+/// صفٌّ من بطاقاتٍ بأعمدةٍ متساوية.
+///
+/// **الخاناتُ الفارغة في آخر صفٍّ تبقى خاناتٍ**: بلا ذلك تتمدّد البطاقتان
+/// الباقيتان على عرض الشاشة فينكسر العمودُ تحت ما فوقه.
+class ReportCardRow extends StatelessWidget {
+  const ReportCardRow({
+    required this.children,
+    required this.columns,
+    this.gap = AppSpacing.sm,
+    super.key,
+  });
+
+  final List<Widget> children;
+  final int columns;
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) {
+    if (columns <= 1) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: children,
+      );
+    }
+    return Row(
+      // البطاقاتُ تبدأ من أعلى الصفّ ولا تتمدّد لطول أطولها: بطاقةٌ مفتوحةٌ
+      // بتفصيلها لا تُطيل جاراتها الفارغات.
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (var i = 0; i < columns; i++) ...[
+          if (i > 0) SizedBox(width: gap),
+          Expanded(
+            child: i < children.length ? children[i] : const SizedBox.shrink(),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+/// شبكةُ بطاقاتٍ مقسَّمةٌ بعناوين لاصقة.
 ///
 /// **مبنيّةٌ على شرائح (slivers) لا على `Column`:** تقريرُ شهرٍ فيه ألفُ فاتورة
 /// يبني منها ما يظهر على الشاشة وحده، والعنوانُ يلتصق بأعلاها ما دام قسمُه
 /// مارّاً — فلا يضيع «أيُّ يومٍ هذا؟» في منتصف التمرير.
+///
+/// **والتوزيعُ بعرض النافذة لا برقمٍ ثابت:** أربعةُ أعمدةٍ على شاشةِ ويندوز،
+/// وتنقص مع ضيق النافذة حتى عمودٍ واحد على الهاتف. والتبنّي بالصفوف لا
+/// بـ`SliverGrid`: بطاقةٌ تُفتح على تفصيلها تطول، وخانةُ الشبكة ذاتُ الارتفاع
+/// الثابت كانت تقصّ ما زاد.
 class ReportCardList<T> extends StatelessWidget {
   const ReportCardList({
     required this.groups,
@@ -57,6 +114,15 @@ class ReportCardList<T> extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, box) {
+        final columns = reportCardColumns(box.maxWidth - padding.horizontal);
+        return _scrollView(columns);
+      },
+    );
+  }
+
+  Widget _scrollView(int columns) {
     return CustomScrollView(
       slivers: [
         if (header != null)
@@ -82,10 +148,28 @@ class ReportCardList<T> extends StatelessWidget {
               ),
             ),
           SliverPadding(
-            padding: EdgeInsets.fromLTRB(padding.left, AppSpacing.sm, padding.right, 0),
+            padding: EdgeInsets.fromLTRB(
+              padding.left,
+              AppSpacing.sm,
+              padding.right,
+              0,
+            ),
+            // صفٌّ هو وحدةُ البناء لا بطاقة: ما يُبنى هو ما يُرى من صفوف.
             sliver: SliverList.builder(
-              itemCount: group.items.length,
-              itemBuilder: (context, i) => cardBuilder(context, group.items[i]),
+              itemCount: (group.items.length / columns).ceil(),
+              itemBuilder: (context, rowIndex) {
+                final start = rowIndex * columns;
+                final end = start + columns > group.items.length
+                    ? group.items.length
+                    : start + columns;
+                return ReportCardRow(
+                  columns: columns,
+                  children: [
+                    for (final item in group.items.sublist(start, end))
+                      cardBuilder(context, item),
+                  ],
+                );
+              },
             ),
           ),
         ],

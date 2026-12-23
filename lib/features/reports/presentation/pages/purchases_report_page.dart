@@ -78,8 +78,9 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
 
   @override
   Widget build(BuildContext context) {
-    final async = ref
-        .watch(purchasesGridProvider(_period.startUtcIso, _period.endUtcIso));
+    final async = ref.watch(
+      purchasesGridProvider(_period.startUtcIso, _period.endUtcIso),
+    );
 
     return ReportScaffold(
       title: AppStrings.purchasesReport,
@@ -87,14 +88,15 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
       showViewSwitch: true,
       onPeriodChanged: (p) => setState(() => _period = p),
       onRefresh: () => ref.refresh(
-          purchasesGridProvider(_period.startUtcIso, _period.endUtcIso)
-              .future),
+        purchasesGridProvider(_period.startUtcIso, _period.endUtcIso).future,
+      ),
       body: async.when(
         loading: () => const LoadingState(),
         error: (e, _) => ErrorState.fromError(
           e,
           onRetry: () => ref.invalidate(
-              purchasesGridProvider(_period.startUtcIso, _period.endUtcIso)),
+            purchasesGridProvider(_period.startUtcIso, _period.endUtcIso),
+          ),
         ),
         data: (rows) => _content(context, rows),
       ),
@@ -123,7 +125,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
 
   Widget _content(BuildContext context, List<PurchasesGridInvoice> invoices) {
     // مزامنةُ صفوف الشبكة لا تُعنى بها البطاقات — ولا شبكةَ مركَّبة لتتلقّاها.
-    final cards = ref.watch(reportViewProvider) == ReportViewMode.cards;
+    final cards = effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards;
     if (!cards) _syncRows(invoices);
     if (invoices.isEmpty) {
       return const EmptyState(
@@ -140,25 +142,27 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
       totalDiscount += inv.discountAmount;
     }
 
-    final stats = StatChipsBar(chips: [
-      StatChip(
-        label: AppStrings.totalCost,
-        value: Formatters.money(totalAmount2, sym),
-        icon: Icons.shopping_cart_outlined,
-      ),
-      StatChip(
-        label: AppStrings.invoicesCount,
-        value: Formatters.integer(invoices.length),
-        icon: Icons.receipt_long_outlined,
-      ),
-      if (totalDiscount > 0)
+    final stats = StatChipsBar(
+      chips: [
         StatChip(
-          label: AppStrings.discountShort,
-          value: Formatters.money(totalDiscount, sym),
-          icon: Icons.percent_outlined,
-          color: Theme.of(context).colorScheme.secondary,
+          label: AppStrings.totalCost,
+          value: Formatters.money(totalAmount2, sym),
+          icon: Icons.shopping_cart_outlined,
         ),
-    ]);
+        StatChip(
+          label: AppStrings.invoicesCount,
+          value: Formatters.integer(invoices.length),
+          icon: Icons.receipt_long_outlined,
+        ),
+        if (totalDiscount > 0)
+          StatChip(
+            label: AppStrings.discountShort,
+            value: Formatters.money(totalDiscount, sym),
+            icon: Icons.percent_outlined,
+            color: Theme.of(context).colorScheme.secondary,
+          ),
+      ],
+    );
 
     if (cards) return _cards(context, invoices, stats: stats, sym: sym);
 
@@ -197,12 +201,20 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
 
   List<TrinaColumn> _columns(BuildContext context) {
     return [
-      // الإجراءات أولاً (الأبرز) — مرتجع لفاتورة الأب فقط، لا لأسطر الدواء.
+      appGridTextColumn(AppStrings.invoiceLabel, _fInvoice, width: 170),
+      // **الإجراءات بعد الفاتورة لا قبلها.** مفتاحُ فتح الشجرة يسكن أوّلَ
+      // عمودٍ ويقتطع من عرضه؛ وكان أوّلُ عمودٍ هو الإجراءات، فيتقاسم
+      // الزرّان ما تبقّى ويفيضان عنه بشريطٍ أحمرَ في كلّ سطر. ومكانُ
+      // المفتاح الطبيعيّ عمودُ الفاتورة: هي ما يُفتَح على أسطره.
+      // ومرتجعُ فاتورة الأب فقط، لا أسطرِ الدواء.
       TrinaColumn(
         title: AppStrings.actionsColumn,
         field: _fActions,
         type: TrinaColumnType.text(),
-        width: 100,
+        // **قياسٌ لا تخمين.** يتقاسم العمودُ عرضَه مع مفتاح فتح الشجرة
+        // (ثلاثةٌ وثمانون بكسلاً من حساب trina)، فمئةٌ تترك للزرّين أربعةً
+        // وعشرين وهما ستّون. مئةٌ وخمسون تُبقي فسحةً عشرة.
+        width: 150,
         enableEditingMode: false,
         enableSorting: false,
         enableColumnDrag: false,
@@ -211,44 +223,67 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         renderer: (ctx) => _actionsCell(context, ctx),
       ),
       // فاتورة/الدواء، ثم الإفرادي وعدد القطع والإجمالي متتالية بعده مباشرة.
-      appGridTextColumn(AppStrings.invoiceLabel, _fInvoice, width: 170),
       appGridNumberColumn(AppStrings.unitPriceColumn, _fUnitPrice, width: 100),
       appGridNumberColumn(AppStrings.piecesCountColumn, _fQty, width: 95),
       // البونص عمود مستقلّ: كميةٌ دخلت المخزون بلا ثمن، وثمنها عند البيع
       // ربحٌ صافٍ. إخفاؤه يجعل القارئ يرى كميةً بلا مصدر ظاهر.
-      appGridNumberColumn('بونص', _fBonus, width: 85, renderer: (ctx) {
-        final v = ctx.cell.value;
-        final n = v is num ? v.toDouble() : 0.0;
-        if (n == 0) return const SizedBox.shrink();
-        return Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(
-            Formatters.number(n),
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              color: context.semantic.success,
-              fontWeight: FontWeight.w700,
+      appGridNumberColumn(
+        'بونص',
+        _fBonus,
+        width: 85,
+        renderer: (ctx) {
+          final v = ctx.cell.value;
+          final n = v is num ? v.toDouble() : 0.0;
+          if (n == 0) return const SizedBox.shrink();
+          return Directionality(
+            textDirection: TextDirection.ltr,
+            child: Text(
+              Formatters.number(n),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: context.semantic.success,
+                fontWeight: FontWeight.w700,
+              ),
             ),
-          ),
-        );
-      }),
-      appGridNumberColumn(AppStrings.total, _fTotal,
-          width: 120, renderer: (ctx) => _totalCell(context, ctx)),
-      appGridTextColumn(AppStrings.dateColumn, _fDate,
-          width: 105, textAlign: TrinaColumnTextAlign.center),
+          );
+        },
+      ),
+      appGridNumberColumn(
+        AppStrings.total,
+        _fTotal,
+        width: 120,
+        renderer: (ctx) => _totalCell(context, ctx),
+      ),
+      appGridTextColumn(
+        AppStrings.dateColumn,
+        _fDate,
+        width: 105,
+        textAlign: TrinaColumnTextAlign.center,
+      ),
       appGridTextColumn('المورّد / البيان', _fParty, width: 180),
       // مخفيان افتراضياً — يُظهَران من زر «الأعمدة» أو قائمة رأس العمود.
-      appGridTextColumn(AppStrings.paymentMethod, _fPayment,
-          width: 110, hide: true),
+      appGridTextColumn(
+        AppStrings.paymentMethod,
+        _fPayment,
+        width: 110,
+        hide: true,
+      ),
       // العملة ظاهرة: مبالغ الفاتورة بعملتها هي، وفاتورتان بعملتين في
       // الجدول نفسه تُقرآن خطأً بلا وسم — والعمود كان مخفيّاً افتراضياً.
-      appGridTextColumn(AppStrings.filterByCurrency, _fCurrency,
-          width: 90, textAlign: TrinaColumnTextAlign.center),
+      appGridTextColumn(
+        AppStrings.filterByCurrency,
+        _fCurrency,
+        width: 90,
+        textAlign: TrinaColumnTextAlign.center,
+      ),
       appGridNumberColumn(AppStrings.discountShort, _fDiscount, width: 90),
-      appGridTextColumn(AppStrings.batchLabel, _fBatch,
-          width: 100, hide: true),
-      appGridTextColumn(AppStrings.expiryColumn, _fExpiry,
-          width: 105, textAlign: TrinaColumnTextAlign.center),
+      appGridTextColumn(AppStrings.batchLabel, _fBatch, width: 100, hide: true),
+      appGridTextColumn(
+        AppStrings.expiryColumn,
+        _fExpiry,
+        width: 105,
+        textAlign: TrinaColumnTextAlign.center,
+      ),
     ];
   }
 
@@ -275,17 +310,20 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         // قيمة الخلية هي الفاتورة الكاملة — نفس نمط سجلّ المبيعات الشجري.
         _fActions: TrinaCell(value: inv),
         _fInvoice: TrinaCell(
-            value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}'),
+          value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
+        ),
         _fDate: TrinaCell(value: _ymd(inv.purchaseDate)),
         _fParty: TrinaCell(
-            value: inv.supplierName.isNotEmpty
-                ? inv.supplierName
-                : AppStrings.supplier),
+          value: inv.supplierName.isNotEmpty
+              ? inv.supplierName
+              : AppStrings.supplier,
+        ),
         _fPayment: TrinaCell(value: _payLabel(inv.paymentMethod)),
         _fCurrency: TrinaCell(
-            value: inv.currencySymbol.isNotEmpty
-                ? inv.currencySymbol
-                : inv.currencyCode),
+          value: inv.currencySymbol.isNotEmpty
+              ? inv.currencySymbol
+              : inv.currencyCode,
+        ),
         _fUnitPrice: TrinaCell(value: ''),
         _fQty: TrinaCell(value: inv.itemsCount),
         _fBonus: TrinaCell(value: inv.bonusQuantity),
@@ -328,7 +366,8 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         _fDiscount: TrinaCell(value: it.discount),
         _fBatch: TrinaCell(value: it.batchNumber),
         _fExpiry: TrinaCell(
-            value: it.expiryDate != null ? Formatters.expiry(it.expiryDate!) : ''),
+          value: it.expiryDate != null ? Formatters.expiry(it.expiryDate!) : '',
+        ),
         _fTotal: TrinaCell(value: it.subTotal),
       },
     );
@@ -341,44 +380,46 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     if (inv is! PurchasesGridInvoice || inv.purchaseId.isEmpty) {
       return const SizedBox.shrink();
     }
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // الفاتورة PDF بهوية الصيدلية — كما في تقرير الموبايل.
-        IconButton(
-          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-          tooltip: 'تصدير PDF',
-          visualDensity: VisualDensity.compact,
-          onPressed: () async {
-            try {
-              await sharePurchaseInvoicePdf(inv,
-                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
-            } catch (e) {
-              if (context.mounted) showFailureSnackbar(context, e);
-            }
-          },
-        ),
-        IconButton(
-          icon: const Icon(Icons.assignment_return_outlined, size: 20),
-          tooltip: AppStrings.purchaseReturnAction,
-          visualDensity: VisualDensity.compact,
-          onPressed: () async {
-            final changed = await Navigator.of(context).push<bool>(
-              MaterialPageRoute(
-                builder: (_) => PurchaseReturnPage(
-                    purchaseId: inv.purchaseId,
-                    invoiceNumber: inv.invoiceNumber),
-              ),
-            );
-            if (changed == true && mounted) {
-              ref.invalidate(purchasesGridProvider(
-                  _period.startUtcIso, _period.endUtcIso));
-            }
-          },
-        ),
-      ],
+    // **تنكمش ولا تفيض.** عرضُ العمود ليس ثابتاً: trina يوزّع الأعمدة على
+    // عرض النافذة، فما يَسَع زرّين في نافذةٍ عريضة يضيق عنهما في أضيق. فبدل
+    // ملاحقة الأرقام، تُعطى الخليّةُ ما عندها وتصغر محتواها عند الحاجة.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // الفاتورة PDF بهوية الصيدلية — كما في تقرير الموبايل.
+          _cellAction(
+            icon: Icons.picture_as_pdf_outlined,
+            tooltip: 'تصدير PDF',
+            onPressed: () => _exportPdf(context, inv),
+          ),
+          _cellAction(
+            icon: Icons.assignment_return_outlined,
+            tooltip: AppStrings.purchaseReturnAction,
+            onPressed: () => _openReturn(context, inv),
+          ),
+        ],
+      ),
     );
   }
+
+  /// **زرٌّ ضيّقٌ بقدر أيقونته.** `IconButton` القياسيّ يحجز ثمانيةً وأربعين
+  /// بكسلاً مربّعة، وزرّان منه في عمودٍ يتقاسم عرضَه مع مفتاح شجرة الفاتورة
+  /// يفيضان عنه — وهو الشريطُ الأحمر المشطَّب على حافّة العمود في كلّ سطر.
+  static Widget _cellAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) => IconButton(
+    icon: Icon(icon, size: 18),
+    tooltip: tooltip,
+    onPressed: onPressed,
+    padding: EdgeInsets.zero,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+  );
 
   // ───────────────────────────── بطاقات ─────────────────────────────
 
@@ -395,8 +436,12 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         dateOf: (inv) => inv.purchaseDate,
         summaryOf: (day) {
           final total = day.fold<double>(0, (s, i) => s + i.totalAmount);
-          final count =
-              arabicCount(day.length, 'فاتورة واحدة', 'فاتورتان', 'فواتير');
+          final count = arabicCount(
+            day.length,
+            'فاتورة واحدة',
+            'فاتورتان',
+            'فواتير',
+          );
           return '${Formatters.money(total, sym)} · $count';
         },
       ),
@@ -410,8 +455,9 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     final sym = inv.currencySymbol.isNotEmpty
         ? inv.currencySymbol
         : inv.currencyCode;
-    final supplier =
-        inv.supplierName.isNotEmpty ? inv.supplierName : 'مورّد غير محدّد';
+    final supplier = inv.supplierName.isNotEmpty
+        ? inv.supplierName
+        : 'مورّد غير محدّد';
     final items = arabicCount(
       inv.items.isNotEmpty ? inv.items.length : inv.itemsCount,
       'صنف واحد',
@@ -500,26 +546,35 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
   }
 
   Future<void> _exportPdf(
-      BuildContext context, PurchasesGridInvoice inv) async {
+    BuildContext context,
+    PurchasesGridInvoice inv,
+  ) async {
     try {
-      await sharePurchaseInvoicePdf(inv,
-          pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+      await sharePurchaseInvoicePdf(
+        inv,
+        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+      );
     } catch (e) {
       if (context.mounted) showFailureSnackbar(context, e);
     }
   }
 
   Future<void> _openReturn(
-      BuildContext context, PurchasesGridInvoice inv) async {
+    BuildContext context,
+    PurchasesGridInvoice inv,
+  ) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         builder: (_) => PurchaseReturnPage(
-            purchaseId: inv.purchaseId, invoiceNumber: inv.invoiceNumber),
+          purchaseId: inv.purchaseId,
+          invoiceNumber: inv.invoiceNumber,
+        ),
       ),
     );
     if (changed == true && mounted) {
       ref.invalidate(
-          purchasesGridProvider(_period.startUtcIso, _period.endUtcIso));
+        purchasesGridProvider(_period.startUtcIso, _period.endUtcIso),
+      );
     }
   }
 

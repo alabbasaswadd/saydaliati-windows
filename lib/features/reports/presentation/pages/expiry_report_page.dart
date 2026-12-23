@@ -53,7 +53,7 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
       title: AppStrings.expiryReport,
       showViewSwitch: true,
       actions: [
-        if (ref.watch(reportViewProvider) == ReportViewMode.table)
+        if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.table)
           AppGridColumnsButton(managerGetter: () => _gridManager),
       ],
       onRefresh: () => ref.refresh(expiryReportProvider(_window).future),
@@ -120,7 +120,7 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
       ),
     ]);
 
-    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+    if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards) {
       return _cards(
         context,
         r,

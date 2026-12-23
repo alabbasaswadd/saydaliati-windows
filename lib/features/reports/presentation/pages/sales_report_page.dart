@@ -61,8 +61,9 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
 
   @override
   Widget build(BuildContext context) {
-    final async =
-        ref.watch(salesGridProvider(_period.startUtcIso, _period.endUtcIso));
+    final async = ref.watch(
+      salesGridProvider(_period.startUtcIso, _period.endUtcIso),
+    );
 
     return ReportScaffold(
       title: AppStrings.salesReport,
@@ -70,13 +71,15 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       showViewSwitch: true,
       onPeriodChanged: (p) => setState(() => _period = p),
       onRefresh: () => ref.refresh(
-          salesGridProvider(_period.startUtcIso, _period.endUtcIso).future),
+        salesGridProvider(_period.startUtcIso, _period.endUtcIso).future,
+      ),
       body: async.when(
         loading: () => const LoadingState(),
         error: (e, _) => ErrorState.fromError(
           e,
           onRetry: () => ref.invalidate(
-              salesGridProvider(_period.startUtcIso, _period.endUtcIso)),
+            salesGridProvider(_period.startUtcIso, _period.endUtcIso),
+          ),
         ),
         data: (rows) => _content(context, rows),
       ),
@@ -101,8 +104,9 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       profit += inv.profit;
       cost += inv.cost;
     }
-    final profitColor =
-        profit >= 0 ? context.semantic.success : theme.colorScheme.error;
+    final profitColor = profit >= 0
+        ? context.semantic.success
+        : theme.colorScheme.error;
 
     final stats = _statsBar(
       profitColor,
@@ -114,7 +118,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       sym: sym,
     );
 
-    if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+    if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards) {
       return _cards(context, invoices, stats: stats, sym: sym);
     }
     return _grid(context, invoices, stats: stats);
@@ -133,8 +137,12 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       dateOf: (inv) => inv.saleDate,
       summaryOf: (day) {
         final total = day.fold<double>(0, (s, i) => s + i.totalAmount);
-        final count =
-            arabicCount(day.length, 'فاتورة واحدة', 'فاتورتان', 'فواتير');
+        final count = arabicCount(
+          day.length,
+          'فاتورة واحدة',
+          'فاتورتان',
+          'فواتير',
+        );
         return '${Formatters.money(total, sym)} · $count';
       },
     );
@@ -156,8 +164,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     final party = inv.customerName.isNotEmpty
         ? inv.customerName
         : AppStrings.cashSale;
-    final items =
-        arabicCount(inv.items.length, 'صنف واحد', 'صنفان', 'أصناف');
+    final items = arabicCount(inv.items.length, 'صنف واحد', 'صنفان', 'أصناف');
 
     return ReportCard(
       key: ValueKey(inv.saleId.isEmpty ? '${inv.invoiceNumber}' : inv.saleId),
@@ -230,8 +237,10 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
 
   Future<void> _exportPdf(BuildContext context, SalesGridInvoice inv) async {
     try {
-      await shareSalesInvoicePdf(inv,
-          pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+      await shareSalesInvoicePdf(
+        inv,
+        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+      );
     } catch (e) {
       if (context.mounted) showFailureSnackbar(context, e);
     }
@@ -240,8 +249,10 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
   Future<void> _openReturn(BuildContext context, SalesGridInvoice inv) async {
     final changed = await Navigator.of(context).push<bool>(
       MaterialPageRoute(
-        builder: (_) =>
-            SaleReturnPage(saleId: inv.saleId, invoiceNumber: inv.invoiceNumber),
+        builder: (_) => SaleReturnPage(
+          saleId: inv.saleId,
+          invoiceNumber: inv.invoiceNumber,
+        ),
       ),
     );
     if (changed == true && mounted) {
@@ -291,46 +302,59 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     );
   }
 
-  Widget _statsBar(Color profitColor, ThemeData theme,
-      {required double totalProfit,
-      required double totalRevenue,
-      required double totalCost,
-      required int count,
-      required String sym}) {
-    return StatChipsBar(chips: [
-      StatChip(
-        label: AppStrings.grossProfit,
-        value: Formatters.money(totalProfit, sym),
-        icon: Icons.trending_up_outlined,
-        color: profitColor,
-      ),
-      StatChip(
-        label: AppStrings.totalRevenue,
-        value: Formatters.money(totalRevenue, sym),
-        icon: Icons.payments_outlined,
-      ),
-      StatChip(
-        label: AppStrings.costOfGoods,
-        value: Formatters.money(totalCost, sym),
-        icon: Icons.shopping_bag_outlined,
-        color: theme.colorScheme.secondary,
-      ),
-      StatChip(
-        label: AppStrings.invoicesCount,
-        value: Formatters.integer(count),
-        icon: Icons.receipt_long_outlined,
-      ),
-    ]);
+  Widget _statsBar(
+    Color profitColor,
+    ThemeData theme, {
+    required double totalProfit,
+    required double totalRevenue,
+    required double totalCost,
+    required int count,
+    required String sym,
+  }) {
+    return StatChipsBar(
+      chips: [
+        StatChip(
+          label: AppStrings.grossProfit,
+          value: Formatters.money(totalProfit, sym),
+          icon: Icons.trending_up_outlined,
+          color: profitColor,
+        ),
+        StatChip(
+          label: AppStrings.totalRevenue,
+          value: Formatters.money(totalRevenue, sym),
+          icon: Icons.payments_outlined,
+        ),
+        StatChip(
+          label: AppStrings.costOfGoods,
+          value: Formatters.money(totalCost, sym),
+          icon: Icons.shopping_bag_outlined,
+          color: theme.colorScheme.secondary,
+        ),
+        StatChip(
+          label: AppStrings.invoicesCount,
+          value: Formatters.integer(count),
+          icon: Icons.receipt_long_outlined,
+        ),
+      ],
+    );
   }
 
   List<TrinaColumn> _columns(BuildContext context) {
     return [
-      // الإجراءات أولاً (الأبرز) — مرتجع لفاتورة الأب فقط، لا لأسطر الدواء.
+      appGridTextColumn(AppStrings.invoiceLabel, _fInvoice, width: 170),
+      // **الإجراءات بعد الفاتورة لا قبلها.** مفتاحُ فتح الشجرة يسكن أوّلَ
+      // عمودٍ ويقتطع من عرضه؛ وكان أوّلُ عمودٍ هو الإجراءات، فيتقاسم
+      // الزرّان ما تبقّى ويفيضان عنه بشريطٍ أحمرَ في كلّ سطر. ومكانُ
+      // المفتاح الطبيعيّ عمودُ الفاتورة: هي ما يُفتَح على أسطره.
+      // ومرتجعُ فاتورة الأب فقط، لا أسطرِ الدواء.
       TrinaColumn(
         title: AppStrings.actionsColumn,
         field: _fActions,
         type: TrinaColumnType.text(),
-        width: 100,
+        // **قياسٌ لا تخمين.** يتقاسم العمودُ عرضَه مع مفتاح فتح الشجرة
+        // (ثلاثةٌ وثمانون بكسلاً من حساب trina)، فمئةٌ تترك للزرّين أربعةً
+        // وعشرين وهما ستّون. مئةٌ وخمسون تُبقي فسحةً عشرة.
+        width: 150,
         enableEditingMode: false,
         enableSorting: false,
         enableColumnDrag: false,
@@ -339,27 +363,50 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         renderer: (ctx) => _actionsCell(context, ctx),
       ),
       // فاتورة/الدواء، ثم الإفرادي وعدد القطع والإجمالي متتالية بعده مباشرة.
-      appGridTextColumn(AppStrings.invoiceLabel, _fInvoice, width: 170),
       appGridNumberColumn(AppStrings.unitPriceColumn, _fUnitPrice, width: 100),
       appGridNumberColumn(AppStrings.piecesCountColumn, _fQty, width: 95),
-      appGridNumberColumn(AppStrings.total, _fTotal,
-          width: 120, renderer: (ctx) => _totalCell(context, ctx)),
-      appGridTextColumn(AppStrings.dateColumn, _fDate,
-          width: 105, textAlign: TrinaColumnTextAlign.center),
+      appGridNumberColumn(
+        AppStrings.total,
+        _fTotal,
+        width: 120,
+        renderer: (ctx) => _totalCell(context, ctx),
+      ),
+      appGridTextColumn(
+        AppStrings.dateColumn,
+        _fDate,
+        width: 105,
+        textAlign: TrinaColumnTextAlign.center,
+      ),
       appGridTextColumn('العميل / البيان', _fParty, width: 180),
       // مخفيان افتراضياً — يُظهَران من زر «الأعمدة» أو قائمة رأس العمود.
-      appGridTextColumn(AppStrings.paymentMethod, _fPayment,
-          width: 110, hide: true),
-      appGridTextColumn(AppStrings.filterByCurrency, _fCurrency,
-          width: 90, hide: true, textAlign: TrinaColumnTextAlign.center),
+      appGridTextColumn(
+        AppStrings.paymentMethod,
+        _fPayment,
+        width: 110,
+        hide: true,
+      ),
+      appGridTextColumn(
+        AppStrings.filterByCurrency,
+        _fCurrency,
+        width: 90,
+        hide: true,
+        textAlign: TrinaColumnTextAlign.center,
+      ),
       appGridNumberColumn(AppStrings.discountShort, _fDiscount, width: 90),
       appGridNumberColumn(AppStrings.costShort, _fCost, width: 110, hide: true),
-      appGridNumberColumn(AppStrings.profitShort, _fProfit,
-          width: 110, renderer: (ctx) => _signedCell(context, ctx)),
-      appGridNumberColumn(AppStrings.marginLabel, _fMargin,
-          width: 85,
-          format: '#,##0.#',
-          renderer: (ctx) => _signedCell(context, ctx, suffix: '%')),
+      appGridNumberColumn(
+        AppStrings.profitShort,
+        _fProfit,
+        width: 110,
+        renderer: (ctx) => _signedCell(context, ctx),
+      ),
+      appGridNumberColumn(
+        AppStrings.marginLabel,
+        _fMargin,
+        width: 85,
+        format: '#,##0.#',
+        renderer: (ctx) => _signedCell(context, ctx, suffix: '%'),
+      ),
     ];
   }
 
@@ -371,36 +418,62 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
     if (inv is! SalesGridInvoice || inv.saleId.isEmpty) {
       return const SizedBox.shrink();
     }
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // الفاتورة PDF بهوية الصيدلية — كما في تقرير الموبايل.
-        IconButton(
-          icon: const Icon(Icons.picture_as_pdf_outlined, size: 20),
-          tooltip: 'تصدير PDF',
-          visualDensity: VisualDensity.compact,
-          onPressed: () => _exportPdf(context, inv),
-        ),
-        IconButton(
-          icon: const Icon(Icons.assignment_return_outlined, size: 20),
-          tooltip: AppStrings.saleReturnAction,
-          visualDensity: VisualDensity.compact,
-          onPressed: () => _openReturn(context, inv),
-        ),
-      ],
+    // **تنكمش ولا تفيض.** عرضُ العمود ليس ثابتاً: trina يوزّع الأعمدة على
+    // عرض النافذة، فما يَسَع زرّين في نافذةٍ عريضة يضيق عنهما في أضيق. فبدل
+    // ملاحقة الأرقام، تُعطى الخليّةُ ما عندها وتصغر محتواها عند الحاجة.
+    return FittedBox(
+      fit: BoxFit.scaleDown,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          // الفاتورة PDF بهوية الصيدلية — كما في تقرير الموبايل.
+          _cellAction(
+            icon: Icons.picture_as_pdf_outlined,
+            tooltip: 'تصدير PDF',
+            onPressed: () => _exportPdf(context, inv),
+          ),
+          _cellAction(
+            icon: Icons.assignment_return_outlined,
+            tooltip: AppStrings.saleReturnAction,
+            onPressed: () => _openReturn(context, inv),
+          ),
+        ],
+      ),
     );
   }
 
+  /// **زرٌّ ضيّقٌ بقدر أيقونته.** `IconButton` القياسيّ يحجز ثمانيةً وأربعين
+  /// بكسلاً مربّعة، وزرّان منه في عمودٍ عرضُه مئةٌ يتقاسمها مع مفتاح شجرة
+  /// الفاتورة يفيضان عنه — وهو الشريطُ الأحمر المشطَّب الذي كان يظهر على
+  /// حافّة العمود في كلّ سطر.
+  static Widget _cellAction({
+    required IconData icon,
+    required String tooltip,
+    required VoidCallback onPressed,
+  }) => IconButton(
+    icon: Icon(icon, size: 18),
+    tooltip: tooltip,
+    onPressed: onPressed,
+    padding: EdgeInsets.zero,
+    visualDensity: VisualDensity.compact,
+    constraints: const BoxConstraints.tightFor(width: 28, height: 28),
+  );
+
   /// قيمة موقَّعة: خضراء للربح وحمراء للخسارة — LTR صراحةً حتى لا تظهر إشارة
   /// السالب بموضع مضلِّل وسط سياق RTL.
-  Widget _signedCell(BuildContext context, TrinaColumnRendererContext ctx,
-      {String suffix = ''}) {
+  Widget _signedCell(
+    BuildContext context,
+    TrinaColumnRendererContext ctx, {
+    String suffix = '',
+  }) {
     final v = ctx.cell.value;
     if (v == null || (v is String && v.isEmpty)) return const SizedBox.shrink();
     final n = v is num ? v.toDouble() : double.tryParse(v.toString());
     if (n == null || n == 0) return const SizedBox.shrink();
-    final color =
-        n >= 0 ? context.semantic.success : Theme.of(context).colorScheme.error;
+    final color = n >= 0
+        ? context.semantic.success
+        : Theme.of(context).colorScheme.error;
     return Directionality(
       textDirection: TextDirection.ltr,
       child: Text(
@@ -434,13 +507,15 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         // قيمة الخلية هي الفاتورة الكاملة — الخلية تحمل بيانات الصف لتبنى منها
         // الأيقونة (نفس نمط تخزين كيان كامل بقيمة خلية مستخدَم بشاشات أخرى).
         _fActions: TrinaCell(value: inv),
-        _fInvoice:
-            TrinaCell(value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}'),
+        _fInvoice: TrinaCell(
+          value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
+        ),
         _fDate: TrinaCell(value: _ymd(inv.saleDate)),
         _fParty: TrinaCell(
-            value: inv.customerName.isNotEmpty
-                ? inv.customerName
-                : AppStrings.cashSale),
+          value: inv.customerName.isNotEmpty
+              ? inv.customerName
+              : AppStrings.cashSale,
+        ),
         _fPayment: TrinaCell(value: _payLabel(inv.paymentMethod)),
         _fCurrency: TrinaCell(value: _symbolOf(inv)),
         _fUnitPrice: TrinaCell(value: ''),

@@ -333,7 +333,7 @@ final class SalesGridProvider
   }
 }
 
-String _$salesGridHash() => r'4357417412eb75ff406c3e9918d9be9fed1ef935';
+String _$salesGridHash() => r'd401869d14f1b686a7d4e785fd30f5343e34357e';
 
 /// Sales tree-grid for a period (keyed by UTC ISO start/end). Online.
 
@@ -423,7 +423,7 @@ final class PurchasesGridProvider
   }
 }
 
-String _$purchasesGridHash() => r'662d88cbdb9891c36728252e80a1314676b60de1';
+String _$purchasesGridHash() => r'561b14a41ba38411fc575d1ce412b69326fc82ea';
 
 /// Purchases tree-grid for a period (keyed by UTC ISO start/end). Online.
 
@@ -511,7 +511,7 @@ final class ProfitReportProvider
   }
 }
 
-String _$profitReportHash() => r'771bd9faa2281c8d13f8e18824473295227b312b';
+String _$profitReportHash() => r'4917fb1a71ca5ef0ee48e7cefd890b7e1075d30a';
 
 /// Profit report for a period + optional currency (keyed). Online.
 
@@ -605,7 +605,7 @@ final class ExpiryReportProvider
   }
 }
 
-String _$expiryReportHash() => r'76abeb207891e5d7624795540f6e0a44a7cda5c9';
+String _$expiryReportHash() => r'4c3acbc6a13b8c13a6a942a317553edccf520749';
 
 /// Batch-level expiry report for a warning window (days). Online.
 
@@ -759,7 +759,7 @@ final class InventoryReportProvider
   }
 }
 
-String _$inventoryReportHash() => r'8338ab84da0f34aaa719c762a1246772e775c013';
+String _$inventoryReportHash() => r'f2fc9a8b6ddb1a1a86094c070ef16aca9a13d37a';
 
 /// Stocktake: all medicines with per-unit cost/sale prices. Online.
 
@@ -802,4 +802,4 @@ final class StocktakeProvider
   }
 }
 
-String _$stocktakeHash() => r'364324a4daffa3b484bd2945dde913e7a8681f9c';
+String _$stocktakeHash() => r'cb9b68b3ff46bc8d60ef712ac6e7f7d7d2c417aa';

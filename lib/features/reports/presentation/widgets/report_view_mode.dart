@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -38,6 +39,15 @@ class ReportView extends _$ReportView {
     await prefs.setString(_prefKey, mode.name);
   }
 }
+
+/// الوضعُ الفعّال بعد حساب عرض النافذة.
+///
+/// **الجدولُ لا يُعرض على نافذةٍ ضيّقة.** تقريرٌ بثلاثةَ عشرَ عموداً دون تسعمئة
+/// بكسل لا يُقرأ: الأعمدةُ تنضغط حتى يفيض محتواها بشريطٍ أحمرَ مشطَّب على كلّ
+/// سطر، وما بقي منها يُمرَّر أفقياً. فتبقى البطاقاتُ هناك مهما كان المحفوظ —
+/// وتعود الخيارُ للمستخدم متى اتّسعت النافذة.
+ReportViewMode effectiveReportView(BuildContext context, ReportViewMode mode) =>
+    context.isCompact ? ReportViewMode.cards : mode;
 
 /// مبدّلُ العرض في شريط التقرير.
 class ReportViewSwitch extends StatelessWidget {

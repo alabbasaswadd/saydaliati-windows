@@ -140,7 +140,7 @@ class _StatementBody extends ConsumerWidget {
                   ? const EmptyState(
                       icon: Icons.receipt_long_outlined,
                       message: 'لا توجد حركات في هذه الفترة')
-                  : ref.watch(reportViewProvider) == ReportViewMode.cards
+                  : effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards
                       ? _cards(context, statement, base: base, own: own)
                       : Padding(
                           padding: const EdgeInsets.fromLTRB(

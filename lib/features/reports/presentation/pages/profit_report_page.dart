@@ -13,6 +13,7 @@ import 'package:saydaliati/features/expenses/expense_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/profit_report.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
@@ -140,7 +141,7 @@ class _ProfitReportPageState extends ConsumerState<ProfitReportPage> {
             report: r,
             conv: conv,
             code: code,
-            cards: ref.watch(reportViewProvider) == ReportViewMode.cards,
+            cards: effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards,
             expanded: _showInvoices,
             onToggle: () => setState(() => _showInvoices = !_showInvoices),
             gridManager: _gridManager,
@@ -788,11 +789,33 @@ class _InvoicesSection extends StatelessWidget {
             if (cards)
               SizedBox(
                 height: 480,
-                child: ListView.builder(
-                  padding: const EdgeInsets.all(AppSpacing.sm),
-                  itemCount: report.invoices.length,
-                  itemBuilder: (context, i) =>
-                      _invoiceCard(context, report.invoices[i]),
+                child: LayoutBuilder(
+                  builder: (context, box) {
+                    // التوزيعُ نفسه الذي تستعمله بقيّةُ التقارير، فلا تختلف
+                    // هذه الكتلةُ عمّا حولها.
+                    final columns = reportCardColumns(
+                      box.maxWidth - AppSpacing.sm * 2,
+                    );
+                    final rows = (report.invoices.length / columns).ceil();
+                    return ListView.builder(
+                      padding: const EdgeInsets.all(AppSpacing.sm),
+                      itemCount: rows,
+                      itemBuilder: (context, rowIndex) {
+                        final start = rowIndex * columns;
+                        final end = start + columns > report.invoices.length
+                            ? report.invoices.length
+                            : start + columns;
+                        return ReportCardRow(
+                          columns: columns,
+                          children: [
+                            for (final inv
+                                in report.invoices.sublist(start, end))
+                              _invoiceCard(context, inv),
+                          ],
+                        );
+                      },
+                    );
+                  },
                 ),
               )
             else

@@ -137,7 +137,7 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
             ),
           ]);
 
-          if (ref.watch(reportViewProvider) == ReportViewMode.cards) {
+          if (effectiveReportView(context, ref.watch(reportViewProvider)) == ReportViewMode.cards) {
             return _cards(
               context,
               r,
