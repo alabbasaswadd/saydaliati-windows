@@ -1,5 +1,4 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
-import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
@@ -108,47 +107,47 @@ class DataSyncController extends _$DataSyncController {
     //    كلُّ نوعٍ يمرّ بالمزامنة التفاضلية أوّلاً: الكاشُ البارد يأتي كاملاً
     //    (الخادم يردّ `resyncRequired`) والدافئُ يأخذ ما تغيّر وحده. والسحبُ
     //    الكامل أدناه ([_legacyFullPull]) بقي للخوادم التي لا تعرف `/Sync`.
-    final tasks = <MapEntry<String, Future<void> Function()>>[
-      // Warm the main warehouse into local storage FIRST, so offline opens
-      // right after login never falsely show "set the warehouse" (it's always
-      // set server-side; it just wasn't cached until the first fetch).
-      MapEntry('المستودع', () async {
-        ref.invalidate(defaultWarehouseProvider);
-        await ref.read(defaultWarehouseProvider.future);
-      }),
-      MapEntry(
-        AppStrings.syncCurrencies,
-        () => _pull(SyncEntityTypes.currencies),
-      ),
-      MapEntry(AppStrings.syncUnits, () => _pull(SyncEntityTypes.units)),
-      MapEntry(
-        AppStrings.syncCategories,
-        () => _pull(SyncEntityTypes.categories),
-      ),
-      MapEntry(
-        AppStrings.syncMedicines,
-        () => _pull(SyncEntityTypes.medicines),
-      ),
-      MapEntry(AppStrings.syncStock, () => _pull(SyncEntityTypes.stocks)),
-      MapEntry(
-        AppStrings.syncCustomers,
-        () => _pull(SyncEntityTypes.customers),
-      ),
-      // الكاتلوغ العام مرآةٌ مستقلّة (٢٢٫٥ ألف صنفٍ مشتركة بين كل الصيدليات،
-      // لا بيانات مستأجر) فلها مؤشّرُها ومسارُها التفاضليّ الخاصّ.
-      MapEntry('الكاتلوغ العام', () async {
-        await ref.read(catalogSyncServiceProvider).sync();
-      }),
-    ];
+    // كشفُ القدرة مرةً واحدة (أ4): خادمٌ لا يعرف `/Sync` كان يكلّف 404
+    // مهدوراً لكل نوعٍ قبل سقوطه للسحب الكامل — فحصُ المؤشّر وحده يجيب
+    // عن الأنواع كلِّها بطلبٍ صغيرٍ واحد.
+    final deltaAvailable =
+        await ref.read(deltaSyncServiceProvider).fetchCursors() != null;
 
-    for (final task in tasks) {
-      state = state.copyWith(step: task.key);
+    Future<void> safe(Future<void> Function() task) async {
       try {
-        await task.value();
+        await task();
       } catch (_) {
         // keep going; a single catalog failing shouldn't block the rest
       }
     }
+
+    // Warm the main warehouse into local storage FIRST, so offline opens
+    // right after login never falsely show "set the warehouse" (it's always
+    // set server-side; it just wasn't cached until the first fetch).
+    state = state.copyWith(step: 'المستودع');
+    await safe(() async {
+      ref.invalidate(defaultWarehouseProvider);
+      await ref.read(defaultWarehouseProvider.future);
+    });
+
+    // الأنواع الستة معاً لا تتابعاً (أ4): مستقلةٌ تماماً والشبكةُ هي
+    // المنتظَر — التتابعُ كان يجعل شاشةَ المزامنة بعد الدخول أطول 3–4×
+    // مما يلزم. كتابات SQLite تتسلسل داخل drift فلا تَزاحُم عليها.
+    state = state.copyWith(step: 'القوائم');
+    await Future.wait([
+      safe(() => _pull(SyncEntityTypes.currencies, delta: deltaAvailable)),
+      safe(() => _pull(SyncEntityTypes.units, delta: deltaAvailable)),
+      safe(() => _pull(SyncEntityTypes.categories, delta: deltaAvailable)),
+      safe(() => _pull(SyncEntityTypes.medicines, delta: deltaAvailable)),
+      safe(() => _pull(SyncEntityTypes.stocks, delta: deltaAvailable)),
+      safe(() => _pull(SyncEntityTypes.customers, delta: deltaAvailable)),
+    ]);
+
+    // الكاتلوغ العام مرآةٌ مستقلّة (٢٢٫٥ ألف صنفٍ مشتركة بين كل الصيدليات،
+    // لا بيانات مستأجر) فلها مؤشّرُها ومسارُها التفاضليّ الخاصّ — وأثقلُ
+    // الجميع فيأتي وحده بعد أن صار كلُّ ما تعرضه الشاشات جاهزاً.
+    state = state.copyWith(step: 'الكاتلوغ العام');
+    await safe(() => ref.read(catalogSyncServiceProvider).sync());
 
     state = SyncProgress(running: false, lastSyncedAt: DateTime.now());
     _invalidateVisibleLists();
@@ -160,11 +159,13 @@ class DataSyncController extends _$DataSyncController {
   /// `/Sync` فيردّ 404؛ وبلا هذا السقوط يبقى كاشُ الجهاز فارغاً إلى الأبد
   /// ويُفتح التطبيق على صيدليةٍ بلا أدوية — عطلٌ أشدُّ ممّا جاء هذا كلُّه
   /// ليُصلحه.
-  Future<void> _pull(String entityType) async {
-    final outcome = await ref
-        .read(deltaSyncServiceProvider)
-        .syncType(entityType);
-    if (!outcome.failed) return;
+  Future<void> _pull(String entityType, {bool delta = true}) async {
+    if (delta) {
+      final outcome = await ref
+          .read(deltaSyncServiceProvider)
+          .syncType(entityType);
+      if (!outcome.failed) return;
+    }
     await _legacyFullPull(entityType);
   }
 
