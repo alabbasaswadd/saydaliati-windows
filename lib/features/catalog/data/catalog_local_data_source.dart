@@ -143,9 +143,17 @@ class CatalogLocalDataSource {
   }
 
   /// Exact offline barcode lookup (for scanning without network).
+  ///
+  /// مطابقةٌ تامّة على الفهرس أولاً (بحثُ موضع — يصيب الصنفَ أحاديَّ
+  /// الباركود وهو الغالب)، فإن أخفقت سقطنا إلى بحثٍ محدود للصنف متعدّدِ
+  /// الباركودات (code بفواصل) بتحقّق الرموز. كانت كلُّ مسحةٍ لا تصيب
+  /// «أدويتي» في منتصف البيع تمسح المرآةَ كلَّها (٢٢٫٥ ألف حمولة) بلا سقف.
   Future<CatalogItem?> byBarcode(String barcode) async {
-    final rows = await _cache.search(barcode);
     final needle = barcode.trim();
+    if (needle.isEmpty) return null;
+    final exact = await _cache.byCode(needle);
+    if (exact != null) return CatalogItemDto.fromJson(exact);
+    final rows = await _cache.search(needle, limit: 25);
     for (final m in rows) {
       // الصنف قد يحمل عدّة باركودات مفصولة بفواصل (عبوات مختلفة).
       final tokens = (m['barcode'] ?? '').toString().split(',');

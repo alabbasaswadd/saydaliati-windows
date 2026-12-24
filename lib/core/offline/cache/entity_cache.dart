@@ -1,7 +1,13 @@
 import 'dart:convert';
 
 import 'package:drift/drift.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:saydaliati/core/offline/db/app_database.dart';
+
+/// يفكّ دفعةً من حمولات JSON. دالةٌ عُليا لأن [compute] لا ينقل المغلقات.
+List<Map<String, dynamic>> _decodePayloads(List<String> payloads) => [
+      for (final p in payloads) jsonDecode(p) as Map<String, dynamic>,
+    ];
 
 /// Generic read/write access to the [CacheEntries] table for one entity type and
 /// tenant. Stores each item's wire JSON (via its `toJson`) and rebuilds it with
@@ -49,21 +55,87 @@ class EntityCache<T> {
     return rows.map(_decode).toList();
   }
 
+  /// كل الصفوف كخرائط سلك، مفكوكةً على عازلٍ خلفي حين تكثر.
+  ///
+  /// للكاشات الكبيرة التي تُقرأ عند الإقلاع (الأدوية، المخزون): فكّ ألفِ صفٍّ
+  /// على خيط الواجهة يُسقط إطارات في اللحظة التي يُفتح فيها التطبيق. العتبة
+  /// موجودة لأن نقل البيانات إلى عازلٍ له ثمنه — فلا يُدفع لعشرة صفوف.
+  ///
+  /// صالحةٌ فقط حين `T == Map<String, dynamic>` (أي كاش بُني بـ
+  /// `jsonEntityCache`)، وهو ما تفترضه كل مستدعياتها.
+  Future<List<Map<String, dynamic>>> getAllRawDecoded({
+    int isolateThreshold = 200,
+  }) async {
+    final rows = await (db.select(db.cacheEntries)..where((_) => _scope)).get();
+    final payloads = [for (final r in rows) r.payloadJson];
+    if (payloads.length < isolateThreshold) return _decodePayloads(payloads);
+    return compute(_decodePayloads, payloads);
+  }
+
   /// Rows whose indexed [name] or [code] contains [term] (case-insensitive
   /// substring), optionally scoped to [parentId]. Filters at the SQL level so only
   /// the matching payloads are decoded. Requires [nameOf]/[codeOf] to have
   /// populated those columns.
+  ///
+  /// **خطوتان لا واحدة.** المطابقة تبدأ بحرف بدل (`%term%`) فلا فهرس يخدمها
+  /// بحثَ موضع — لا مفرّ من مسحة. لكن ما يُمسح يفرق: الخطوة الأولى تطلب
+  /// المعرّفات وحدها، وكلّ أعمدتها (`name`, `code`, `id`) داخل فهرس
+  /// `cache_search` الغطائي، فيمسح المحرّك الفهرس ولا يلمس صفّاً واحداً.
+  /// وكانت المسحة تقرأ `payload_json` لكلّ صنف من ٢٢٫٥ ألفاً — عشرات
+  /// الميغابايتات لتُرجع مئة. الحمولات تُقرأ في الخطوة الثانية للمطابقات
+  /// وحدها، بمعرّفاتها.
   Future<List<T>> search(String term, {String? parentId, int? limit}) async {
     final like = '%${term.trim()}%';
-    final q = db.select(db.cacheEntries)
-      ..where((t) {
-        var cond = _scope & (t.name.like(like) | t.code.like(like));
-        if (parentId != null) cond = cond & t.parentId.equals(parentId);
+    final idQuery = db.selectOnly(db.cacheEntries)
+      ..addColumns([db.cacheEntries.id])
+      ..where(() {
+        var cond = _scope &
+            (db.cacheEntries.name.like(like) | db.cacheEntries.code.like(like));
+        if (parentId != null) {
+          cond = cond & db.cacheEntries.parentId.equals(parentId);
+        }
         return cond;
-      });
-    if (limit != null) q.limit(limit);
-    final rows = await q.get();
-    return rows.map(_decode).toList();
+      }());
+    if (limit != null) idQuery.limit(limit);
+
+    final ids = (await idQuery.get())
+        .map((r) => r.read(db.cacheEntries.id))
+        .whereType<String>()
+        .toList();
+    if (ids.isEmpty) return const [];
+
+    return _byIds(ids);
+  }
+
+  /// الصفوف ذات المعرّفات المعطاة، مفكوكةً — بترتيب [ids] نفسه.
+  ///
+  /// الترتيب يُعاد هنا لأن `IN` لا تَعِد به، والبحث يُسلّم نتائجه بالترتيب
+  /// الذي وجدها به.
+  Future<List<T>> _byIds(List<String> ids) async {
+    final rows = await (db.select(db.cacheEntries)
+          ..where((t) => _scope & t.id.isIn(ids)))
+        .get();
+    final byId = {for (final r in rows) r.id: r};
+    return [
+      for (final id in ids)
+        if (byId[id] case final row?) _decode(row),
+    ];
+  }
+
+  /// صفٌّ واحد بمطابقة [code] التامّة — مسحُ الباركود، مرّةً لكل مسحة.
+  ///
+  /// بحثُ موضعٍ في فهرس `cache_code` بدل مسح الجدول. الصنف متعدّدُ
+  /// الباركودات (code بفواصل) لا تصيبه المطابقةُ التامّة — مستدعيه يسقط
+  /// حينها إلى [search] محدودةٍ ويتحقّق من الرموز (انظر byBarcode في
+  /// catalog_local_data_source).
+  Future<T?> byCode(String code) async {
+    final needle = code.trim();
+    if (needle.isEmpty) return null;
+    final row = await (db.select(db.cacheEntries)
+          ..where((t) => _scope & t.code.equals(needle))
+          ..limit(1))
+        .getSingleOrNull();
+    return row == null ? null : _decode(row);
   }
 
   /// A limited page of all cached rows (no filter) — for a browsable default
@@ -156,7 +228,20 @@ class EntityCache<T> {
     return row.read(countExp) ?? 0;
   }
 
-  Future<bool> get isEmpty async => (await count()) == 0;
+  /// هل في الكاش صفٌّ واحد على الأقل؟
+  ///
+  /// سؤالٌ نعم/لا يُجاب ببحث موضعٍ واحد. كان يُجاب بعدٍّ كامل — ومستدعياته
+  /// تسأله قبل كلّ بحث («هل المرآة دافئة؟»)، فكانت كلّ ضغطة حرفٍ تعدّ
+  /// آلاف الصفوف قبل أن تبدأ البحث أصلاً.
+  Future<bool> hasAny() async {
+    final row = await (db.select(db.cacheEntries)
+          ..where((_) => _scope)
+          ..limit(1))
+        .getSingleOrNull();
+    return row != null;
+  }
+
+  Future<bool> get isEmpty async => !await hasAny();
 
   /// When this type was last pulled from the server for this tenant (null = never).
   Future<DateTime?> lastPulledAt() async {

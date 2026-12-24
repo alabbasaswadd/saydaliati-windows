@@ -134,6 +134,14 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS cache_code '
       'ON cache_entries (entity_type, tenant_id, code)',
     );
+    // الفهرس الغطائي للبحث: يحمل name وcode وid كلّها فمسحةُ `%term%` تمسح
+    // الفهرسَ ولا تلمس صفًّا — كانت تقرأ payload_json لكلّ صنف. يُنشأ هنا
+    // وحده (لا @TableIndex فوق الجدول): إضافتُه هناك تستلزم توليد كود،
+    // وهذه الدالة تُنفَّذ عند كل فتحةٍ فتضمنه للقواعد الجديدة والقديمة سواء.
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS cache_search '
+      'ON cache_entries (entity_type, tenant_id, name, code, id)',
+    );
   }
 
   /// هل يحمل الجدولُ هذا العمود؟ `PRAGMA table_info` يُعدّد أعمدة الجدول

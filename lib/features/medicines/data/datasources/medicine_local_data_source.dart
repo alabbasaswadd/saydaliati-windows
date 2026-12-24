@@ -23,7 +23,9 @@ class MedicineLocalDataSource {
   /// ونسخةٌ ثانية منها تنحرف عنها بصمت فيكتب الفرقُ صفوفاً لا يجدها البحث.
   EntityCache<Map<String, dynamic>> get cache => _cache;
 
-  Future<List<Map<String, dynamic>>> getAll() => _cache.getAll();
+  // القراءة الكاملة تُفكّ على عازلٍ خلفي حين تكثر الصفوف — تُقرأ عند
+  // الإقلاع وبعد كل إبطال، وفكُّها على خيط الواجهة كان يُسقط إطارات.
+  Future<List<Map<String, dynamic>>> getAll() => _cache.getAllRawDecoded();
 
   Future<void> replaceAll(List<Map<String, dynamic>> items) =>
       _cache.replaceAll(items);

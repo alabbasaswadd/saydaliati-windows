@@ -35,7 +35,9 @@ class StockLocalDataSource {
       ((m['quantityAvailable'] ?? 0) as num).toDouble();
 
   /// All cached stock rows (for the stock list's offline fallback).
-  Future<List<Map<String, dynamic>>> getAll() => _cache.getAll();
+  // القراءة الكاملة تُفكّ على عازلٍ خلفي حين تكثر الصفوف — تُقرأ عند
+  // الإقلاع وبعد كل إبطال، وفكُّها على خيط الواجهة كان يُسقط إطارات.
+  Future<List<Map<String, dynamic>>> getAll() => _cache.getAllRawDecoded();
 
   /// Full refresh of the whole stock cache (from the `/Stock` list).
   Future<void> replaceAll(List<Map<String, dynamic>> items) =>
