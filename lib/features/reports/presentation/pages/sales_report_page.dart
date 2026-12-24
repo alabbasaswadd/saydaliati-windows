@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/reports/domain/entities/sales_grid.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/utils/invoice_grid_pdf.dart';
@@ -171,7 +172,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
       icon: Icons.receipt_long_outlined,
       title: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
       subtitle: '$party · ${_payLabel(inv.paymentMethod)} · $items',
-      trailing: _ymd(inv.saleDate),
+      trailing: AppDate.ymdHm(inv.saleDate),
       accent: loss ? semantic.warning : null,
       badge: loss ? ReportCardBadge('خسارة', color: semantic.warning) : null,
       metrics: [
@@ -510,7 +511,7 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
         _fInvoice: TrinaCell(
           value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
         ),
-        _fDate: TrinaCell(value: _ymd(inv.saleDate)),
+        _fDate: TrinaCell(value: AppDate.ymdHm(inv.saleDate)),
         _fParty: TrinaCell(
           value: inv.customerName.isNotEmpty
               ? inv.customerName
@@ -557,11 +558,6 @@ class _SalesReportPageState extends ConsumerState<SalesReportPage> {
 
   static String _symbolOf(SalesGridInvoice inv) =>
       inv.currencySymbol.isNotEmpty ? inv.currencySymbol : inv.currencyCode;
-
-  static String _ymd(DateTime d) {
-    final l = d.toLocal();
-    return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
-  }
 
   static String _payLabel(int method) =>
       method >= 1 && method <= 6 ? PaymentMethod.fromWire(method).label : '—';

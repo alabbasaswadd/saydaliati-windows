@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_return_page.dart';
 import 'package:saydaliati/features/reports/domain/entities/purchases_grid.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
@@ -312,7 +313,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
         _fInvoice: TrinaCell(
           value: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
         ),
-        _fDate: TrinaCell(value: _ymd(inv.purchaseDate)),
+        _fDate: TrinaCell(value: AppDate.ymdHm(inv.purchaseDate)),
         _fParty: TrinaCell(
           value: inv.supplierName.isNotEmpty
               ? inv.supplierName
@@ -472,7 +473,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
       icon: Icons.local_shipping_outlined,
       title: '${AppStrings.invoiceLabel} #${inv.invoiceNumber}',
       subtitle: '$supplier · ${_payLabel(inv.paymentMethod)} · $items',
-      trailing: _ymd(inv.purchaseDate),
+      trailing: AppDate.ymdHm(inv.purchaseDate),
       // البونص كميةٌ دخلت بلا ثمن — تُعلَن على الترويسة لا تُدفن في الأسطر.
       badge: inv.bonusQuantity > 0
           ? ReportCardBadge(
