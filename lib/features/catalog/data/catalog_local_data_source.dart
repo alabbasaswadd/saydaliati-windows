@@ -62,7 +62,9 @@ class CatalogLocalDataSource {
       _cache.indexedKeys();
 
   Future<List<CatalogItem>> allItems() async {
-    final rows = await _cache.getAll();
+    // 22.5 ألف حمولة تُفكّ على عازلٍ خلفي لا على خيط الواجهة (أ6) —
+    // قياسُ المشروع: 331ms فكًّا على الخيط الرئيسي لحظةَ فتح التصفح.
+    final rows = await _cache.getAllRawDecoded();
     return rows.map(CatalogItemDto.fromJson).toList();
   }
 

@@ -264,7 +264,6 @@ class _BrowseAllList extends ConsumerStatefulWidget {
 }
 
 class _BrowseAllListState extends ConsumerState<_BrowseAllList> {
-  static const int _pageSize = 2000;
   List<CatalogItem>? _items;
 
   @override
@@ -274,13 +273,9 @@ class _BrowseAllListState extends ConsumerState<_BrowseAllList> {
   }
 
   Future<void> _loadAll() async {
-    final local = ref.read(catalogLocalDataSourceProvider);
-    final all = <CatalogItem>[];
-    while (true) {
-      final rows = await local.page(limit: _pageSize, offset: all.length);
-      all.addAll(rows);
-      if (rows.length < _pageSize) break;
-    }
+    // قراءةٌ واحدة تُفكّ على عازلٍ خلفي (أ6) — كان التحميل صفحاتٍ من
+    // SQLite تُفكّ حمولاتُها على خيط الواجهة صفحةً بعد صفحة.
+    final all = await ref.read(catalogLocalDataSourceProvider).allItems();
     if (mounted) setState(() => _items = all);
   }
 
@@ -313,6 +308,27 @@ class CatalogGrid extends ConsumerStatefulWidget {
 
 class _CatalogGridState extends ConsumerState<CatalogGrid> {
   TrinaGridStateManager? _manager;
+
+  /// بناءُ صفوف الشبكة على دفعات (أ6): «تصفّح الكل» يسلّم 22.5 ألف صنف،
+  /// وبناءُ TrinaRow لكلٍّ منها في إطارٍ واحد يجمّد الواجهة نصفَ ثانية
+  /// فأكثر. تُبنى أولُ دفعةٍ تملأ الشاشةَ وزيادة، ويُلحَق الباقي إطاراً
+  /// بعد إطار عبر appendRows — والفرزُ والتصفيةُ يعملان على ما وصل.
+  static const int _initialRows = 1500;
+  static const int _appendChunk = 3000;
+  int _appended = 0;
+
+  void _scheduleAppend() {
+    if (_appended >= widget.items.length) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final m = _manager;
+      if (!mounted || m == null) return;
+      final next = widget.items.skip(_appended).take(_appendChunk).toList();
+      if (next.isEmpty) return;
+      m.appendRows([for (final it in next) _row(it)]);
+      _appended += next.length;
+      _scheduleAppend();
+    });
+  }
 
   static const _fId = 'id';
   static const _fName = 'name';
@@ -465,9 +481,16 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
                   Object.hashAllUnordered(myBarcodes),
                   Object.hashAllUnordered(myNameKeys))),
               columns: _columns(byId, myBarcodes, myNameKeys),
-              rows: [for (final it in widget.items) _row(it)],
+              rows: [
+                for (final it in widget.items.take(_initialRows)) _row(it),
+              ],
               onLoaded: (m) {
                 _manager = m;
+                // شبكةٌ جديدة (مفتاحٌ آخر): يُستأنف الإلحاقُ من أول دفعة.
+                _appended = widget.items.length > _initialRows
+                    ? _initialRows
+                    : widget.items.length;
+                _scheduleAppend();
                 // شبكةٌ جديدة (بحث آخر) تبدأ بلا تحديد.
                 if (_checkedCount != 0) {
                   WidgetsBinding.instance.addPostFrameCallback((_) {
