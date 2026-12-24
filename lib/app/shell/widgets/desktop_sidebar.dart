@@ -273,6 +273,14 @@ const _mainSections = <_NavSection>[
     ),
     _NavItem(
       index: 14,
+      label: 'فواتير التسوية',
+      requiredPermission: PermissionCodes.reportsView,
+      icon: Icons.rule_outlined,
+      selectedIcon: Icons.rule,
+      route: AppRoutes.adjustmentsReport,
+    ),
+    _NavItem(
+      index: 14,
       label: 'تقرير الصلاحية',
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.event_busy_outlined,

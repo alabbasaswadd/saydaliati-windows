@@ -48,6 +48,7 @@ abstract final class AppStrings {
   static const String purchasesReportHint =
       'إجمالي التكلفة والفواتير حسب المورّد والدواء';
   static const String inventoryReport = 'تقرير المخزون';
+  static const String adjustmentsReport = 'فواتير التسوية';
   static const String inventoryReportHint =
       'الكميات وقيمة المخزون والمنخفض منه';
   static const String stocktakeReport = 'الجرد';

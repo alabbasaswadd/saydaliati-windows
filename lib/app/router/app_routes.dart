@@ -79,6 +79,7 @@ abstract final class AppRoutes {
   static const String profitReport = '/more/reports/profit';
   static const String purchasesReport = '/more/reports/purchases';
   static const String inventoryReport = '/more/reports/inventory';
+  static const String adjustmentsReport = '/more/reports/adjustments';
   static const String expiryReport = '/more/reports/expiry';
   static const String stocktakeReport = '/more/reports/stocktake';
   static const String prescriptionsReport = '/more/reports/prescriptions';

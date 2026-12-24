@@ -187,6 +187,7 @@ abstract final class ApiEndpoints {
   static const String purchasesSummary = '$_base/Report/purchases-summary';
   static const String inventoryReport = '$_base/Report/inventory';
   static const String stocktakeReport = '$_base/Report/stocktake';
+  static const String stockAdjustmentsReport = '$_base/Report/stock-adjustments';
   static String medicineBatches(String medicineId) =>
       '$_base/Stock/medicine/$medicineId/batches';
 

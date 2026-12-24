@@ -38,6 +38,7 @@ import 'package:saydaliati/features/purchases/presentation/pages/purchases_list_
 import 'package:saydaliati/features/purchases/presentation/pages/stocktake_page.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/pages/account_report_page.dart';
+import 'package:saydaliati/features/reports/presentation/pages/adjustments_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/balance_sheet_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/expiry_report_page.dart';
 import 'package:saydaliati/features/reports/presentation/pages/inventory_report_page.dart';
@@ -103,6 +104,7 @@ const _routePermissions = <String, String>{
   AppRoutes.profitReport: PermissionCodes.reportsView,
   AppRoutes.purchasesReport: PermissionCodes.reportsView,
   AppRoutes.inventoryReport: PermissionCodes.reportsView,
+  AppRoutes.adjustmentsReport: PermissionCodes.reportsView,
   AppRoutes.expiryReport: PermissionCodes.reportsView,
   AppRoutes.stocktakeReport: PermissionCodes.reportsView,
   AppRoutes.prescriptionsReport: PermissionCodes.reportsView,
@@ -280,6 +282,11 @@ GoRouter goRouter(Ref ref) {
               GoRoute(
                 path: AppRoutes.inventoryReport,
                 builder: (c, s) => const InventoryReportPage(),
+              ),
+              GoRoute(
+                path: AppRoutes.adjustmentsReport,
+                builder: (c, s) =>
+                    AdjustmentsReportPage(initialPeriod: ReportPeriod.month()),
               ),
               GoRoute(
                 path: AppRoutes.expiryReport,
