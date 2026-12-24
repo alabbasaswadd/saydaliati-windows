@@ -12,7 +12,7 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.da
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
-import 'package:saydaliati/features/shortages/shortages_page.dart';
+import 'package:saydaliati/features/shortages/shortages.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/features/stocks/presentation/create_opening_batches.dart';
@@ -230,8 +230,12 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   List<Medicine> _filter(List<Medicine> items, Map<String, double> available) {
     // النتيجةُ بعينها ما لم يتغيّر مُدخل: نقرةُ إضافةٍ تعيد بناء اللوحة
     // والكتالوجُ والكمياتُ والبحثُ على حالها — فلا تصفيةَ ولا فرز.
-    final key = Object.hash(identityHashCode(items),
-        identityHashCode(available), _query, _descending);
+    final key = Object.hash(
+      identityHashCode(items),
+      identityHashCode(available),
+      _query,
+      _descending,
+    );
     final cached = _resultCache;
     if (cached != null && _resultKey == key) return cached;
 
@@ -240,8 +244,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
       _keysSource = items;
       _searchKeys = [
         for (final m in items)
-          '${m.displayName}${m.brandName}${m.genericName}'
-              .toLowerCase(),
+          '${m.displayName}${m.brandName}${m.genericName}'.toLowerCase(),
       ];
     }
 
@@ -358,28 +361,49 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
       itemCount: items.length,
       itemBuilder: (_, i) {
         final m = items[i];
-        return PosProductCard(
+        final shortageMode = ref.watch(posShortageModeProvider);
+        final selectedIds = ref.watch(posShortageSelectionProvider);
+        final isPicked = selectedIds.contains(m.id);
+        void toggle() =>
+            ref.read(posShortageSelectionProvider.notifier).toggle(m.id);
+
+        final card = PosProductCard(
           medicine: m,
           available: available[m.id] ?? 0,
           // حدّ «المنخفض» من إعداد الصيدلية — كان 10 مثبَّتة في الثيم.
-          lowThreshold: (ref.watch(lowStockThresholdProvider).value ??
-                  kDefaultLowStockThreshold)
-              .toDouble(),
+          lowThreshold:
+              (ref.watch(lowStockThresholdProvider).value ??
+                      kDefaultLowStockThreshold)
+                  .toDouble(),
           price: widget.priceOf(m),
           currencyCode: widget.currencyCode,
           onInvoiceQuantity: widget.onInvoice[m.id],
           // دواء بلا وحدة مسعَّرة لا يُباع — الكرت يُعطَّل بدل أن يُقبل ثم
           // يُرفض برسالة خطأ بعد النقر.
-          onTap: m.units.isEmpty ? null : () => widget.onPick(m),
-          onAdjust: ref.watch(posAdjustVisibleProvider)
+          // في وضع «طلب نواقص» النقرةُ تحدّد لا تبيع — حتى لدواءٍ بلا
+          // وحدات: تدوينُ نقصه مشروعٌ وإن تعذّر بيعُه.
+          onTap: shortageMode
+              ? toggle
+              : m.units.isEmpty
+              ? null
+              : () => widget.onPick(m),
+          onAdjust: ref.watch(posAdjustVisibleProvider) && !shortageMode
               ? () => _adjust(m)
               : null,
-          onShortage: () => showAddShortageDialog(
-            context,
-            ref,
-            medicineId: m.id,
-            medicineName: m.displayName,
-          ),
+        );
+        if (!shortageMode) return card;
+        // إطارٌ على المحدَّد — بلا مساسٍ بداخل الكرت.
+        return Container(
+          foregroundDecoration: isPicked
+              ? BoxDecoration(
+                  borderRadius: AppRadius.brMd,
+                  border: Border.all(
+                    color: Theme.of(context).colorScheme.primary,
+                    width: 3,
+                  ),
+                )
+              : null,
+          child: card,
         );
       },
     );

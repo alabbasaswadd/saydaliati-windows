@@ -6,9 +6,11 @@ import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/customers/domain/entities/customer.dart';
 import 'package:saydaliati/features/customers/presentation/widgets/customer_picker_field.dart';
+import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_currency_switch.dart';
+import 'package:saydaliati/features/shortages/shortages.dart';
 import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 
@@ -92,12 +94,56 @@ class PosToolbar extends ConsumerWidget {
               tooltip: 'تحديث الأدوية والمخزون',
               onPressed: onRefresh,
             ),
+          // «طلب نواقص» نصاً لا أيقونة (بطلب المستخدم): يبدأ وضعَ تحديد
+          // الأصناف من الكروت، ثم «حفظ (N)» يفتح نافذةَ الكميات.
+          if (!ref.watch(posShortageModeProvider))
+            TextButton.icon(
+              onPressed: () =>
+                  ref.read(posShortageModeProvider.notifier).start(),
+              icon: const Icon(Icons.playlist_add, size: 18),
+              label: const Text('طلب نواقص'),
+            )
+          else ...[
+            FilledButton.tonalIcon(
+              onPressed: () async {
+                final ids = ref.read(posShortageSelectionProvider);
+                if (ids.isEmpty) {
+                  AppSnackbar.info(context, 'انقر الكروت لتحديد الأصناف أولاً');
+                  return;
+                }
+                final all = ref.read(medicineCatalogProvider).value ?? const [];
+                final picked = [
+                  for (final m in all)
+                    if (ids.contains(m.id)) (id: m.id, name: m.displayName),
+                ];
+                final saved = await showShortageQuantitiesDialog(
+                  context,
+                  ref,
+                  picked,
+                );
+                if (saved) {
+                  ref.read(posShortageModeProvider.notifier).stop();
+                }
+              },
+              icon: const Icon(Icons.check, size: 18),
+              label: Text(
+                'حفظ (${ref.watch(posShortageSelectionProvider).length})',
+              ),
+            ),
+            TextButton(
+              onPressed: () =>
+                  ref.read(posShortageModeProvider.notifier).stop(),
+              child: const Text('إلغاء'),
+            ),
+          ],
           // مفتاحُ أزرار التسوية — يُضاء حين تكون ظاهرة، فتُعرَف حالتُه بلا
           // نظرٍ إلى الكروت.
           IconButton(
             icon: Icon(adjustVisible ? Icons.tune : Icons.tune_outlined),
             iconSize: AppSizes.iconMd,
-            color: adjustVisible ? Theme.of(context).colorScheme.primary : pos.textMuted,
+            color: adjustVisible
+                ? Theme.of(context).colorScheme.primary
+                : pos.textMuted,
             tooltip: adjustVisible
                 ? 'إخفاء أزرار التسوية'
                 : 'إظهار أزرار التسوية على الكروت',

@@ -25,9 +25,7 @@ Future<void> showAddShortageDialog(
 }) async {
   final result = await showEntityFormDialog(
     context,
-    title: medicineName == null
-        ? 'إضافة نقص'
-        : 'نقص: $medicineName',
+    title: medicineName == null ? 'إضافة نقص' : 'نقص: $medicineName',
     icon: Icons.playlist_add_outlined,
     fields: [
       if (medicineName == null)
@@ -45,7 +43,9 @@ Future<void> showAddShortageDialog(
     return;
   }
   try {
-    await ref.read(shortageRemoteDataSourceProvider).create(
+    await ref
+        .read(shortageRemoteDataSourceProvider)
+        .create(
           medicineId: medicineId,
           medicineName: name,
           quantity: qty,
@@ -58,6 +58,132 @@ Future<void> showAddShortageDialog(
   } catch (e) {
     if (context.mounted) showFailureSnackbar(context, e);
   }
+}
+
+/// نافذةُ كمياتِ وضع «طلب نواقص»: الأصنافُ المحدَّدة من كروت POS صفاً
+/// صفاً مع حقل كميةٍ لكلٍّ منها وملاحظةٍ واحدةٍ اختيارية — حفظٌ واحد
+/// يدوّنها كلَّها في الدفتر.
+Future<bool> showShortageQuantitiesDialog(
+  BuildContext context,
+  WidgetRef ref,
+  List<({String id, String name})> picked,
+) async {
+  final qtyCtrls = {
+    for (final m in picked) m.id: TextEditingController(text: '1'),
+  };
+  final noteCtrl = TextEditingController();
+
+  final confirmed = await showDialog<bool>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text('طلب نواقص (${picked.length})'),
+      content: SizedBox(
+        width: 420,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Flexible(
+              child: ListView(
+                shrinkWrap: true,
+                children: [
+                  for (final m in picked)
+                    Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              m.name,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                          const SizedBox(width: AppSpacing.sm),
+                          SizedBox(
+                            width: 90,
+                            child: TextField(
+                              controller: qtyCtrls[m.id],
+                              textAlign: TextAlign.center,
+                              keyboardType:
+                                  const TextInputType.numberWithOptions(
+                                    decimal: true,
+                                  ),
+                              decoration: const InputDecoration(
+                                labelText: 'الكمية',
+                                isDense: true,
+                                border: OutlineInputBorder(),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
+            TextField(
+              controller: noteCtrl,
+              decoration: const InputDecoration(
+                labelText: 'ملاحظة للجميع (اختياري)',
+                isDense: true,
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(false),
+          child: const Text('إلغاء'),
+        ),
+        FilledButton(
+          onPressed: () => Navigator.of(ctx).pop(true),
+          child: const Text('حفظ في الدفتر'),
+        ),
+      ],
+    ),
+  );
+
+  var saved = false;
+  if (confirmed == true) {
+    final note = noteCtrl.text.trim();
+    final ds = ref.read(shortageRemoteDataSourceProvider);
+    var okCount = 0;
+    for (final m in picked) {
+      final qty = Formatters.parse(qtyCtrls[m.id]!.text) ?? 0;
+      if (qty <= 0) continue;
+      try {
+        await ds.create(
+          medicineId: m.id,
+          medicineName: m.name,
+          quantity: qty,
+          note: note,
+        );
+        okCount++;
+      } catch (_) {
+        /* يُقال المجموع أدناه */
+      }
+    }
+    ref.invalidate(shortagesProvider);
+    saved = okCount > 0;
+    if (context.mounted) {
+      if (okCount == picked.length) {
+        AppSnackbar.success(context, 'دُوّن $okCount صنفاً في دفتر النواقص');
+      } else {
+        AppSnackbar.error(
+          context,
+          'دُوّن $okCount من ${picked.length} — تحقّق من الاتصال للباقي',
+        );
+      }
+    }
+  }
+  for (final c in qtyCtrls.values) {
+    c.dispose();
+  }
+  noteCtrl.dispose();
+  return saved;
 }
 
 /// دفترُ النواقص: ما لاحظه الكاشير ناقصاً أثناء البيع — قائمةٌ تُحرَّر
@@ -85,9 +211,10 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
       icon: Icons.edit_outlined,
       fields: [
         EntityField(
-            key: 'qty',
-            label: 'الكمية المطلوبة',
-            initial: Formatters.qty(s.quantity)),
+          key: 'qty',
+          label: 'الكمية المطلوبة',
+          initial: Formatters.qty(s.quantity),
+        ),
         EntityField(key: 'note', label: 'ملاحظة', initial: s.note),
       ],
     );
@@ -98,11 +225,9 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
       return;
     }
     try {
-      await ref.read(shortageRemoteDataSourceProvider).update(
-            s.id,
-            quantity: qty,
-            note: (result['note'] ?? '').trim(),
-          );
+      await ref
+          .read(shortageRemoteDataSourceProvider)
+          .update(s.id, quantity: qty, note: (result['note'] ?? '').trim());
       ref.invalidate(shortagesProvider);
       if (mounted) AppSnackbar.success(context, 'حُفظ التعديل');
     } catch (e) {
@@ -111,9 +236,16 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
   }
 
   Future<void> _delete(Shortage s) async {
-    final ok = await showDeleteConfirmationDialog(
+    // «تمّ» لا «حذف»: السطر يغادر الدفتر لأن البضاعة وصلت — والسؤال
+    // تأكيدُ وصولٍ بطلب المستخدم، لا تحذيرَ إتلاف.
+    final ok = await showConfirmationDialog(
       context,
-      itemName: s.medicineName,
+      title: 'تمّ تأمين الصنف؟',
+      message:
+          'هل تأكدتَ أنّ «${s.medicineName}» وصل فعلاً؟\n'
+          'سيُحذف من دفتر النواقص.',
+      confirmLabel: 'نعم، تمّ',
+      icon: Icons.check_circle_outline,
     );
     if (!ok || !mounted) return;
     try {
@@ -133,8 +265,10 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
       return;
     }
     try {
-      await shareShortagesPdf(items,
-          pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+      await shareShortagesPdf(
+        items,
+        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+      );
     } catch (e) {
       if (mounted) showFailureSnackbar(context, e);
     }
@@ -208,55 +342,55 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
   }
 
   List<TrinaColumn> _columns(List<Shortage> rows) => [
-        appGridTextColumn('', _fId, width: 1, hide: true),
-        appGridTextColumn('الصنف', _fName, width: 260),
-        appGridNumberColumn('الكمية المطلوبة', _fQty, width: 130),
-        appGridTextColumn('ملاحظة', _fNote, width: 220),
-        appGridTextColumn('تاريخ التدوين', _fDate, width: 150),
-        appGridTextColumn('دوّنه', _fBy, width: 120),
-        TrinaColumn(
-          title: '',
-          field: _fActions,
-          type: TrinaColumnType.text(),
-          width: 100,
-          enableEditingMode: false,
-          enableContextMenu: false,
-          enableFilterMenuItem: false,
-          enableSorting: false,
-          renderer: (ctx) {
-            final id = ctx.row.cells[_fId]?.value?.toString();
-            final s = rows.where((x) => x.id == id).firstOrNull;
-            if (s == null) return const SizedBox.shrink();
-            return Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                IconButton(
-                  icon: const Icon(Icons.edit_outlined, size: 16),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'تعديل',
-                  onPressed: () => _edit(s),
-                ),
-                IconButton(
-                  icon: const Icon(Icons.check_circle_outline, size: 16),
-                  visualDensity: VisualDensity.compact,
-                  tooltip: 'تأمّن — حذف من القائمة',
-                  color: Theme.of(context).colorScheme.error,
-                  onPressed: () => _delete(s),
-                ),
-              ],
-            );
-          },
-        ),
-      ];
+    appGridTextColumn('', _fId, width: 1, hide: true),
+    appGridTextColumn('الصنف', _fName, width: 260),
+    appGridNumberColumn('الكمية المطلوبة', _fQty, width: 130),
+    appGridTextColumn('ملاحظة', _fNote, width: 220),
+    appGridTextColumn('تاريخ التدوين', _fDate, width: 150),
+    appGridTextColumn('دوّنه', _fBy, width: 120),
+    TrinaColumn(
+      title: '',
+      field: _fActions,
+      type: TrinaColumnType.text(),
+      width: 100,
+      enableEditingMode: false,
+      enableContextMenu: false,
+      enableFilterMenuItem: false,
+      enableSorting: false,
+      renderer: (ctx) {
+        final id = ctx.row.cells[_fId]?.value?.toString();
+        final s = rows.where((x) => x.id == id).firstOrNull;
+        if (s == null) return const SizedBox.shrink();
+        return Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              icon: const Icon(Icons.edit_outlined, size: 16),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'تعديل',
+              onPressed: () => _edit(s),
+            ),
+            IconButton(
+              icon: const Icon(Icons.check_circle_outline, size: 16),
+              visualDensity: VisualDensity.compact,
+              tooltip: 'تأمّن — حذف من القائمة',
+              color: Theme.of(context).colorScheme.error,
+              onPressed: () => _delete(s),
+            ),
+          ],
+        );
+      },
+    ),
+  ];
 
   TrinaRow<dynamic> _row(Shortage s) => TrinaRow(
-        cells: {
-          _fId: TrinaCell(value: s.id),
-          _fName: TrinaCell(value: s.medicineName),
-          _fQty: TrinaCell(value: s.quantity),
-          _fNote: TrinaCell(value: s.note),
-          _fDate: TrinaCell(value: AppDate.ymdHm(s.createdOn)),
-          _fBy: TrinaCell(value: s.createdBy),
-        },
-      );
+    cells: {
+      _fId: TrinaCell(value: s.id),
+      _fName: TrinaCell(value: s.medicineName),
+      _fQty: TrinaCell(value: s.quantity),
+      _fNote: TrinaCell(value: s.note),
+      _fDate: TrinaCell(value: AppDate.ymdHm(s.createdOn)),
+      _fBy: TrinaCell(value: s.createdBy),
+    },
+  );
 }

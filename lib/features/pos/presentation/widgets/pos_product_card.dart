@@ -34,7 +34,6 @@ class PosProductCard extends StatefulWidget {
     required this.onInvoiceQuantity,
     required this.onTap,
     this.onAdjust,
-    this.onShortage,
     this.lowThreshold = PosStockLevel.lowThreshold,
     super.key,
   });
@@ -71,9 +70,6 @@ class PosProductCard extends StatefulWidget {
   /// الرفُّ أمام الكاشير وهو يبيع، فحين يجد العدّ مخالفاً لما على الشاشة
   /// يُصحّحه من مكانه: لا رحلةَ إلى شاشة المخزون ثمّ عودةٌ إلى الفاتورة.
   final VoidCallback? onAdjust;
-
-  /// «أضف إلى النواقص» — تدوينُ ما طلبه الزبون ولم يوجد، من مكانه.
-  final VoidCallback? onShortage;
 
   @override
   State<PosProductCard> createState() => _PosProductCardState();
@@ -130,7 +126,6 @@ class _PosProductCardState extends State<PosProductCard> {
                       selected: selected,
                       onInvoiceQuantity: widget.onInvoiceQuantity,
                       onAdjust: widget.onAdjust,
-                      onShortage: widget.onShortage,
                     ),
                     AppSpacing.vSm,
                     Text(
@@ -180,7 +175,6 @@ class _TopRow extends StatelessWidget {
     required this.selected,
     required this.onInvoiceQuantity,
     this.onAdjust,
-    this.onShortage,
   });
 
   final IconData icon;
@@ -189,7 +183,6 @@ class _TopRow extends StatelessWidget {
   final bool selected;
   final double? onInvoiceQuantity;
   final VoidCallback? onAdjust;
-  final VoidCallback? onShortage;
 
   @override
   Widget build(BuildContext context) {
@@ -228,28 +221,11 @@ class _TopRow extends StatelessWidget {
                 box.maxWidth -
                     AppPosSizes.productIconBox -
                     AppSpacing.sm * 2 -
-                    (onAdjust != null ? AppSizes.iconLg : 0) -
-                    (onShortage != null ? AppSizes.iconLg : 0),
+                    (onAdjust != null ? AppSizes.iconLg : 0),
                 AppPosSizes.cardBadgeMaxWidth,
               ),
             ),
           ],
-          if (onShortage != null)
-            // تدوينُ النقص من مكان ملاحظته: الزبون سأل ولم يوجد — نقرةٌ
-            // تسجّله في دفتر «ما يلزم طلبُه» بلا مغادرة الصندوق.
-            SizedBox(
-              width: AppSizes.iconLg,
-              height: AppSizes.iconLg,
-              child: IconButton(
-                icon: const Icon(Icons.playlist_add),
-                iconSize: AppSizes.iconSm,
-                padding: EdgeInsets.zero,
-                visualDensity: VisualDensity.compact,
-                tooltip: 'أضف إلى النواقص',
-                color: pos.textMuted,
-                onPressed: onShortage,
-              ),
-            ),
           if (onAdjust != null)
             // زرٌّ صغيرٌ هادئ في الزاوية: لا يُزاحم اسمَ الدواء ولا يُلتقط
             // بالنقر العابر على الكرت (له مساحتُه الخاصة).
