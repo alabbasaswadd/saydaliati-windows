@@ -308,6 +308,15 @@ abstract final class AppStrings {
   static const String generalSettings = 'إعدادات عامة';
   static const String pharmacyName = 'اسم الصيدلية';
   static const String notSet = 'غير محدد';
+
+  // صفحة الحساب — الدور والصلاحيات ولافتة وضع الاشتراك (نظير الموبايل).
+  static const String accountAndPermissions = 'الحساب والصلاحيات';
+  static const String roleLabel = 'الدور';
+  static const String permissionsLabel = 'الصلاحيات';
+  static String permissionsEnabled(String count) => '$count مفعّلة';
+  static const String catalogOnlyModeTitle = 'وضع الكاتلوج فقط';
+  static const String catalogOnlyModeBody =
+      'المبيعات والمخزون غير مفعّلة في اشتراكك الحالي — البحث والأسعار والبدائل تعمل كالمعتاد.';
   static const String changeWarehouse = 'تغيير المستودع';
   static const String changeWarehouseSoon =
       'إمكانية تغيير المستودع الرئيسي ستتوفّر قريباً (ميزة قادمة).';

@@ -9,6 +9,7 @@ import 'package:url_launcher/url_launcher.dart';
 /// The links below are placeholders — edit them when the real accounts are
 /// ready (Telegram/Facebook are dummy handles for now).
 const String _kOfficialSite = 'https://codetechsyria.com/saydaliati/';
+const String _kPricingUrl = 'https://codetechsyria.com/saydaliati/#pricing';
 const String _kTelegram = 'https://t.me/saydaliati';
 const String _kFacebook = 'https://facebook.com/saydaliati';
 const String _kAppVersion = '1.0.0';
@@ -117,6 +118,9 @@ class AboutPage extends StatelessWidget {
               children: [
                 _linkTile(context, Icons.language_outlined,
                     AppStrings.officialSite, _kOfficialSite),
+                const Divider(height: 1),
+                _linkTile(context, Icons.sell_outlined,
+                    AppStrings.pricingAndPlans, _kPricingUrl),
                 const Divider(height: 1),
                 _linkTile(context, Icons.send_outlined,
                     AppStrings.telegramLabel, _kTelegram),

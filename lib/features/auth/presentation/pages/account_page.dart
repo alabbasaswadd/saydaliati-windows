@@ -2,8 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/session/session_controller.dart';
+import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
+import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -57,6 +59,12 @@ class AccountPage extends ConsumerWidget {
   Widget _body(BuildContext context, WidgetRef ref, Map<String, dynamic> me) {
     final pharmacy = _text(me['pharmacyName']);
     final userName = _text(me['userName']);
+    final role = _text(me['roleName']);
+    // عدد الصلاحيات من حمولة /Auth/me نفسها — لا نداء شبكة إضافي.
+    final permissions = me['permissions'] is List
+        ? (me['permissions'] as List).length
+        : null;
+    final stockOn = me['stockEnabled'] != false;
 
     return ListView(
       padding: const EdgeInsets.all(AppSpacing.lg),
@@ -64,7 +72,14 @@ class AccountPage extends ConsumerWidget {
         _Identity(
           pharmacy: pharmacy.isNotEmpty ? pharmacy : AppStrings.appName,
           userName: userName,
+          role: role,
         ),
+        // وضع الاشتراك يُقال هنا لا في كل شاشة: من يتساءل «أين المبيعات؟»
+        // يفتح حسابه فيجد الجواب — سطر معلومات للقراءة فقط، لا مفتاح له.
+        if (!stockOn) ...[
+          const SizedBox(height: AppSpacing.md),
+          const _CatalogOnlyBanner(),
+        ],
         const SizedBox(height: AppSpacing.lg),
         Card(
           child: Column(
@@ -89,6 +104,32 @@ class AccountPage extends ConsumerWidget {
             ],
           ),
         ),
+        // بطاقتان لا واحدة: هوية الصيدلية يشترك فيها كل من يدخل، أمّا الدور
+        // والصلاحيات فعن هذا الحساب وحده — خلطهما يُضيع عمّن يصف السطر.
+        if (role.isNotEmpty || permissions != null) ...[
+          const SizedBox(height: AppSpacing.md),
+          Card(
+            child: Column(
+              children: [
+                if (role.isNotEmpty)
+                  _InfoRow(
+                    icon: Icons.badge_outlined,
+                    label: AppStrings.roleLabel,
+                    value: role,
+                  ),
+                if (role.isNotEmpty && permissions != null)
+                  const Divider(height: 1),
+                if (permissions != null)
+                  _InfoRow(
+                    icon: Icons.verified_user_outlined,
+                    label: AppStrings.permissionsLabel,
+                    value: AppStrings.permissionsEnabled(
+                        Formatters.integer(permissions)),
+                  ),
+              ],
+            ),
+          ),
+        ],
         const SizedBox(height: AppSpacing.xl),
         _LogoutButton(onPressed: () => _logout(context, ref)),
       ],
@@ -100,10 +141,15 @@ class AccountPage extends ConsumerWidget {
 
 /// الصورة الرمزية واسم الصيدلية والمستخدم.
 class _Identity extends StatelessWidget {
-  const _Identity({required this.pharmacy, required this.userName});
+  const _Identity({
+    required this.pharmacy,
+    required this.userName,
+    this.role = '',
+  });
 
   final String pharmacy;
   final String userName;
+  final String role;
 
   @override
   Widget build(BuildContext context) {
@@ -127,6 +173,66 @@ class _Identity extends StatelessWidget {
               userName,
               style: theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor),
             ),
+          // الدور مقام لا معلومة اتصال — شارة خضراء تحت الاسم لا سطر في بطاقة.
+          if (role.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.sm),
+            Container(
+              padding: const EdgeInsets.symmetric(
+                  horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+              decoration: BoxDecoration(
+                color: context.semantic.success.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                role,
+                style: theme.textTheme.labelMedium
+                    ?.copyWith(color: context.semantic.success),
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// لافتة وضع «الكاتلوج فقط»: معلومة عن الاشتراك بنبرة info — ليست خطأً ولا
+/// تحذيراً، فالتطبيق يعمل كما بيع — ولا عنصر تفاعلي فيها.
+class _CatalogOnlyBanner extends StatelessWidget {
+  const _CatalogOnlyBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final info = context.semantic.info;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: info.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.menu_book_outlined, size: 20, color: info),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  AppStrings.catalogOnlyModeTitle,
+                  style: theme.textTheme.titleSmall?.copyWith(color: info),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  AppStrings.catalogOnlyModeBody,
+                  style: theme.textTheme.bodySmall?.copyWith(color: info),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
