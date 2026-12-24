@@ -16,6 +16,24 @@ class CustomerRemoteDataSource {
     return list.whereType<Map<String, dynamic>>().toList();
   }
 
+  /// القائمة كاملةً، صفحةً صفحة.
+  ///
+  /// كان الجلب صفحةً واحدة بسقفٍ ثابت: ما فاق السقفَ يضيع بصمت — لا يظهر
+  /// في البحث ويمحو replaceAll به كاشًا أكمل منه. السقف العلوي حارسُ
+  /// حلقةٍ لا سياسة (أ8 في تدقيق 2026-12-24).
+  Future<List<Map<String, dynamic>>> listAll({
+    int pageSize = 500,
+    int maxPages = 50,
+  }) async {
+    final all = <Map<String, dynamic>>[];
+    for (var page = 0; page < maxPages; page++) {
+      final rows = await list(limit: pageSize, offset: page * pageSize);
+      all.addAll(rows);
+      if (rows.length < pageSize) break;
+    }
+    return all;
+  }
+
   Future<void> create(Map<String, dynamic> body) =>
       _api.post(ApiEndpoints.customers, data: body);
 

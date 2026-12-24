@@ -19,7 +19,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
   @override
   Future<Result<List<Customer>>> getCustomers() async {
     try {
-      final raw = await _remote.list();
+      final raw = await _remote.listAll();
       // رجوعٌ ناجح (200) بقائمة فارغة غالباً عطل مؤقت بالتوكن أو الخادم، لا
       // قائمة عملاء فُرِّغت فعلاً — فلا يُستبدَل به الكاش الصحيح إلا أن يكن
       // فارغاً أصلاً.

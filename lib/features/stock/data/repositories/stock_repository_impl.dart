@@ -18,8 +18,13 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<Result<List<Stock>>> getStocks({int? limit, int? offset}) async {
     try {
-      final raw = await _remote.list(limit: limit, offset: offset);
-      final unpaged = offset == null || offset == 0;
+      // التحميل غير المُرقَّم يسحب كلَّ الدفعات صفحةً صفحة: السقف القديم
+      // (100) كان يجعل كمياتِ POS وفرزَها خاطئةً فوق مئة دفعة، ويقلّص
+      // كاشَ المزامنة الكامل إلى مئة صف عند أول إبطال.
+      final unpaged = (offset == null || offset == 0) && limit == null;
+      final raw = unpaged
+          ? await _remote.listAll()
+          : await _remote.list(limit: limit, offset: offset);
       // رجوعٌ ناجح (200) بقائمة فارغة بتحميل غير مُرقَّم ليس بالضرورة أن
       // المخزون فُرِّغ فعلاً — غالباً عطل مؤقت بالتوكن أو الخادم. لا يُستبدَل
       // به الكاش المحلي الصحيح إلا أن يكن فارغاً أصلاً، وإلا امتُحي مخزونٌ

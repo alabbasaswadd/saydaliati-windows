@@ -29,7 +29,7 @@ class MedicineRepositoryImpl implements MedicineRepository {
   @override
   Future<Result<List<Medicine>>> getCatalog() async {
     try {
-      final raw = await _remote.list();
+      final raw = await _remote.listAll();
       // رجوعٌ ناجح (200) بقائمة فارغة ليس بالضرورة كتالوغاً فُرِّغ فعلاً —
       // غالباً عطل مؤقت بالتوكن أو بالخادم (شوهد فعلياً على بيئة الديف).
       // كان يُستبدَل به التخزين المحلي فوراً، فيُمحى كتالوغٌ صحيح سبق
