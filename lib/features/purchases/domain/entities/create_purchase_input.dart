@@ -17,6 +17,7 @@ class CreatePurchaseInput {
     this.amountsInOriginalCurrency = false,
     this.isOpeningBalance = false,
     this.discountAmount = 0,
+    this.clientRequestId,
   });
 
   final String currencyId;
@@ -49,7 +50,14 @@ class CreatePurchaseInput {
   /// حسم على مستوى الفاتورة (قيمة بالعملة الأساسية).
   final double discountAmount;
 
+  /// مفتاح تكرار يولَّد مرة لكل فاتورة تُؤلَّف على الشاشة: «انتهت المهلة»
+  /// بعد نجاح الخادم فعلياً ثم ضغطُ «حفظ» ثانيةً كان يسجّل فاتورتين
+  /// تضاعفان المخزون وذمّة المورّد — الخادم يكتشف المفتاح المكرر ويعيد
+  /// الفاتورة الموجودة (نفس آلية البيع).
+  final String? clientRequestId;
+
   Map<String, dynamic> toJson() => {
+        'clientRequestId': clientRequestId,
         'supplierId': supplierId,
         'userId': null,
         'currencyId': currencyId,

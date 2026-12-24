@@ -54,6 +54,7 @@ import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_number_field.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_toolbar_field.dart';
 import 'package:trina_grid/trina_grid.dart';
+import 'package:uuid/uuid.dart';
 
 /// Plain, parse-safe number string (no thousands separators) — the price/qty
 /// fields are read back with `double.tryParse`, which rejects grouped values.
@@ -147,6 +148,11 @@ class PurchaseCreatePage extends ConsumerStatefulWidget {
 
 class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   final List<_PurLine> _lines = [];
+
+  /// مفتاح تكرار واحد لعمر هذه الفاتورة على الشاشة: «انتهت المهلة» بعد
+  /// نجاح الخادم فعلياً ثم ضغطُ «حفظ» ثانيةً كان يسجّل فاتورتين — الخادم
+  /// يكتشف المفتاح المكرر ويعيد الموجودة (نفس آلية البيع).
+  final String _clientRequestId = const Uuid().v4();
 
   /// آخر كتالوغ أدوية معروف — اختصار «إضافة مادة» يُستدعى من خارج دورة
   /// البناء فيحتاج آخر قيمة معروفة (نفس حل فاتورة المبيعات).
@@ -507,6 +513,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             true;
 
     final input = CreatePurchaseInput(
+      clientRequestId: _clientRequestId,
       currencyId: base?.id ?? currencyId,
       originalCurrencyId: isForeign ? selected.id : null,
       amountsInOriginalCurrency: serverConverts,
