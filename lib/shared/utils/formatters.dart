@@ -40,8 +40,16 @@ abstract final class Formatters {
   ///
   /// الصلاحية في كل البرنامج شهرٌ وسنة: العلبة لا تحمل يوماً، والدواء صالحٌ
   /// حتى نهاية الشهر المطبوع (يُخزَّن آخر يومٍ فيه، راجع `ExpiryMonth`).
-  static String expiry(DateTime value) =>
-      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+  /// (مرآةُ `ExpiryMonth.format` — آخرُ الشهرِ يُعرض شهراً/سنة، ويومٌ
+  /// اختير قصداً يظهر كاملاً: `15/05/2027`. التكرار مقصود: utils لا
+  /// تستورد من features.)
+  static String expiry(DateTime value) {
+    final lastDay = DateTime(value.year, value.month + 1, 0).day;
+    final my = '${value.month.toString().padLeft(2, '0')}/${value.year}';
+    return value.day == lastDay
+        ? my
+        : '${value.day.toString().padLeft(2, '0')}/$my';
+  }
 
   /// رقمٌ مُعدٌّ **للتحرير** — بلا فواصل آلاف.
   ///

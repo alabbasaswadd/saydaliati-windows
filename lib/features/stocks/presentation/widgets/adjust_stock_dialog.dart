@@ -91,12 +91,16 @@ class _AdjustStockDialog extends ConsumerStatefulWidget {
 class _BatchDraft {
   _BatchDraft({required this.quantity, this.expiry, this.known});
 
+  // ملاحظة: [known] تُعاد تسويتها في [_pending] بمطابقة التاريخ الحالي على
+  // دفعات الخادم المعروفة — فتغييرُ تاريخ سطرٍ «معروف» يحوّله تلقائياً إلى
+  // إنشاءٍ إن لم يطابق دفعةً قائمة، والعكس.
+
   final TextEditingController quantity;
   DateTime? expiry;
 
   /// الكميةُ المعروفة لهذه الدفعة قبل التسوية — تُعرف للدفعة المفتوحة وحدها،
   /// وتُجهَل لكلّ تاريخٍ يُضاف بعدها (الخادم هو من يحسب فرقَها).
-  final double? known;
+  double? known;
 
   void dispose() => quantity.dispose();
 }
@@ -110,7 +114,13 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
   /// الرفّ، وما بلا تاريخٍ في الآخر.
   List<_BatchDraft> _seed() {
     final batches = widget.batches;
-    if (batches == null || batches.isEmpty) {
+    if (batches != null && batches.isEmpty) {
+      // قائمةُ دفعاتٍ وصلت **فارغة**: لا شيءَ عند الخادم يُضبط — السطرُ
+      // الأول إنشاءٌ من البداية (كان يُبذر «معروفاً» بكمية صفر، فيذهب
+      // ضبطاً إلى الخادم ويرتدّ «لا توجد دفعة مطابقة للتسوية»).
+      return [_BatchDraft(quantity: TextEditingController(text: '0'))];
+    }
+    if (batches == null) {
       return [
         _BatchDraft(
           quantity: TextEditingController(
@@ -155,10 +165,21 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
     return v;
   }
 
-  /// مفتاحُ الدفعة: الشهرُ والسنة، فتاريخان في الشهر نفسه دفعةٌ واحدة عند
-  /// الخادم — وسطران عليهما في الحوار يتنازعان كميتَها.
-  static String _key(DateTime? d) =>
-      d == null ? '' : '${d.year}-${d.month.toString().padLeft(2, '0')}';
+  /// مفتاحُ الدفعة: التاريخُ الكامل — الدفعاتُ صارت قد تحمل يوماً بعينه
+  /// (المنتقي الجديد)، فدفعتا 15/05 و31/05 دفعتان حقيقيتان لا واحدة.
+  static String _key(DateTime? d) => d == null
+      ? ''
+      : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+
+  /// دفعاتُ الخادم المعروفة بمفاتيح تواريخها — مرجعُ التصنيف وقتَ الإرسال.
+  late final Map<String, double> _knownByKey = () {
+    final batches = widget.batches;
+    if (batches != null) {
+      return {for (final b in batches) _key(b.expiry): b.quantity};
+    }
+    // فُتح الحوار على دفعةٍ بعينها من شاشة المخزون: هي وحدها المعروفة.
+    return {_key(widget.expiryDate): widget.currentQuantity};
+  }();
 
   void _add() {
     setState(() {
@@ -190,7 +211,11 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         _error = 'تاريخُ صلاحيةٍ مكرَّر — ادمج كميتَيه في سطرٍ واحد';
         return null;
       }
-      // دفعةٌ جديدةٌ بصفر لا شيء فيها تُسوّى؛ والمفتوحةُ بكميتها نفسِها كذلك.
+      // التصنيفُ بمطابقة التاريخ على دفعات الخادم لا بما بُذر عند الفتح:
+      // سطرٌ عدّل المستخدمُ تاريخَه إلى تاريخٍ لا دفعةَ له صار إنشاءً،
+      // وإلى تاريخِ دفعةٍ قائمة صار ضبطاً لها — صحيحٌ لكل الحالات.
+      b.known = _knownByKey[_key(b.expiry)];
+      // دفعةٌ جديدةٌ بصفر لا شيء فيها يُنشأ؛ والقائمةُ بكميتها نفسِها كذلك.
       if (b.known == null && qty == 0) continue;
       if (b.known != null && qty == b.known) continue;
       pending.add(b);
