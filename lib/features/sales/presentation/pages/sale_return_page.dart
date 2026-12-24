@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale_return.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
 import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -130,6 +132,12 @@ class _SaleReturnPageState extends ConsumerState<SaleReturnPage> {
     if (!mounted) return;
     result.fold(
       (_) {
+        // البضاعة عادت للرفّ وقيمة المخزون تغيّرت بقيد المرتجع — بلا إبطالٍ
+        // تبقى شاشة المخزون وكروت نقطة البيع على الكميات القديمة
+        // (quick_return يُبطل أصلاً؛ هذه الشاشة كانت تكتفي بالرسالة).
+        ref
+          ..invalidate(stockListProvider)
+          ..invalidate(dashboardProvider);
         AppSnackbar.success(context, 'تم تسجيل مرتجع المبيعات بنجاح');
         Navigator.of(context).pop(true);
       },
