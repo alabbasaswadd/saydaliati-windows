@@ -204,6 +204,7 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
   }
 
   Future<void> _submit() async {
+    if (_saving) return;
     setState(() => _error = null);
     final pending = _pending();
     if (pending == null) {
@@ -227,34 +228,55 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
 
     setState(() => _saving = true);
 
+    // ما نجح يُحذف من القائمة فور نجاحه: فشلٌ في منتصف الطريق كان يُبقي
+    // كلَّ الأسطر — ومنها ما نُفِّذ فعلاً — فإعادةُ المحاولة تعيد إنشاء
+    // دفعات «أول المدة» الجديدة مرةً ثانية (الإنشاءُ جمعيٌّ لا ضبطيّ،
+    // فتكراره ازدواجُ مخزونٍ حقيقي). ضبطُ الكمية إلى هدفٍ متكرّرُ
+    // التطبيق بطبيعته، أمّا الإنشاء فلا — فيُحمى بالحذف الفوري.
+    final done = <_BatchDraft>{};
+    var issued = 0;
+    var moved = 0.0;
+
+    void dropDone() {
+      if (done.isEmpty) return;
+      setState(() => _batches.removeWhere(done.contains));
+      for (final b in done) {
+        b.dispose();
+      }
+      done.clear();
+    }
+
     try {
       final adjust = ref.read(adjustStockProvider);
       final note = _note.text.trim();
-      var issued = 0;
-      var moved = 0.0;
 
       // **دفعةٌ لا وجودَ لها تُقيَّد ولا تُسوَّى.** الضبطُ يفترض دفعةً قائمة،
       // فإرسالُه على تاريخٍ جديد يردّ «لا توجد دفعة مطابقة للتسوية».
-      final fresh = [
+      final freshDrafts = [
         for (final b in pending)
-          if (b.known == null)
-            (expiry: b.expiry, quantity: _parse(b.quantity.text)!),
+          if (b.known == null) b,
       ];
-      if (fresh.isNotEmpty) {
+      if (freshDrafts.isNotEmpty) {
         final creator = widget.onCreateBatches;
         if (creator == null) {
           throw StateError(
             'دفعةٌ جديدة لا تُسوَّى — أدخلها من «أول المدة».',
           );
         }
+        final fresh = [
+          for (final b in freshDrafts)
+            (expiry: b.expiry, quantity: _parse(b.quantity.text)!),
+        ];
         final error = await creator(fresh);
         if (error != null) throw StateError(error);
         issued += fresh.length;
         moved += fresh.fold<double>(0, (t, b) => t + b.quantity);
+        done.addAll(freshDrafts);
       }
 
       // سطراً سطراً لا دفعةً واحدة: لكلّ دفعةٍ فاتورتُها عند الخادم، وفشلُ
-      // الثانية لا يُلغي الأولى — فيُقال ما تمّ لا «فشلت التسوية».
+      // الثانية لا يُلغي الأولى — فيُقال ما تمّ ويُحذف من القائمة، ويبقى
+      // ما فشل وما لم يبدأ لإعادة المحاولة.
       for (final b in pending) {
         if (b.known == null) continue;
         final result = await adjust(AdjustStockInput(
@@ -266,6 +288,7 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         ));
         if (result.delta != 0) issued++;
         moved += result.delta.abs();
+        done.add(b);
       }
 
       if (!mounted) return;
@@ -279,7 +302,16 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       );
     } catch (error) {
       if (!mounted) return;
-      setState(() => _saving = false);
+      final doneCount = done.length;
+      dropDone();
+      setState(() {
+        _saving = false;
+        if (doneCount > 0) {
+          _error =
+              'نجح $doneCount من ${pending.length} وحُذف من القائمة — '
+              'أصلح العلّة وأعد المحاولة للباقي';
+        }
+      });
       showFailureSnackbar(context, error);
     }
   }
