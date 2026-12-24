@@ -21,6 +21,8 @@ abstract interface class ApiClient {
 
   Future<dynamic> put(String path, {Object? data});
 
+  Future<dynamic> patch(String path, {Object? data});
+
   Future<dynamic> delete(String path, {Object? data});
 }
 
@@ -58,6 +60,10 @@ class DioApiClient implements ApiClient {
   @override
   Future<dynamic> put(String path, {Object? data}) =>
       _send(() => _dio.put<dynamic>(path, data: data));
+
+  @override
+  Future<dynamic> patch(String path, {Object? data}) =>
+      _send(() => _dio.patch<dynamic>(path, data: data));
 
   @override
   Future<dynamic> delete(String path, {Object? data}) =>

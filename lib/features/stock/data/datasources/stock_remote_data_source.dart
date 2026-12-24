@@ -22,4 +22,19 @@ class StockRemoteDataSource {
       _api.put(ApiEndpoints.stockById(id), data: body);
 
   Future<void> delete(String id) => _api.delete(ApiEndpoints.stockById(id));
+
+  /// تصحيح تاريخ صلاحية الدفعة وحده — لا يمسّ الكمية ولا الكلفة.
+  ///
+  /// يُرسَل منتصفُ ليل اليوم بتوقيت UTC لا المحلي: `toUtc()` على منتصف ليلٍ
+  /// محلي (سوريا +3) يُرجِع اليومَ للوراء، والخادم يقتطع الوقت فيحفظ اليوم
+  /// السابق (نفس علاج الموبايل حرفياً).
+  Future<void> setExpiry(String id, DateTime? expiry) => _api.patch(
+        ApiEndpoints.stockExpiry(id),
+        data: {
+          'expiryDate': expiry == null
+              ? null
+              : DateTime.utc(expiry.year, expiry.month, expiry.day)
+                  .toIso8601String(),
+        },
+      );
 }

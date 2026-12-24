@@ -7,4 +7,8 @@ abstract interface class StockRepository {
   Future<Result<void>> create(CreateStockInput input);
   Future<Result<void>> update(String id, UpdateStockInput input);
   Future<Result<void>> delete(String id);
+
+  /// تصحيح تاريخ صلاحية الدفعة وحده — من تقرير الصلاحية مباشرةً، بلا
+  /// المرور بحوار تعديل المخزون الكامل (نفس مسار الموبايل).
+  Future<Result<void>> setExpiry(String id, DateTime? expiry);
 }

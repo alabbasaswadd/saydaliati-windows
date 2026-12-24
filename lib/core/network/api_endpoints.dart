@@ -108,6 +108,8 @@ abstract final class ApiEndpoints {
   // ---- Stock ----
   static const String stocks = '$_base/Stock';
   static String stockById(String id) => '$_base/Stock/$id';
+  // تصحيح تاريخ صلاحية دفعة — PATCH (نفس نقطة الموبايل).
+  static String stockExpiry(String id) => '$_base/Stock/$id/expiry';
   static String stockWarehousesForMedicine(String medicineId) =>
       '$_base/Stock/medicine/$medicineId/warehouses';
   // تسوية جرد دفعة (دواء + صلاحية + مستودع) — يُنشئ حركة إدخال/إخراج تلقائياً.

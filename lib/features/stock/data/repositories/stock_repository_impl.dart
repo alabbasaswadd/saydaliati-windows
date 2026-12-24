@@ -59,6 +59,10 @@ class StockRepositoryImpl implements StockRepository {
   @override
   Future<Result<void>> delete(String id) => _guard(() => _remote.delete(id));
 
+  @override
+  Future<Result<void>> setExpiry(String id, DateTime? expiry) =>
+      _guard(() => _remote.setExpiry(id, expiry));
+
   Future<Result<void>> _guard(Future<void> Function() action) async {
     try {
       await action();

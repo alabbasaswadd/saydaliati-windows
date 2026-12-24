@@ -2,14 +2,19 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
 import 'package:saydaliati/features/reports/domain/entities/expiry_report.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_bar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -35,6 +40,7 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
 
   TrinaGridStateManager? _gridManager;
 
+  static const _fId = 'id';
   static const _fName = 'name';
   static const _fWarehouse = 'warehouse';
   static const _fExpiry = 'expiry';
@@ -168,6 +174,15 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
                         _row(b, expired: expiredIds.contains(identityHashCode(b))),
                     ],
                     onLoaded: (m) => _gridManager = m,
+                    // نقرة مزدوجة = تصحيح تاريخ الصلاحية من مكانه: سيرُ
+                    // «نظّف تقرير الصلاحية» كان مقطوعاً — التصحيح يستلزم
+                    // الذهاب لشاشة المخزون والبحث عن الدفعة من جديد.
+                    onRowDoubleTap: (e) {
+                      final id = e.row.cells[_fId]?.value?.toString();
+                      final batch =
+                          rows.where((b) => b.stockId == id).firstOrNull;
+                      if (batch != null) _editExpiry(batch);
+                    },
                     // تلوين السطر بلون الحالة (برتقالي قريب / أحمر منتهٍ).
                     rowColorCallback: (ctx) {
                       final expired =
@@ -259,6 +274,8 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
 
     return ReportCard(
       key: ValueKey(b.stockId),
+      // نقرة = تصحيح التاريخ من مكانه (نفس سير الموبايل).
+      onTap: () => _editExpiry(b),
       icon: expired ? Icons.event_busy_outlined : Icons.schedule_outlined,
       title: b.brandName,
       subtitle: b.warehouseName.isEmpty ? null : b.warehouseName,
@@ -294,6 +311,8 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
 
   List<TrinaColumn> _columns(Color soonColor, Color expiredColor) {
     return [
+      // معرّف الدفعة — مخفيٌّ، تقرأه نقرةُ التصحيح المزدوجة فقط.
+      appGridTextColumn('', _fId, width: 1, hide: true),
       appGridTextColumn(AppStrings.medicineName, _fName, width: 240),
       appGridTextColumn(AppStrings.warehouseColumn, _fWarehouse,
           width: 140, hide: true),
@@ -348,9 +367,51 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
     ];
   }
 
+  /// تصحيح تاريخ صلاحية الدفعة من التقرير مباشرةً (شهر/سنة بصيغ
+  /// [ExpiryMonth] المرنة — «5/27»، «05/2027»…؛ يُخزَّن آخرُ يوم بالشهر).
+  Future<void> _editExpiry(ExpiryBatch b) async {
+    final current = b.expiryDate.toLocal();
+    final result = await showEntityFormDialog(
+      context,
+      title: '${AppStrings.expiryColumn}: ${b.brandName}',
+      icon: Icons.event_outlined,
+      fields: [
+        EntityField(
+          key: 'expiry',
+          label: 'الصلاحية (شهر/سنة)',
+          initial:
+              '${current.month.toString().padLeft(2, '0')}/${current.year}',
+          isRequired: true,
+        ),
+      ],
+    );
+    if (result == null || !mounted) return;
+
+    final parsed = ExpiryMonth.parse(result['expiry'] ?? '');
+    if (parsed == null) {
+      AppSnackbar.error(context, 'صيغة غير مقروءة — مثال: 05/2027');
+      return;
+    }
+
+    final saved =
+        await ref.read(stockRepositoryProvider).setExpiry(b.stockId, parsed);
+    if (!mounted) return;
+    saved.fold(
+      (_) {
+        // التقرير والمخزون كلاهما يقرأ التاريخ — يُبطَلان معاً.
+        ref
+          ..invalidate(expiryReportProvider)
+          ..invalidate(stockListProvider);
+        AppSnackbar.success(context, 'تم تصحيح تاريخ الصلاحية');
+      },
+      (failure) => showFailureSnackbar(context, failure),
+    );
+  }
+
   TrinaRow<dynamic> _row(ExpiryBatch b, {required bool expired}) {
     return TrinaRow(
       cells: {
+        _fId: TrinaCell(value: b.stockId),
         _fName: TrinaCell(value: b.brandName),
         _fWarehouse: TrinaCell(value: b.warehouseName),
         _fExpiry: TrinaCell(value: Formatters.expiry(b.expiryDate)),
