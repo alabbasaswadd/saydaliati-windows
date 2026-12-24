@@ -44,6 +44,11 @@ abstract final class DioFactory {
       ),
     );
 
+    // فكّ JSON في isolate خلفي لا على خيط الواجهة: ردود /Medicine (عدة MB)
+    // كانت تُفكّ في أحسّ اللحظات فتُسقط إطارات أثناء التجديد الخلفي —
+    // الموبايل يضبطه منذ البداية وهذه مساواةٌ به (أ9 في تدقيق 2026-12-24).
+    dio.transformer = BackgroundTransformer();
+
     if (!kIsWeb && AppConfig.allowBadCertificates) {
       dio.httpClientAdapter = IOHttpClientAdapter(
         createHttpClient: () => HttpClient()

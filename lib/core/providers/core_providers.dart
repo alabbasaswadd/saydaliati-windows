@@ -37,9 +37,11 @@ Dio dio(Ref ref) {
   dio.interceptors.add(const AppVersionInterceptor());
   dio.interceptors.add(AuthInterceptor(ref));
   if (kDebugMode) {
+    // أجسام الردود لا تُطبع: رد /Medicine بعدة MB كان يجمّد الواجهة ثوانيَ
+    // في كل مزامنة أثناء التطوير ويفسد أي قياس أداء. الترويسات والأكواد تكفي.
     dio.interceptors.add(LogInterceptor(
       requestBody: true,
-      responseBody: true,
+      responseBody: false,
       logPrint: (o) => ref.read(appLoggerProvider).d(o),
     ));
   }
