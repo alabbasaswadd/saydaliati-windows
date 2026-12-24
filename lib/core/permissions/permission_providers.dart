@@ -12,7 +12,8 @@ part 'permission_providers.g.dart';
 @riverpod
 CurrentUserPermissions currentUserPermissions(Ref ref) {
   final me = ref.watch(currentUserProvider).value;
-  if (me == null) return CurrentUserPermissions.empty;
+  // لم يصل `/auth/me` بعد (تحميلٌ أو تعثّر): لا حجبَ — انظر [CurrentUserPermissions.known].
+  if (me == null) return CurrentUserPermissions.unknown;
   return CurrentUserPermissions.fromMe(me);
 }
 
