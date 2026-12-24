@@ -274,7 +274,7 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         context,
         issued == 0
             ? 'لم يتغيّر شيء'
-            : '${arabicInvoices(issued)} بمجموع '
+            : '${arabicAdjustments(issued)} بمجموع '
                 '${Formatters.number(moved)} وحدة',
       );
     } catch (error) {
@@ -385,12 +385,16 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
   }
 }
 
-/// «صدرت فاتورةٌ» / «فاتورتان» / «٣ فواتير» — التمييزُ العربيّ على حاله.
-String arabicInvoices(int n) {
-  if (n == 1) return 'صدرت فاتورة واحدة';
-  if (n == 2) return 'صدرت فاتورتان';
-  if (n <= 10) return 'صدرت $n فواتير';
-  return 'صدرت $n فاتورة';
+/// «سُجّلت تسويةٌ» / «تسويتان» / «٣ تسويات» — التمييزُ العربيّ على حاله.
+///
+/// كانت «صدرت فاتورة…»: الخادم كان يولّد للتسوية فاتورةَ بيعٍ/شراءٍ نقدية
+/// (عيب ب6 — نقدٌ وإيرادٌ وهميان)، وصار يرحّل قيدَ تسويةٍ مخصّصاً وحركات
+/// StockAdjustment — فالرسالة تسمّي ما يحدث فعلاً.
+String arabicAdjustments(int n) {
+  if (n == 1) return 'سُجّلت تسوية واحدة';
+  if (n == 2) return 'سُجّلت تسويتان';
+  if (n <= 10) return 'سُجّلت $n تسويات';
+  return 'سُجّلت $n تسوية';
 }
 
 /// سطرُ دفعة: كميةٌ بزرّي زيادةٍ ونقصان، وتاريخُ صلاحيةٍ اختياريّ.
