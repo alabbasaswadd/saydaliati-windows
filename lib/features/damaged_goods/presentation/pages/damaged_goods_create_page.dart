@@ -3,9 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/damaged_goods/damaged_goods_providers.dart';
 import 'package:saydaliati/features/damaged_goods/domain/entities/create_damaged_goods_input.dart';
+import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/medicine_picker_field.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
@@ -100,6 +102,12 @@ class _DamagedGoodsCreatePageState
       if (!mounted) return;
       result.fold(
         (_) {
+          // الكميات نقصت وقيمة المخزون تغيّرت بقيد الإتلاف (مدين 5700 /
+          // دائن 1104) — بلا إبطالٍ تبقى شاشة المخزون وكروت نقطة البيع
+          // تعدّ المُتلَف ضمن المتاح حتى المزامنة التالية.
+          ref
+            ..invalidate(stockListProvider)
+            ..invalidate(dashboardProvider);
           AppSnackbar.success(context, 'تم تسجيل البضاعة التالفة بنجاح');
           Navigator.of(context).pop(true);
         },
