@@ -317,11 +317,25 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   static const int _appendChunk = 3000;
   int _appended = 0;
 
+  /// جيلُ سلسلة الإلحاق: شبكةٌ جديدة (بحثٌ آخر) تبدأ جيلاً جديداً فتموت
+  /// سلاسلُ الشبكة السابقة بدل أن تُلحق صفوفَها في الشبكة الحالية مرتين.
+  int _appendEpoch = 0;
+
+  // ── علاماتُ «مضافٌ إلى أدويتي» تُقرأ من حقولٍ حيّة لا من مغاليق الأعمدة:
+  // كانت البصمتان داخل مفتاح الشبكة، فكلُّ إضافةٍ سريعة تهدم TrinaGrid
+  // بأكملها (22.5 ألف صف) وتعيد بناءها — خمسُ إضافاتٍ متتالية = خمسُ
+  // عمليات هدمٍ وإلحاقٍ متراكبة، وهذا «اللاك» بعينه. المفتاح صار ثابتاً
+  // على النتائج، والمغاليق تقرأ الحقول وقتَ الرسم فترى أحدثَ قيمة.
+  Set<String> _myBarcodes = const {};
+  Set<String> _myNameKeys = const {};
+  Map<String, CatalogItem> _byId = const {};
+
   void _scheduleAppend() {
     if (_appended >= widget.items.length) return;
+    final epoch = _appendEpoch;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final m = _manager;
-      if (!mounted || m == null) return;
+      if (!mounted || m == null || epoch != _appendEpoch) return;
       final next = widget.items.skip(_appended).take(_appendChunk).toList();
       if (next.isEmpty) return;
       m.appendRows([for (final it in next) _row(it)]);
@@ -430,9 +444,20 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
 
   @override
   Widget build(BuildContext context) {
-    final byId = {for (final it in widget.items) it.id: it};
+    _byId = {for (final it in widget.items) it.id: it};
     final myBarcodes = ref.watch(myMedicineBarcodesProvider);
     final myNameKeys = ref.watch(myMedicineNameManufacturerKeysProvider);
+    final mineChanged = !identical(myBarcodes, _myBarcodes) ||
+        !identical(myNameKeys, _myNameKeys);
+    _myBarcodes = myBarcodes;
+    _myNameKeys = myNameKeys;
+    if (mineChanged) {
+      // إعادةُ رسم الخلايا الظاهرة وحدها — لا هدمَ شبكةٍ ولا إعادةَ بناء:
+      // المغاليق تقرأ الحقول المحدَّثة فتظهر ✓ على الصفّ المضاف لتوّه.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _manager?.notifyListeners();
+      });
+    }
     return Padding(
       padding:
           const EdgeInsets.fromLTRB(AppSpacing.md, 0, AppSpacing.md, AppSpacing.md),
@@ -447,7 +472,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
                     style: Theme.of(context).textTheme.labelLarge),
                 const SizedBox(width: AppSpacing.sm),
                 FilledButton.icon(
-                  onPressed: () => _bulkAdd(byId),
+                  onPressed: () => _bulkAdd(_byId),
                   icon: const Icon(Icons.playlist_add, size: 18),
                   label: const Text('إضافة المحدد إلى أدويتي'),
                 ),
@@ -476,11 +501,10 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
               // واجهناه بفاتورة المشتريات) — فبلا بصمة باركودات أدويتي هنا،
               // تبقى إشارة ✓ وزرّ الإضافة السريعة بحالتهما القديمة بعد أي
               // إضافة حتى بحثٍ جديد يُجبر الشبكة على التجدّد.
-              key: ValueKey(Object.hash(
-                  widget.items.length ^ widget.items.hashCode,
-                  Object.hashAllUnordered(myBarcodes),
-                  Object.hashAllUnordered(myNameKeys))),
-              columns: _columns(byId, myBarcodes, myNameKeys),
+              // المفتاح على النتائج وحدها: تغيُّرُ «أدويتي» (إضافة سريعة)
+              // لم يعد يهدم الشبكة — العلاماتُ تتحدّث بإعادة رسمٍ فقط.
+              key: ValueKey(widget.items.length ^ widget.items.hashCode),
+              columns: _columns(),
               rows: [
                 for (final it in widget.items.take(_initialRows)) _row(it),
               ],
@@ -490,6 +514,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
                 _appended = widget.items.length > _initialRows
                     ? _initialRows
                     : widget.items.length;
+                _appendEpoch++;
                 _scheduleAppend();
                 // شبكةٌ جديدة (بحث آخر) تبدأ بلا تحديد.
                 if (_checkedCount != 0) {
@@ -501,7 +526,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
               onRowChecked: (_) => setState(() =>
                   _checkedCount = _manager?.checkedRows.length ?? 0),
               onRowDoubleTap: (e) {
-                final item = byId[e.row.cells[_fId]?.value];
+                final item = _byId[e.row.cells[_fId]?.value];
                 if (item != null) _openDetail(item);
               },
             ),
@@ -511,15 +536,14 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
     );
   }
 
-  List<TrinaColumn> _columns(Map<String, CatalogItem> byId,
-      Set<String> myBarcodes, Set<String> myNameKeys) {
+  List<TrinaColumn> _columns() {
     return [
       appGridTextColumn('الاسم', _fName,
           width: 250, enableRowChecked: true, renderer: (ctx) {
-        final item = byId[ctx.row.cells[_fId]?.value];
+        final item = _byId[ctx.row.cells[_fId]?.value];
         final name = ctx.cell.value?.toString() ?? '';
         final added = item != null &&
-            isCatalogItemAdded(item, myBarcodes, myNameKeys);
+            isCatalogItemAdded(item, _myBarcodes, _myNameKeys);
         if (!added) return Text(name, overflow: TextOverflow.ellipsis);
         return Row(
           children: [
@@ -542,7 +566,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
         final v = ctx.cell.value;
         final n = v is num ? v.toDouble() : 0.0;
         if (n <= 0) return const SizedBox.shrink();
-        final item = byId[ctx.row.cells[_fId]?.value];
+        final item = _byId[ctx.row.cells[_fId]?.value];
         final sym = item?.currencySymbol ?? '';
         return Directionality(
           textDirection: TextDirection.ltr,
@@ -570,10 +594,10 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
         enableFilterMenuItem: false,
         enableSorting: false,
         renderer: (ctx) {
-          final item = byId[ctx.row.cells[_fId]?.value];
+          final item = _byId[ctx.row.cells[_fId]?.value];
           if (item == null) return const SizedBox.shrink();
           final adding = _quickAdding.contains(item.id);
-          final added = isCatalogItemAdded(item, myBarcodes, myNameKeys);
+          final added = isCatalogItemAdded(item, _myBarcodes, _myNameKeys);
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
