@@ -71,7 +71,10 @@ Future<bool> showShortageQuantitiesDialog(
   final qtyCtrls = {
     for (final m in picked) m.id: TextEditingController(text: '1'),
   };
-  final noteCtrl = TextEditingController();
+  // ملاحظةٌ لكل صنفٍ على حدة — «العبوة الكبيرة» لصنفٍ و«بديل X» لآخر.
+  final noteCtrls = {
+    for (final m in picked) m.id: TextEditingController(),
+  };
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -88,46 +91,51 @@ Future<bool> showShortageQuantitiesDialog(
                 children: [
                   for (final m in picked)
                     Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: Row(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          Expanded(
-                            child: Text(
-                              m.name,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                            ),
-                          ),
-                          const SizedBox(width: AppSpacing.sm),
-                          SizedBox(
-                            width: 90,
-                            child: TextField(
-                              controller: qtyCtrls[m.id],
-                              textAlign: TextAlign.center,
-                              keyboardType:
-                                  const TextInputType.numberWithOptions(
-                                    decimal: true,
-                                  ),
-                              decoration: const InputDecoration(
-                                labelText: 'الكمية',
-                                isDense: true,
-                                border: OutlineInputBorder(),
+                          Row(
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  m.name,
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
+                              const SizedBox(width: AppSpacing.sm),
+                              SizedBox(
+                                width: 90,
+                                child: TextField(
+                                  controller: qtyCtrls[m.id],
+                                  textAlign: TextAlign.center,
+                                  keyboardType:
+                                      const TextInputType.numberWithOptions(
+                                        decimal: true,
+                                      ),
+                                  decoration: const InputDecoration(
+                                    labelText: 'الكمية',
+                                    isDense: true,
+                                    border: OutlineInputBorder(),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          const SizedBox(height: AppSpacing.xs),
+                          TextField(
+                            controller: noteCtrls[m.id],
+                            decoration: const InputDecoration(
+                              labelText: 'ملاحظة (اختياري)',
+                              isDense: true,
+                              border: OutlineInputBorder(),
                             ),
                           ),
                         ],
                       ),
                     ),
                 ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            TextField(
-              controller: noteCtrl,
-              decoration: const InputDecoration(
-                labelText: 'ملاحظة للجميع (اختياري)',
-                isDense: true,
-                border: OutlineInputBorder(),
               ),
             ),
           ],
@@ -148,7 +156,6 @@ Future<bool> showShortageQuantitiesDialog(
 
   var saved = false;
   if (confirmed == true) {
-    final note = noteCtrl.text.trim();
     final ds = ref.read(shortageRemoteDataSourceProvider);
     var okCount = 0;
     for (final m in picked) {
@@ -159,7 +166,7 @@ Future<bool> showShortageQuantitiesDialog(
           medicineId: m.id,
           medicineName: m.name,
           quantity: qty,
-          note: note,
+          note: noteCtrls[m.id]!.text.trim(),
         );
         okCount++;
       } catch (_) {
@@ -182,7 +189,9 @@ Future<bool> showShortageQuantitiesDialog(
   for (final c in qtyCtrls.values) {
     c.dispose();
   }
-  noteCtrl.dispose();
+  for (final c in noteCtrls.values) {
+    c.dispose();
+  }
   return saved;
 }
 

@@ -52,6 +52,7 @@ import 'package:saydaliati/features/sales/presentation/pages/sale_returns_list_p
 import 'package:saydaliati/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sales_page.dart';
 import 'package:saydaliati/features/settings/presentation/pages/settings_page.dart';
+import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/splash/splash_page.dart';
 import 'package:saydaliati/features/stock/presentation/pages/stock_page.dart';
@@ -342,6 +343,13 @@ GoRouter goRouter(Ref ref) {
                 path: AppRoutes.adjustmentsReport,
                 builder: (c, s) =>
                     AdjustmentsReportPage(initialPeriod: ReportPeriod.month()),
+              ),
+              // النواقص بين التقارير وصولاً لا تصنيفاً: دفترُ عملٍ يُفتح
+              // من هنا ومن هيدر نقطة البيع سواء — بلا بوابة صلاحية،
+              // فتدوينُ النقص وتصديرُه عملُ كلِّ مَن على الصندوق.
+              GoRoute(
+                path: AppRoutes.shortagesList,
+                builder: (c, s) => const ShortagesPage(),
               ),
               GoRoute(
                 path: AppRoutes.expiryReport,

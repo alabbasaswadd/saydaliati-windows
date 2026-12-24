@@ -300,6 +300,13 @@ const _mainSections = <_NavSection>[
     ),
     _NavItem(
       index: 14,
+      label: 'النواقص',
+      icon: Icons.playlist_add_check_outlined,
+      selectedIcon: Icons.playlist_add_check,
+      route: AppRoutes.shortagesList,
+    ),
+    _NavItem(
+      index: 14,
       label: 'فواتير التسوية',
       stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
