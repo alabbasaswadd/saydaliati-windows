@@ -34,7 +34,7 @@ class SyncRealtimeService {
 
   final String _baseUrl;
   final Future<String?> Function() _tokenProvider;
-  final void Function(List<String> entityTypes) _onCacheChanged;
+  final void Function(SyncAnnouncement announcement) _onCacheChanged;
   final void Function()? _onReconnected;
 
   HubConnection? _connection;
@@ -109,6 +109,40 @@ class SyncRealtimeService {
             .toList() ??
         const <String>[];
     if (types.isEmpty) return;
-    _onCacheChanged(types);
+    // صفوفُ المخزون المرفقة (إن صغُر التغيير): تُطبَّق محليّاً بلا سحبة.
+    final stockUpserts = (payload['stocks'] as List?)
+            ?.whereType<Map<dynamic, dynamic>>()
+            .map((m) => Map<String, dynamic>.from(m))
+            .toList() ??
+        const <Map<String, dynamic>>[];
+    final stockDeletes = (payload['stocksDeleted'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
+    _onCacheChanged(SyncAnnouncement(
+      types: types,
+      stockUpserts: stockUpserts,
+      stockDeletes: stockDeletes,
+    ));
   }
+}
+
+/// إعلانُ تغيّرٍ وارد من القناة الحيّة: أسماءُ الأنواع، ومعها — حين يكون
+/// تغييرُ المخزون صغيراً — صفوفُه نفسُها بشكل صفوف القائمة والدلتا سواء،
+/// فيطبّقها المستقبِل محليّاً بلا أيّ طلب شبكة. الحمولةُ تحسينٌ لا عقد:
+/// غيابُها يعني «اسحب الدلتا» كما كان.
+class SyncAnnouncement {
+  const SyncAnnouncement({
+    required this.types,
+    this.stockUpserts = const [],
+    this.stockDeletes = const [],
+  });
+
+  final List<String> types;
+  final List<Map<String, dynamic>> stockUpserts;
+  final List<String> stockDeletes;
+
+  bool get hasStockPayload =>
+      stockUpserts.isNotEmpty || stockDeletes.isNotEmpty;
 }

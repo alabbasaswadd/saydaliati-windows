@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/config/app_config.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/session/session_controller.dart';
@@ -134,17 +135,54 @@ class LiveSyncController extends _$LiveSyncController {
     if (ref.mounted) state = state.copyWith(connected: false);
   }
 
-  void _onAnnouncement(List<String> types) {
+  void _onAnnouncement(SyncAnnouncement announcement) {
+    final types = announcement.types;
+    // الإعلانُ الغنيّ: صفوفُ المخزون المتغيّرة وصلت في الرسالة نفسِها —
+    // تُطبَّق محليّاً وتُختم حداثتُها فتقرأ الشاشةُ الكاشَ: صفرُ طلبات
+    // شبكة للحالة الغالبة (فاتورةٌ تلمس بضعَ دفعات). فشلُ التطبيق يسقط
+    // إلى سحبة الدلتا كأنّ الحمولة لم تصل.
+    final stocksInline = announcement.hasStockPayload;
+    if (stocksInline) unawaited(_applyStockPayload(announcement));
+
     // أنواعُ إعلانٍ بلا فرق (الصلاحيات): لا مؤشّرَ لها يُسحب — إبطالٌ
     // مباشرٌ يعيد جلبَ مصدرها (/auth/me) فيظهر الإسنادُ على الواجهة
     // لحظةَ وقوعه بدل انتظار إعادة تشغيل.
     for (final t in types.where(SyncEntityTypes.announceOnly.contains)) {
       invalidateForType(ref, t);
     }
-    _queued.addAll(types.where(SyncEntityTypes.all.contains));
+    _queued.addAll(types.where((t) =>
+        SyncEntityTypes.all.contains(t) &&
+        !(stocksInline && t == SyncEntityTypes.stocks)));
     if (_queued.isEmpty) return;
     _debounce?.cancel();
     _debounce = Timer(_window, () => unawaited(_drain()));
+  }
+
+  /// يكتب صفوفَ المخزون المرفقةَ في الكاش ويختم حداثتَها ويُبطل شاشاتِها.
+  ///
+  /// لا يُمَسُّ مؤشّرُ الدلتا: الصفوفُ المدفوعة تحسينُ فوريةٍ، والسحبةُ
+  /// التفاضلية التالية تعيدها بمعرّفاتها — والكتابةُ متكرّرةُ التطبيق
+  /// بلا ضرر، فلا ثقبَ بين الطريقين.
+  Future<void> _applyStockPayload(SyncAnnouncement announcement) async {
+    try {
+      final cache = ref.read(cachesByTypeProvider)[SyncEntityTypes.stocks];
+      if (cache == null) return;
+      if (announcement.stockUpserts.isNotEmpty) {
+        await cache.upsertAll(announcement.stockUpserts);
+      }
+      for (final id in announcement.stockDeletes) {
+        await cache.removeById(id);
+      }
+      CacheFreshness.stamp(SyncEntityTypes.stocks);
+      if (!ref.mounted) return;
+      invalidateForType(ref, SyncEntityTypes.stocks);
+      state = state.copyWith(lastSyncedAt: DateTime.now());
+    } catch (_) {
+      // تعذّر التطبيقُ المحلي: تُسحب دلتا المخزون كأنّ الحمولة لم تصل.
+      _queued.add(SyncEntityTypes.stocks);
+      _debounce?.cancel();
+      _debounce = Timer(_window, () => unawaited(_drain()));
+    }
   }
 
   bool get _signedInAndOnline =>
