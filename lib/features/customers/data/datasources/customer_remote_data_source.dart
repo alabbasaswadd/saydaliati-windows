@@ -34,8 +34,12 @@ class CustomerRemoteDataSource {
     return all;
   }
 
-  Future<void> create(Map<String, dynamic> body) =>
-      _api.post(ApiEndpoints.customers, data: body);
+  /// ينشئ عميلاً ويعيد معرّفه (من حمولة `{ id }`) — به يُركَّب الصفُّ
+  /// محليًّا فلا تُعاد قائمةُ العملاء كلُّها من أجل صفٍّ واحد (أ11).
+  Future<String> create(Map<String, dynamic> body) async {
+    final data = await _api.post(ApiEndpoints.customers, data: body);
+    return data is Map ? (data['id']?.toString() ?? '') : '';
+  }
 
   Future<void> update(String id, Map<String, dynamic> body) =>
       _api.put(ApiEndpoints.customerById(id), data: body);

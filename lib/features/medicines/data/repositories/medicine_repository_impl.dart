@@ -64,10 +64,9 @@ class MedicineRepositoryImpl implements MedicineRepository {
   @override
   Future<List<Medicine>> searchOnline(String name) async {
     final raw = await _remote.list(name: name, limit: 50);
-    // Write found items through the cache so they're available offline next time.
-    for (final m in raw) {
-      await _local.upsertRaw(m);
-    }
+    // Write found items through the cache so they're available offline next
+    // time — دفعةً واحدة لا صفًّا صفًّا: 50 كتابةً متتابعة كانت 50 معاملة (أ11).
+    await _local.upsertAllRaw(raw);
     return _decodeSorted(raw);
   }
 

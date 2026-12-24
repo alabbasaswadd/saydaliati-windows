@@ -30,4 +30,5 @@ class CustomerLocalDataSource {
       _cache.replaceAll(items);
 
   Future<void> upsert(Map<String, dynamic> item) => _cache.upsert(item);
+  Future<void> removeById(String id) => _cache.removeById(id);
 }

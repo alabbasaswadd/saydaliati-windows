@@ -63,12 +63,23 @@ class CustomerRepositoryImpl implements CustomerRepository {
     String phone = '',
     String address = '',
   }) =>
-      _guard(() => _remote.create({
-            'firstName': firstName,
-            'lastName': lastName,
-            'phone': phone,
-            'address': address,
-          }));
+      _guard(() async {
+        final body = {
+          'firstName': firstName,
+          'lastName': lastName,
+          'phone': phone,
+          'address': address,
+        };
+        final id = await _remote.create(body);
+        // كتابةٌ موضعية (أ11): الصفُّ يُركَّب محليًّا بالمعرّف العائد —
+        // الإبطالُ التالي يقرأ الكاشَ ومعه الصفُّ الجديد، لا إعادةَ تنزيل
+        // القائمة كلِّها من أجل صفٍّ واحد. الختمُ بعد الكتابة فيَغلِب
+        // إسقاطَ المعترض.
+        if (id.isNotEmpty) {
+          await _local.upsert({'id': id, ...body});
+          CacheFreshness.stamp(SyncEntityTypes.customers);
+        }
+      });
 
   @override
   Future<Result<void>> update({
@@ -78,15 +89,24 @@ class CustomerRepositoryImpl implements CustomerRepository {
     String phone = '',
     String address = '',
   }) =>
-      _guard(() => _remote.update(id, {
-            'firstName': firstName,
-            'lastName': lastName,
-            'phone': phone,
-            'address': address,
-          }));
+      _guard(() async {
+        final body = {
+          'firstName': firstName,
+          'lastName': lastName,
+          'phone': phone,
+          'address': address,
+        };
+        await _remote.update(id, body);
+        await _local.upsert({'id': id, ...body});
+        CacheFreshness.stamp(SyncEntityTypes.customers);
+      });
 
   @override
-  Future<Result<void>> delete(String id) => _guard(() => _remote.delete(id));
+  Future<Result<void>> delete(String id) => _guard(() async {
+        await _remote.delete(id);
+        await _local.removeById(id);
+        CacheFreshness.stamp(SyncEntityTypes.customers);
+      });
 
   Future<Result<void>> _guard(Future<void> Function() action) async {
     try {

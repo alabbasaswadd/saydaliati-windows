@@ -34,6 +34,8 @@ class MedicineLocalDataSource {
   /// cache — and its indexed name/barcode columns — stay correct without a full
   /// re-pull.
   Future<void> upsertRaw(Map<String, dynamic> json) => _cache.upsert(json);
+  Future<void> upsertAllRaw(List<Map<String, dynamic>> items) =>
+      _cache.upsertAll(items);
 
   /// Remove one medicine from the cache (after a delete) so it stops showing offline.
   Future<void> removeById(String id) => _cache.removeById(id);
