@@ -1,5 +1,7 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/medicines/data/datasources/medicine_local_data_source.dart';
 import 'package:saydaliati/features/medicines/data/datasources/medicine_remote_data_source.dart';
 import 'package:saydaliati/features/medicines/data/dtos/medicine_dto.dart';
@@ -42,6 +44,7 @@ class MedicineRepositoryImpl implements MedicineRepository {
         }
       }
       await _local.replaceAll(raw);
+      CacheFreshness.stamp(SyncEntityTypes.medicines);
       return Result.success(_decodeSorted(raw));
     } catch (error) {
       final cached = await _local.getAll();

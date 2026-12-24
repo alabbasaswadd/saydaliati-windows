@@ -1,4 +1,5 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
 import 'package:saydaliati/features/manufacturers/data/datasources/manufacturer_local_data_source.dart';
 import 'package:saydaliati/features/manufacturers/data/datasources/manufacturer_remote_data_source.dart';
@@ -18,6 +19,13 @@ class ManufacturerRepositoryImpl implements ManufacturerRepository {
 
   @override
   Future<Result<List<Manufacturer>>> getManufacturers() async {
+    // الكاشُ طازج (كتبته مزامنةٌ أو سحبٌ كامل للتوّ ولم تعقبه كتابة):
+    // يُقرأ محليًّا — كان الإبطالُ بعد كل مزامنة تفاضلية يسحب القائمةَ
+    // كاملةً من الشبكة فيُلغي توفيرَها (أ2 في تدقيق 2026-12-24).
+    if (CacheFreshness.isFresh(kManufacturersCacheType)) {
+      final cached = await _local.getAll();
+      if (cached.isNotEmpty) return Result.success(cached.map(_decode).toList());
+    }
     try {
       final raw = await _remote.list();
       // رجوعٌ ناجح (200) بقائمة فارغة غالباً عطل مؤقت بالتوكن أو الخادم، لا
@@ -28,6 +36,7 @@ class ManufacturerRepositoryImpl implements ManufacturerRepository {
         if (cached.isNotEmpty) return Result.success(cached.map(_decode).toList());
       }
       await _local.replaceAll(raw);
+      CacheFreshness.stamp(kManufacturersCacheType);
       return Result.success(raw.map(_decode).toList());
     } catch (error) {
       final cached = await _local.getAll();

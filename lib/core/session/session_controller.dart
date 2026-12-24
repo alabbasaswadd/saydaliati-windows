@@ -1,6 +1,7 @@
 import 'package:drift/drift.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/constants/app_constants.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/providers/core_providers.dart';
 import 'package:saydaliati/core/session/session_state.dart';
@@ -157,6 +158,8 @@ class SessionController extends _$SessionController {
     // علم المخزون يخصّ المستأجر الحالي — حساب آخر يبدأ على الافتراض (مفعّل).
     await prefs.remove(kStockEnabledPref);
     _tokenLoad = Future.value(null);
+    // لا افتراضَ حداثةٍ يعبر الحسابات.
+    CacheFreshness.clear();
 
     // Drop the cached identity/role/permissions so a next login (possibly a
     // different account) never briefly sees the previous user's data.

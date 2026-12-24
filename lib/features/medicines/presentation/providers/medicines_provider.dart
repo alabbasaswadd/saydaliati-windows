@@ -1,4 +1,6 @@
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
 
@@ -20,14 +22,18 @@ class MedicineCatalog extends _$MedicineCatalog {
     // empty (the very first time after login).
     final cached = await repo.cachedCatalog();
     if (cached.isNotEmpty) {
-      Future.microtask(() async {
-        final res = await repo.getCatalog();
-        res.fold((list) {
-          try {
-            state = AsyncData(list);
-          } catch (_) {/* provider disposed */}
-        }, (_) {/* keep cached on failure */});
-      });
+      // حارسُ حداثة (أ2): مزامنةٌ أو سحبٌ كاملٌ كتب الكاشَ للتوّ — لا
+      // تجديدَ خلفيًّا يعيد تنزيل آلاف الصفوف التي نزلت قبل ثوانٍ.
+      if (!CacheFreshness.isFresh(SyncEntityTypes.medicines)) {
+        Future.microtask(() async {
+          final res = await repo.getCatalog();
+          res.fold((list) {
+            try {
+              state = AsyncData(list);
+            } catch (_) {/* provider disposed */}
+          }, (_) {/* keep cached on failure */});
+        });
+      }
       return cached;
     }
     final result = await repo.getCatalog();

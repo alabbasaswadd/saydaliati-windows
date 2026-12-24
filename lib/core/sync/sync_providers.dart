@@ -128,9 +128,10 @@ void invalidateForType(Ref ref, String entityType) {
     case SyncEntityTypes.medicines:
       ref.invalidate(medicineCatalogProvider);
     case SyncEntityTypes.stocks:
+      // الكمياتُ في قوائم الأدوية وPOS تأتي من stockListProvider (خلاصة
+      // المخزون) لا من حمولة الدواء — إبطالُ الكاتلوغ هنا كان يسحب
+      // /Medicine كاملاً (عدة MB) مع كل تغيّر مخزون (أ2).
       ref.invalidate(stockListProvider);
-      // الكميات تظهر داخل بطاقات الأدوية أيضاً.
-      ref.invalidate(medicineCatalogProvider);
     case SyncEntityTypes.customers:
       ref.invalidate(customersProvider);
     case SyncEntityTypes.currencies:

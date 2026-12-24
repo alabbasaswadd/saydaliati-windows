@@ -1,5 +1,7 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/categories/data/datasources/category_local_data_source.dart';
 import 'package:saydaliati/features/categories/data/datasources/category_remote_data_source.dart';
 import 'package:saydaliati/features/categories/data/dtos/category_dto.dart';
@@ -17,6 +19,13 @@ class CategoryRepositoryImpl implements CategoryRepository {
 
   @override
   Future<Result<List<Category>>> getCategories() async {
+    // الكاشُ طازج (كتبته مزامنةٌ أو سحبٌ كامل للتوّ ولم تعقبه كتابة):
+    // يُقرأ محليًّا — كان الإبطالُ بعد كل مزامنة تفاضلية يسحب القائمةَ
+    // كاملةً من الشبكة فيُلغي توفيرَها (أ2 في تدقيق 2026-12-24).
+    if (CacheFreshness.isFresh(SyncEntityTypes.categories)) {
+      final cached = await _local.getAll();
+      if (cached.isNotEmpty) return Result.success(cached.map(_decode).toList());
+    }
     try {
       final raw = await _remote.list();
       // رجوعٌ ناجح (200) بقائمة فارغة غالباً عطل مؤقت بالتوكن أو الخادم، لا
@@ -27,6 +36,7 @@ class CategoryRepositoryImpl implements CategoryRepository {
         if (cached.isNotEmpty) return Result.success(cached.map(_decode).toList());
       }
       await _local.replaceAll(raw);
+      CacheFreshness.stamp(SyncEntityTypes.categories);
       return Result.success(raw.map(_decode).toList());
     } catch (error) {
       final cached = await _local.getAll();

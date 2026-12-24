@@ -1,5 +1,7 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/customers/data/datasources/customer_local_data_source.dart';
 import 'package:saydaliati/features/customers/data/datasources/customer_remote_data_source.dart';
 import 'package:saydaliati/features/customers/data/dtos/customer_dto.dart';
@@ -18,6 +20,16 @@ class CustomerRepositoryImpl implements CustomerRepository {
 
   @override
   Future<Result<List<Customer>>> getCustomers() async {
+    // الكاشُ طازج (كتبته مزامنةٌ أو سحبٌ كامل للتوّ ولم تعقبه كتابة):
+    // يُقرأ محليًّا — كان الإبطالُ بعد كل مزامنة تفاضلية يسحب القائمةَ
+    // كاملةً من الشبكة فيُلغي توفيرَها (أ2 في تدقيق 2026-12-24).
+    if (CacheFreshness.isFresh(SyncEntityTypes.customers)) {
+      final cached = await _local.getAll();
+      if (cached.isNotEmpty) {
+        return Result.success(
+            cached.map((m) => CustomerDto.fromJson(m).toEntity()).toList());
+      }
+    }
     try {
       final raw = await _remote.listAll();
       // رجوعٌ ناجح (200) بقائمة فارغة غالباً عطل مؤقت بالتوكن أو الخادم، لا
@@ -31,6 +43,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
         }
       }
       await _local.replaceAll(raw);
+      CacheFreshness.stamp(SyncEntityTypes.customers);
       return Result.success(
           raw.map((m) => CustomerDto.fromJson(m).toEntity()).toList());
     } catch (error) {

@@ -1,5 +1,6 @@
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/api_endpoints.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/offline/cache/entity_cache.dart';
 import 'package:saydaliati/core/sync/sync_cursor_store.dart';
 import 'package:saydaliati/core/sync/sync_models.dart';
@@ -91,6 +92,8 @@ class DeltaSyncService {
         rows += delta.modified.length;
         cursor = delta.cursor;
         await _cursors.write(entityType, cursor);
+        // الكاش صار نسخةَ الخادم — الإبطالُ التالي يقرأه ولا يجلب (أ2).
+        CacheFreshness.stamp(entityType);
         return DeltaSyncOutcome(changed: true, rows: rows);
       }
 
@@ -109,6 +112,9 @@ class DeltaSyncService {
       if (!delta.hasMore) break;
     }
 
+    // نجاحٌ — ولو بصفر صفوف: سحبةٌ فارغة تأكيدُ تطابقٍ مع الخادم لا أقلّ،
+    // فالإبطالُ الذي يعقبها يقرأ الكاشَ ولا يعيد تنزيل القائمة (أ2).
+    CacheFreshness.stamp(entityType);
     return DeltaSyncOutcome(changed: rows > 0, rows: rows);
   }
 

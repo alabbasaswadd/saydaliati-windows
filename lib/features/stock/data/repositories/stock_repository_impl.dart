@@ -1,5 +1,7 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/stock/data/datasources/stock_local_data_source.dart';
 import 'package:saydaliati/features/stock/data/datasources/stock_remote_data_source.dart';
 import 'package:saydaliati/features/stock/data/dtos/stock_dto.dart';
@@ -17,6 +19,18 @@ class StockRepositoryImpl implements StockRepository {
 
   @override
   Future<Result<List<Stock>>> getStocks({int? limit, int? offset}) async {
+    // الكاشُ طازج (كتبته مزامنةٌ أو سحبٌ كامل للتوّ ولم تعقبه كتابة):
+    // يُقرأ محليًّا — كان الإبطالُ بعد كل مزامنة تفاضلية يسحب القائمةَ
+    // كاملةً من الشبكة فيُلغي توفيرَها (أ2 في تدقيق 2026-12-24).
+    if ((offset == null || offset == 0) &&
+        limit == null &&
+        CacheFreshness.isFresh(SyncEntityTypes.stocks)) {
+      final cached = await _local.getAll();
+      if (cached.isNotEmpty) {
+        return Result.success(
+            cached.map((m) => StockDto.fromJson(m).toEntity()).toList());
+      }
+    }
     try {
       // التحميل غير المُرقَّم يسحب كلَّ الدفعات صفحةً صفحة: السقف القديم
       // (100) كان يجعل كمياتِ POS وفرزَها خاطئةً فوق مئة دفعة، ويقلّص
@@ -39,6 +53,7 @@ class StockRepositoryImpl implements StockRepository {
       // Warm the whole cache only on an unpaged load, so paging can't wipe it.
       if (unpaged) {
         await _local.replaceAll(raw);
+        CacheFreshness.stamp(SyncEntityTypes.stocks);
       }
       return Result.success(
           raw.map((m) => StockDto.fromJson(m).toEntity()).toList());

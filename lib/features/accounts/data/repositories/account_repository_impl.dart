@@ -1,5 +1,7 @@
 import 'package:saydaliati/core/errors/failure_mapper.dart';
+import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
 import 'package:saydaliati/core/result/result.dart';
+import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/accounts/data/datasources/account_local_data_source.dart';
 import 'package:saydaliati/features/accounts/data/datasources/account_remote_data_source.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
@@ -22,6 +24,15 @@ class AccountRepositoryImpl implements AccountRepository {
 
   @override
   Future<Result<List<Account>>> getAll() async {
+    // الكاشُ طازج (كتبته مزامنةٌ أو سحبٌ كامل للتوّ ولم تعقبه كتابة):
+    // يُقرأ محليًّا — كان الإبطالُ بعد كل مزامنة تفاضلية يسحب القائمةَ
+    // كاملةً من الشبكة فيُلغي توفيرَها (أ2 في تدقيق 2026-12-24).
+    if (CacheFreshness.isFresh(SyncEntityTypes.accounts)) {
+      final cached = await local.getAll();
+      if (cached.isNotEmpty) {
+        return Result.success(cached.map(_accountFromJson).toList());
+      }
+    }
     try {
       final raw = await remote.list();
       // رجوعٌ ناجح (200) بقائمة فارغة ليس بالضرورة أن دليل الحسابات فُرِّغ
@@ -36,6 +47,7 @@ class AccountRepositoryImpl implements AccountRepository {
         }
       }
       await local.replaceAll(raw);
+      CacheFreshness.stamp(SyncEntityTypes.accounts);
       return Result.success(raw.map(_accountFromJson).toList());
     } catch (error) {
       final cached = await local.getAll();
