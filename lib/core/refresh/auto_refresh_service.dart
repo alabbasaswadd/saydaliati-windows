@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
+import 'package:saydaliati/core/sync/live_sync_controller.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -31,13 +32,22 @@ class AutoRefreshService extends _$AutoRefreshService {
   }
 
   void _refresh() {
-    // صلاحياتُ المستخدم الحالي (/auth/me): كانت خارج الدورة فلا يصل المنحُ
-    // أبداً إلا بإعادة تشغيل (403 وحدها تُبطل الكاش، والمنحُ لا يولّدها) —
-    // هذه شبكةُ الأمان، والانتشارُ الفوري عبر إعلان «permissions» الحيّ.
-    ref.invalidate(currentUserProvider);
-    ref.invalidate(currenciesProvider);
-    ref.invalidate(accountsListProvider);
-    ref.invalidate(accountStatementProvider);
+    // القناةُ الحيّة مفتوحة ⇒ الأنواعُ المُزامَنة (العملات، الحسابات) وتبدّلُ
+    // الصلاحيات تصل تغييراتُها لحظةَ وقوعها عبر الإعلانات — فإعادةُ تحميلها
+    // دوريًّا فوق ذلك ازدواجٌ محض (أ3 في تدقيق 2026-12-24). تبقى في الدورة
+    // الأنواعُ التي لا يغطيها سجلُّ المزامنة بعد (السندات، الذمم، طاقمُ
+    // المستخدمين والأدوار كقوائم).
+    final live = ref.read(liveSyncControllerProvider).connected;
+    if (!live) {
+      // صلاحياتُ المستخدم الحالي (/auth/me): شبكةُ أمانٍ حين لا قناة —
+      // المنحُ لا يولّد 403 فلا يُبطل الكاشَ بنفسه.
+      ref.invalidate(currentUserProvider);
+      ref.invalidate(currenciesProvider);
+      ref.invalidate(accountsListProvider);
+    }
+    // كشفُ الحساب عائلةٌ بمفتاح الحساب: إبطالُها بلا وسيط كان يُعيد جلبَ
+    // كلِّ كشفٍ مفتوحٍ في أي تبويب (والقشرة تُبقي التبويبات مركّبة) كلَّ
+    // خمس دقائق — الكشفُ يتحدّث عند فتح شاشته وبإبطال accounts الحيّ.
     ref.invalidate(staffUsersProvider);
     ref.invalidate(rolesListProvider);
     ref.invalidate(vouchersListProvider);

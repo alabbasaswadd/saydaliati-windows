@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -14,7 +12,8 @@ import 'package:window_manager/window_manager.dart';
 /// ما يحصل فعلياً في الدفتر.
 ///
 /// ثلاث لحظات للتحديث، تغطّي ما يقع عملياً:
-///  * كل [_interval] — السقف الأعلى لقِدَم السعر.
+///  * الدورةُ الخمس-دقائقية في AutoRefreshService — مجدولٌ واحدٌ للتطبيق
+///    كلِّه: كان هنا مؤقّتٌ ثانٍ موازٍ فتُجلب العملات مرتين كل نافذة (أ3).
 ///  * عند عودة التركيز للنافذة — الصيدلي بدّل لجهاز آخر ثم عاد.
 ///  * عند فتح شاشة فاتورة ([refreshIfStale]) — اللحظة التي يهمّ فيها السعر.
 class CurrencyFreshness extends ConsumerStatefulWidget {
@@ -48,21 +47,15 @@ class CurrencyFreshness extends ConsumerStatefulWidget {
 
 class _CurrencyFreshnessState extends ConsumerState<CurrencyFreshness>
     with WindowListener {
-  Timer? _timer;
-
   @override
   void initState() {
     super.initState();
     CurrencyFreshness._lastRefresh = DateTime.now();
     if (!kIsWeb) windowManager.addListener(this);
-    _timer = Timer.periodic(CurrencyFreshness.maxAge, (_) {
-      if (mounted) CurrencyFreshness.refreshNow(ref);
-    });
   }
 
   @override
   void dispose() {
-    _timer?.cancel();
     if (!kIsWeb) windowManager.removeListener(this);
     super.dispose();
   }
