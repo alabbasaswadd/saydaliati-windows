@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
@@ -66,9 +67,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         context,
         steps: [
           CoachStep(
-              key: _addKey,
-              title: AppStrings.onbAddMedicineTitle,
-              text: AppStrings.onbAddMedicineText),
+            key: _addKey,
+            title: AppStrings.onbAddMedicineTitle,
+            text: AppStrings.onbAddMedicineText,
+          ),
         ],
         onSkip: () => ref.read(onboardingControllerProvider.notifier).finish(),
       );
@@ -98,12 +100,14 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     final q = _query.trim().toLowerCase();
     if (q.isNotEmpty) {
       list = list
-          .where((m) =>
-              m.brandName.toLowerCase().contains(q) ||
-              m.brandNameArabic.contains(q) ||
-              m.genericName.toLowerCase().contains(q) ||
-              m.foreignName.toLowerCase().contains(q) ||
-              m.barcode.toLowerCase().contains(q))
+          .where(
+            (m) =>
+                m.brandName.toLowerCase().contains(q) ||
+                m.brandNameArabic.contains(q) ||
+                m.genericName.toLowerCase().contains(q) ||
+                m.foreignName.toLowerCase().contains(q) ||
+                m.barcode.toLowerCase().contains(q),
+          )
           .toList();
     }
     return list;
@@ -138,17 +142,17 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   }
 
   Future<void> _delete(Medicine m) async {
-    final ok = await showDeleteConfirmationDialog(context, itemName: m.displayName);
+    final ok = await showDeleteConfirmationDialog(
+      context,
+      itemName: m.displayName,
+    );
     if (!ok || !mounted) return;
     final result = await ref.read(medicineRepositoryProvider).delete(m.id);
     if (!mounted) return;
-    result.fold(
-      (_) {
-        ref.invalidate(medicineCatalogProvider);
-        AppSnackbar.success(context, AppStrings.deletedSuccess);
-      },
-      (failure) => showFailureSnackbar(context, failure),
-    );
+    result.fold((_) {
+      ref.invalidate(medicineCatalogProvider);
+      AppSnackbar.success(context, AppStrings.deletedSuccess);
+    }, (failure) => showFailureSnackbar(context, failure));
   }
 
   @override
@@ -199,7 +203,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
           preferredSize: const Size.fromHeight(64),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(
-                AppSpacing.lg, 0, AppSpacing.lg, AppSpacing.sm),
+              AppSpacing.lg,
+              0,
+              AppSpacing.lg,
+              AppSpacing.sm,
+            ),
             child: Row(
               children: [
                 Expanded(
@@ -234,7 +242,9 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
             final local = _filter(all);
             final usingOnline =
                 local.isEmpty && (_online != null && _online!.isNotEmpty);
-            final items = local.isNotEmpty ? local : (_online ?? const <Medicine>[]);
+            final items = local.isNotEmpty
+                ? local
+                : (_online ?? const <Medicine>[]);
 
             if (items.isEmpty) {
               return ListView(
@@ -248,8 +258,9 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                   if (_query.trim().isNotEmpty) ...[
                     const SizedBox(height: AppSpacing.lg),
                     Padding(
-                      padding:
-                          const EdgeInsets.symmetric(horizontal: AppSpacing.xl),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.xl,
+                      ),
                       child: AppButton.outline(
                         label: 'ابحث عبر الإنترنت',
                         icon: Icons.travel_explore,
@@ -264,8 +275,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
 
             return Column(
               children: [
-                if (_manufacturer != null)
-                  _activeFilterChip(context),
+                if (_manufacturer != null) _activeFilterChip(context),
                 if (usingOnline) _onlineBanner(context),
                 Expanded(
                   child: Padding(
@@ -300,7 +310,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
 
   Widget _medicinesGrid(List<Medicine> items) {
     final byId = {for (final m in items) m.id: m};
-    final stocks = ref.watch(stockListProvider).value;
+    // وضع «الكاتلوج فقط»: لا عمودَي كمية/صلاحية ولا نداء مخزونٍ يرفضه
+    // الخادم بـ 403 — وإلا عُرض «نفد» على كل دواءٍ وهو ادّعاءٌ لا معلومة.
+    final stockOn = ref.watch(stockFeatureEnabledProvider);
+    final stocks = stockOn ? ref.watch(stockListProvider).value : null;
     // حدّ «المنخفض» من إعداد الصيدلية — به تُلوَّن خلية الكمية برتقالياً.
     final lowThreshold = ref.watch(lowStockThresholdProvider).value;
     _stock = stocks == null
@@ -308,9 +321,15 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         : MedicineStockSummary.fromStocks(stocks, lowThreshold: lowThreshold);
     return AppGrid(
       // المخزون جزءٌ من المفتاح: وصوله بعد الأدوية يُعيد بناء الشبكة بأعمدته.
-      key: ValueKey(Object.hash(items.length, items.hashCode, stocks?.length,
-          stocks?.hashCode)),
-      columns: _columns(byId),
+      key: ValueKey(
+        Object.hash(
+          items.length,
+          items.hashCode,
+          stocks?.length,
+          stocks?.hashCode,
+        ),
+      ),
+      columns: _columns(byId, stockOn: stockOn),
       rows: [for (final m in items) _row(m)],
       onLoaded: (m) => _gridManager = m,
       onChanged: (e) => _onPriceCellChanged(e, byId),
@@ -319,8 +338,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         if (e.row.cells[_fPrice] == e.cell) return;
         final m = byId[e.row.cells[_fId]?.value];
         if (m != null) {
-          Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => MedicineDetailPage(medicine: m)));
+          Navigator.of(context).push(
+            MaterialPageRoute<void>(
+              builder: (_) => MedicineDetailPage(medicine: m),
+            ),
+          );
         }
       },
       // الصفوف ذات تعديل سعر معلّق تُظلَّل بخفّة حتى الحفظ.
@@ -333,12 +355,17 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     );
   }
 
-  void _onPriceCellChanged(TrinaGridOnChangedEvent e, Map<String, Medicine> byId) {
+  void _onPriceCellChanged(
+    TrinaGridOnChangedEvent e,
+    Map<String, Medicine> byId,
+  ) {
     if (e.column.field != _fPrice) return;
     final m = byId[e.row.cells[_fId]?.value];
     if (m == null || m.units.isEmpty) return;
-    final unit =
-        m.units.firstWhere((u) => u.isDefault, orElse: () => m.units.first);
+    final unit = m.units.firstWhere(
+      (u) => u.isDefault,
+      orElse: () => m.units.first,
+    );
     final v = e.value is num
         ? (e.value as num).toDouble()
         : double.tryParse(e.value?.toString() ?? '');
@@ -360,27 +387,34 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
           ? const SizedBox(width: double.infinity)
           : Container(
               padding: const EdgeInsets.symmetric(
-                  horizontal: AppSpacing.lg, vertical: AppSpacing.sm),
+                horizontal: AppSpacing.lg,
+                vertical: AppSpacing.sm,
+              ),
               decoration: BoxDecoration(
                 color: theme.colorScheme.surface,
                 border: Border(top: BorderSide(color: theme.dividerColor)),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.sell_outlined,
-                      size: 18, color: theme.colorScheme.primary),
+                  Icon(
+                    Icons.sell_outlined,
+                    size: 18,
+                    color: theme.colorScheme.primary,
+                  ),
                   const SizedBox(width: AppSpacing.sm),
-                  Text('${_pendingPrices.length} تعديل سعر غير محفوظ',
-                      style: theme.textTheme.bodyMedium),
+                  Text(
+                    '${_pendingPrices.length} تعديل سعر غير محفوظ',
+                    style: theme.textTheme.bodyMedium,
+                  ),
                   const Spacer(),
                   TextButton(
                     onPressed: _savingPrices
                         ? null
                         : () => setState(() {
-                              _pendingPrices.clear();
-                              // إعادة بناء الشبكة تسترجع الأسعار الأصلية.
-                              ref.invalidate(medicineCatalogProvider);
-                            }),
+                            _pendingPrices.clear();
+                            // إعادة بناء الشبكة تسترجع الأسعار الأصلية.
+                            ref.invalidate(medicineCatalogProvider);
+                          }),
                     child: const Text('تجاهل'),
                   ),
                   const SizedBox(width: AppSpacing.sm),
@@ -390,7 +424,8 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                         ? const SizedBox(
                             width: 14,
                             height: 14,
-                            child: CircularProgressIndicator(strokeWidth: 2))
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
                         : const Icon(Icons.save_outlined, size: 16),
                     label: const Text(AppStrings.save),
                   ),
@@ -409,8 +444,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     for (final entry in _pendingPrices.entries) {
       final m = byId[entry.key];
       if (m == null || m.units.isEmpty) continue;
-      final unit =
-          m.units.firstWhere((u) => u.isDefault, orElse: () => m.units.first);
+      final unit = m.units.firstWhere(
+        (u) => u.isDefault,
+        orElse: () => m.units.first,
+      );
       final res = await repo.updatePrices(m.id, {unit.unitId: entry.value});
       res.fold((_) {}, (_) => failures++);
     }
@@ -427,7 +464,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     }
   }
 
-  List<TrinaColumn> _columns(Map<String, Medicine> byId) {
+  List<TrinaColumn> _columns(
+    Map<String, Medicine> byId, {
+    required bool stockOn,
+  }) {
     return [
       appGridTextColumn(AppStrings.medicineName, _fName, width: 240),
       appGridTextColumn('الشركة', _fCompany, width: 150),
@@ -468,73 +508,83 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 ),
               ),
               const SizedBox(width: AppSpacing.xs),
-              Icon(Icons.edit_outlined,
-                  size: 13,
-                  color: pending
-                      ? Theme.of(context).colorScheme.primary
-                      : Theme.of(context).hintColor),
+              Icon(
+                Icons.edit_outlined,
+                size: 13,
+                color: pending
+                    ? Theme.of(context).colorScheme.primary
+                    : Theme.of(context).hintColor,
+              ),
             ],
           );
         },
       ),
-      appGridNumberColumn(AppStrings.costShort, _fCost,
-          width: 110, hide: true),
+      appGridNumberColumn(AppStrings.costShort, _fCost, width: 110, hide: true),
       // الكمية المتوفّرة (بالوحدة الأساسية): «نفد» حين تنتهي.
-      appGridNumberColumn('الكمية', _fQty, width: 100, renderer: (ctx) {
-        final s = _stock[ctx.row.cells[_fId]?.value];
-        final q = s?.quantity ?? 0;
-        final level = s?.level ?? StockLevel.out;
-        final theme = Theme.of(context);
-        // «منخفض» برتقاليٌّ بحدّ الإعداد — كان العمود يعرف «نفد» فقط.
-        return Text(
-          switch (level) {
-            StockLevel.out => 'نفد',
-            StockLevel.low => '${Formatters.qty(q)} ↓',
-            StockLevel.inStock => Formatters.qty(q),
+      if (stockOn)
+        appGridNumberColumn(
+          'الكمية',
+          _fQty,
+          width: 100,
+          renderer: (ctx) {
+            final s = _stock[ctx.row.cells[_fId]?.value];
+            final q = s?.quantity ?? 0;
+            final level = s?.level ?? StockLevel.out;
+            final theme = Theme.of(context);
+            // «منخفض» برتقاليٌّ بحدّ الإعداد — كان العمود يعرف «نفد» فقط.
+            return Text(
+              switch (level) {
+                StockLevel.out => 'نفد',
+                StockLevel.low => '${Formatters.qty(q)} ↓',
+                StockLevel.inStock => Formatters.qty(q),
+              },
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                color: switch (level) {
+                  StockLevel.out => theme.colorScheme.error,
+                  StockLevel.low => context.semantic.warning,
+                  StockLevel.inStock => null,
+                },
+              ),
+            );
           },
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            color: switch (level) {
-              StockLevel.out => theme.colorScheme.error,
-              StockLevel.low => context.semantic.warning,
-              StockLevel.inStock => null,
-            },
-          ),
-        );
-      }),
+        ),
       // أقرب صلاحية بين الدفعات المتوفّرة — أحمر إن انقضت، برتقالي خلال ٣٠ يوماً.
-      TrinaColumn(
-        title: 'أقرب صلاحية',
-        field: _fExpiry,
-        type: TrinaColumnType.text(),
-        width: 120,
-        textAlign: TrinaColumnTextAlign.center,
-        enableEditingMode: false,
-        renderer: (ctx) {
-          final s = _stock[ctx.row.cells[_fId]?.value];
-          final e = s?.nearestExpiry;
-          if (s == null || e == null) {
-            return Text('—',
+      if (stockOn)
+        TrinaColumn(
+          title: 'أقرب صلاحية',
+          field: _fExpiry,
+          type: TrinaColumnType.text(),
+          width: 120,
+          textAlign: TrinaColumnTextAlign.center,
+          enableEditingMode: false,
+          renderer: (ctx) {
+            final s = _stock[ctx.row.cells[_fId]?.value];
+            final e = s?.nearestExpiry;
+            if (s == null || e == null) {
+              return Text(
+                '—',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Theme.of(context).hintColor));
-          }
-          final color = s.expired()
-              ? Theme.of(context).colorScheme.error
-              : s.expiringSoon()
-                  ? Colors.orange.shade800
-                  : null;
-          return Text(
-            ExpiryMonth.format(e),
-            textAlign: TextAlign.center,
-            textDirection: TextDirection.ltr,
-            style: TextStyle(
-              color: color,
-              fontWeight: color == null ? null : FontWeight.w700,
-            ),
-          );
-        },
-      ),
+                style: TextStyle(color: Theme.of(context).hintColor),
+              );
+            }
+            final color = s.expired()
+                ? Theme.of(context).colorScheme.error
+                : s.expiringSoon()
+                ? Colors.orange.shade800
+                : null;
+            return Text(
+              ExpiryMonth.format(e),
+              textAlign: TextAlign.center,
+              textDirection: TextDirection.ltr,
+              style: TextStyle(
+                color: color,
+                fontWeight: color == null ? null : FontWeight.w700,
+              ),
+            );
+          },
+        ),
       TrinaColumn(
         title: '',
         field: _fActions,
@@ -555,8 +605,10 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 visualDensity: VisualDensity.compact,
                 tooltip: AppStrings.details,
                 onPressed: () => Navigator.of(context).push(
-                    MaterialPageRoute<void>(
-                        builder: (_) => MedicineDetailPage(medicine: m))),
+                  MaterialPageRoute<void>(
+                    builder: (_) => MedicineDetailPage(medicine: m),
+                  ),
+                ),
               ),
               IconButton(
                 icon: const Icon(Icons.edit_outlined, size: 16),
@@ -565,8 +617,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                 onPressed: () => _openForm(m),
               ),
               IconButton(
-                icon: Icon(Icons.delete_outline,
-                    size: 16, color: Theme.of(context).colorScheme.error),
+                icon: Icon(
+                  Icons.delete_outline,
+                  size: 16,
+                  color: Theme.of(context).colorScheme.error,
+                ),
                 visualDensity: VisualDensity.compact,
                 tooltip: AppStrings.delete,
                 onPressed: () => _delete(m),
@@ -576,7 +631,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         },
       ),
       TrinaColumn(
-          title: '', field: _fId, type: TrinaColumnType.text(), hide: true),
+        title: '',
+        field: _fId,
+        type: TrinaColumnType.text(),
+        hide: true,
+      ),
     ];
   }
 
@@ -591,14 +650,14 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
         _fCompany: TrinaCell(value: m.manufacturerName ?? ''),
         _fBarcode: TrinaCell(value: m.barcode),
         _fUnit: TrinaCell(value: unit?.unitName ?? ''),
-        _fPrice: TrinaCell(
-            value: _pendingPrices[m.id] ?? unit?.salePrice ?? 0),
+        _fPrice: TrinaCell(value: _pendingPrices[m.id] ?? unit?.salePrice ?? 0),
         _fCost: TrinaCell(value: m.purchaseCost),
         // القيم الخام للفرز: الكمية رقماً، والصلاحية بتاريخٍ قابلٍ للترتيب
         // (ما بلا تاريخ في الآخر).
         _fQty: TrinaCell(value: _stock[m.id]?.quantity ?? 0),
         _fExpiry: TrinaCell(
-            value: _stock[m.id]?.nearestExpiry?.toIso8601String() ?? '9999'),
+          value: _stock[m.id]?.nearestExpiry?.toIso8601String() ?? '9999',
+        ),
       },
     );
   }
@@ -608,12 +667,19 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        0,
+      ),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Chip(
-          avatar: Icon(Icons.factory_outlined,
-              size: 16, color: theme.colorScheme.primary),
+          avatar: Icon(
+            Icons.factory_outlined,
+            size: 16,
+            color: theme.colorScheme.primary,
+          ),
           label: Text(_manufacturer!),
           onDeleted: () => setState(() => _manufacturer = null),
           deleteIcon: const Icon(Icons.close, size: 16),
@@ -628,7 +694,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     return Container(
       width: double.infinity,
       margin: const EdgeInsets.fromLTRB(
-          AppSpacing.lg, AppSpacing.sm, AppSpacing.lg, 0),
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        0,
+      ),
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
         color: theme.colorScheme.primary.withValues(alpha: 0.08),
@@ -636,13 +706,19 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       ),
       child: Row(
         children: [
-          Icon(Icons.cloud_done_outlined,
-              size: 16, color: theme.colorScheme.primary),
+          Icon(
+            Icons.cloud_done_outlined,
+            size: 16,
+            color: theme.colorScheme.primary,
+          ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
-            child: Text('نتائج من الإنترنت',
-                style: theme.textTheme.bodySmall
-                    ?.copyWith(color: theme.colorScheme.primary)),
+            child: Text(
+              'نتائج من الإنترنت',
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: theme.colorScheme.primary,
+              ),
+            ),
           ),
         ],
       ),
@@ -678,10 +754,9 @@ class _ManufacturerFilterDrawerState extends State<_ManufacturerFilterDrawer> {
     final list = q.isEmpty
         ? widget.manufacturers
         : widget.manufacturers
-            .where((e) => e.key.toLowerCase().contains(q))
-            .toList();
-    final total =
-        widget.manufacturers.fold<int>(0, (s, e) => s + e.value);
+              .where((e) => e.key.toLowerCase().contains(q))
+              .toList();
+    final total = widget.manufacturers.fold<int>(0, (s, e) => s + e.value);
 
     return Drawer(
       child: SafeArea(
@@ -698,18 +773,26 @@ class _ManufacturerFilterDrawerState extends State<_ManufacturerFilterDrawer> {
                 children: [
                   Row(
                     children: [
-                      Icon(Icons.factory_outlined,
-                          color: theme.colorScheme.primary),
+                      Icon(
+                        Icons.factory_outlined,
+                        color: theme.colorScheme.primary,
+                      ),
                       const SizedBox(width: AppSpacing.sm),
-                      Text('فلترة حسب الشركة',
-                          style: theme.textTheme.titleMedium
-                              ?.copyWith(fontWeight: FontWeight.bold)),
+                      Text(
+                        'فلترة حسب الشركة',
+                        style: theme.textTheme.titleMedium?.copyWith(
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 2),
-                  Text('${widget.manufacturers.length} شركة · $total دواء',
-                      style: theme.textTheme.bodySmall
-                          ?.copyWith(color: theme.hintColor)),
+                  Text(
+                    '${widget.manufacturers.length} شركة · $total دواء',
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: theme.hintColor,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -741,12 +824,18 @@ class _ManufacturerFilterDrawerState extends State<_ManufacturerFilterDrawer> {
             Expanded(
               child: list.isEmpty
                   ? Center(
-                      child: Text('لا شركات مطابقة',
-                          style: theme.textTheme.bodySmall
-                              ?.copyWith(color: theme.hintColor)))
+                      child: Text(
+                        'لا شركات مطابقة',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.hintColor,
+                        ),
+                      ),
+                    )
                   : ListView.builder(
                       padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm, horizontal: AppSpacing.sm),
+                        vertical: AppSpacing.sm,
+                        horizontal: AppSpacing.sm,
+                      ),
                       itemCount: list.length,
                       itemBuilder: (_, i) {
                         final e = list[i];
@@ -782,47 +871,67 @@ class _ManufacturerFilterDrawerState extends State<_ManufacturerFilterDrawer> {
     final primary = theme.colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm, vertical: 3),
+        horizontal: AppSpacing.sm,
+        vertical: 3,
+      ),
       child: Material(
-        color: selected ? primary.withValues(alpha: 0.12) : theme.colorScheme.surface,
+        color: selected
+            ? primary.withValues(alpha: 0.12)
+            : theme.colorScheme.surface,
         borderRadius: AppRadius.brMd,
         child: InkWell(
           borderRadius: AppRadius.brMd,
           onTap: onTap,
           child: Container(
             padding: const EdgeInsets.symmetric(
-                horizontal: AppSpacing.md, vertical: AppSpacing.md),
+              horizontal: AppSpacing.md,
+              vertical: AppSpacing.md,
+            ),
             decoration: BoxDecoration(
               borderRadius: AppRadius.brMd,
               border: Border.all(
-                color: selected ? primary : theme.dividerColor.withValues(alpha: 0.5),
+                color: selected
+                    ? primary
+                    : theme.dividerColor.withValues(alpha: 0.5),
               ),
             ),
             child: Row(
               children: [
-                Icon(icon,
-                    size: 20,
-                    color: selected ? primary : theme.hintColor),
+                Icon(
+                  icon,
+                  size: 20,
+                  color: selected ? primary : theme.hintColor,
+                ),
                 const SizedBox(width: AppSpacing.sm),
                 Expanded(
-                  child: Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight:
-                              selected ? FontWeight.bold : FontWeight.normal,
-                          color: selected ? primary : null)),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      fontWeight: selected
+                          ? FontWeight.bold
+                          : FontWeight.normal,
+                      color: selected ? primary : null,
+                    ),
+                  ),
                 ),
                 Container(
                   padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm, vertical: 2),
+                    horizontal: AppSpacing.sm,
+                    vertical: 2,
+                  ),
                   decoration: BoxDecoration(
                     color: primary.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Text('$count',
-                      style: theme.textTheme.labelSmall
-                          ?.copyWith(color: primary, fontWeight: FontWeight.bold)),
+                  child: Text(
+                    '$count',
+                    style: theme.textTheme.labelSmall?.copyWith(
+                      color: primary,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                 ),
                 if (selected) ...[
                   const SizedBox(width: 6),

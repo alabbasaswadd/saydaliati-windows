@@ -7,6 +7,7 @@ import 'package:saydaliati/core/permissions/permission_codes.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/session/session_controller.dart';
 import 'package:saydaliati/core/session/session_state.dart';
+import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/features/about/presentation/pages/about_page.dart';
 import 'package:saydaliati/features/accounts/presentation/pages/accounts_page.dart';
 import 'package:saydaliati/features/ai_report/presentation/pages/ai_report_page.dart';
@@ -71,6 +72,48 @@ final _rootKey = GlobalKey<NavigatorState>();
 /// مرآةَ بوابات الشريط الجانبي نفسها: ما يخفيه الشريطُ يصدّه الراوتر
 /// (رابطٌ مباشر أو تابٌّ مستعاد)، والمهبط عند المنع «الرئيسية» — غيرُ
 /// المبوَّبة عمداً كي يبقى للمقيَّد أرضٌ يقف عليها.
+/// الوجهات المحجوبة في وضع «الكاتلوج فقط» (stockEnabled == false): كل ما هو
+/// مالي/مخزوني يرفضه الخادم بـ 403، فالدخول إليها عبر تابٍّ محفوظ أو رابطٍ
+/// مباشر يُعاد توجيهه إلى «الأدوية» بدل أن يفتح شاشةً كلها أخطاء.
+/// يبقى: الأدوية، الكاتلوغ، تغيّرات الأسعار، الأصناف/الشركات/الوحدات/العملات،
+/// المستخدمون والصلاحيات، الإعدادات وتوابعها.
+const Set<String> _stockOnlyLocations = {
+  AppRoutes.pos,
+  AppRoutes.home,
+  AppRoutes.sales,
+  AppRoutes.inventory,
+  AppRoutes.stockMovements,
+  AppRoutes.purchases,
+  AppRoutes.salesInvoices,
+  AppRoutes.purchaseInvoices,
+  AppRoutes.openingBalanceInvoices,
+  AppRoutes.stocktake,
+  AppRoutes.damagedGoods,
+  AppRoutes.analytics,
+  AppRoutes.salesReturns,
+  AppRoutes.purchaseReturns,
+  AppRoutes.suppliers,
+  AppRoutes.customers,
+  AppRoutes.expenseCategories,
+  AppRoutes.expenses,
+  AppRoutes.accounts,
+  AppRoutes.vouchers,
+  AppRoutes.debtsCustomers,
+  AppRoutes.debtsSuppliers,
+  AppRoutes.reports,
+  AppRoutes.salesReport,
+  AppRoutes.profitReport,
+  AppRoutes.purchasesReport,
+  AppRoutes.inventoryReport,
+  AppRoutes.adjustmentsReport,
+  AppRoutes.expiryReport,
+  AppRoutes.stocktakeReport,
+  AppRoutes.prescriptionsReport,
+  AppRoutes.accountReport,
+  AppRoutes.balanceSheetReport,
+  AppRoutes.aiReport,
+};
+
 const _routePermissions = <String, String>{
   AppRoutes.pos: PermissionCodes.posUse,
   AppRoutes.sales: PermissionCodes.salesCreate,
@@ -171,6 +214,7 @@ GoRouter goRouter(Ref ref) {
   // Permissions resolve asynchronously (right after login, via /auth/me) — a
   // route that was blocked at first render must re-evaluate once they land.
   ref.listen(currentUserPermissionsProvider, (_, _) => refresh.value++);
+  ref.listen(stockFeatureEnabledProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -198,13 +242,24 @@ GoRouter goRouter(Ref ref) {
         // الصيدلية تفتح على البيع: الكاشير يصل فيبدأ فاتورةً، ولا يمرّ على
         // لوحة أرقامٍ يقرأها مالكُ الصيدلية مرّةً في اليوم. والداشبورد يبقى
         // على مسافة نقرةٍ من الشريط الجانبي (زرّ «☰» في شريط أدوات البيع).
-        if (onAuth || onIntro || onSplash) return AppRoutes.pos;
+        // وفي وضع «الكاتلوج فقط» الهبوط على «الأدوية» (سطح البحث) بدل نقطة
+        // البيع، وأي وجهة محجوبة تعود إليها — العلم ضمن refreshListenable
+        // أعلاه فيُعاد تشغيل هذا التوجيه عند تبدّله.
+        final stockOn = ref.read(stockFeatureEnabledProvider);
+        final landing = stockOn ? AppRoutes.pos : AppRoutes.products;
+        if (onAuth || onIntro || onSplash) return landing;
+        if (!stockOn && _stockOnlyLocations.contains(loc)) {
+          return AppRoutes.products;
+        }
         // Defense-in-depth below the sidebar filtering: a direct/typed URL
         // or a restored tab must not reach a page the current role can't see.
         final requiredPermission = _routePermissions[loc];
         if (requiredPermission != null) {
           final perms = ref.read(currentUserPermissionsProvider);
-          if (!perms.has(requiredPermission)) return AppRoutes.home;
+          if (!perms.has(requiredPermission)) {
+            // مهبط المنع: الرئيسية — إلا في وضع الكاتلوج فهي نفسها محجوبة.
+            return stockOn ? AppRoutes.home : AppRoutes.products;
+          }
         }
         return null;
       }

@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_constants.dart';
 import 'package:saydaliati/core/offline/offline_providers.dart';
 import 'package:saydaliati/core/providers/core_providers.dart';
 import 'package:saydaliati/core/session/session_state.dart';
+import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/storage/key_value_store.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -121,6 +122,8 @@ class SessionController extends _$SessionController {
     await store.delete(StorageKeys.tenantId);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHasSessionPref, false);
+    // علم المخزون يخصّ المستأجر الحالي — حساب آخر يبدأ على الافتراض (مفعّل).
+    await prefs.remove(kStockEnabledPref);
     _tokenLoad = Future.value(null);
 
     // Drop the cached identity/role/permissions so a next login (possibly a

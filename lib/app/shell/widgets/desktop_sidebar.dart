@@ -7,6 +7,7 @@ import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/permissions/current_user_permissions.dart';
 import 'package:saydaliati/core/permissions/permission_codes.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
+import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 
@@ -20,6 +21,7 @@ class _NavItem {
     required this.selectedIcon,
     this.route,
     this.requiredPermission,
+    this.stockOnly = false,
   });
 
   /// Branch index in the StatefulShellRoute (selection + goBranch).
@@ -36,12 +38,18 @@ class _NavItem {
   /// When set, the item is hidden unless the current user holds this
   /// permission code (see [CurrentUserPermissions]).
   final String? requiredPermission;
+
+  /// عنصرٌ مالي/مخزوني يُخفى في وضع «الكاتلوج فقط» (stockEnabled == false)
+  /// — الخادم يرفض وجهتَه بـ 403 أصلاً، فالإبقاء عليه إبقاءٌ على شاشة أخطاء.
+  final bool stockOnly;
 }
 
-/// يرشّح عناصر قسم بحسب صلاحيات المستخدم الحالي.
+/// يرشّح عناصر قسم بحسب صلاحيات المستخدم الحالي ووضع الاشتراك.
 List<_NavItem> _allowedItems(
-        List<_NavItem> items, CurrentUserPermissions perms) =>
+        List<_NavItem> items, CurrentUserPermissions perms,
+        {required bool stockOn}) =>
     items
+        .where((i) => stockOn || !i.stockOnly)
         .where((i) =>
             i.requiredPermission == null || perms.has(i.requiredPermission!))
         .toList();
@@ -65,6 +73,7 @@ class _NavSection {
 const _homeItem = _NavItem(
   index: 3,
   label: 'الرئيسية',
+  stockOnly: true,
   icon: Icons.dashboard_outlined,
   selectedIcon: Icons.dashboard,
 );
@@ -72,6 +81,7 @@ const _homeItem = _NavItem(
 const _analyticsItem = _NavItem(
   index: 29,
   label: 'التحليلات',
+  stockOnly: true,
   requiredPermission: PermissionCodes.reportsView,
   icon: Icons.analytics_outlined,
   selectedIcon: Icons.analytics,
@@ -84,6 +94,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 30,
       label: 'نقطة البيع',
+      stockOnly: true,
       requiredPermission: PermissionCodes.posUse,
       icon: Icons.storefront_outlined,
       selectedIcon: Icons.storefront,
@@ -92,6 +103,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 0,
       label: 'المبيعات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.salesCreate,
       icon: Icons.point_of_sale_outlined,
       selectedIcon: Icons.point_of_sale,
@@ -99,6 +111,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 6,
       label: 'المشتريات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.purchasesCreate,
       icon: Icons.local_shipping_outlined,
       selectedIcon: Icons.local_shipping,
@@ -106,6 +119,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 22,
       label: 'فواتير المبيعات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.salesView,
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
@@ -114,6 +128,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 23,
       label: 'فواتير المشتريات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.purchasesView,
       icon: Icons.receipt_outlined,
       selectedIcon: Icons.receipt,
@@ -122,6 +137,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 32,
       label: 'الجرد',
+      stockOnly: true,
       requiredPermission: PermissionCodes.inventoryAdjust,
       icon: Icons.fact_check_outlined,
       selectedIcon: Icons.fact_check,
@@ -130,6 +146,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 27,
       label: 'أول المدة',
+      stockOnly: true,
       requiredPermission: PermissionCodes.purchasesView,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
@@ -138,6 +155,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 28,
       label: 'بضاعة تالفة',
+      stockOnly: true,
       requiredPermission: PermissionCodes.inventoryAdjust,
       icon: Icons.broken_image_outlined,
       selectedIcon: Icons.broken_image,
@@ -146,6 +164,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 7,
       label: 'مرتجع مبيعات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.salesReturn,
       icon: Icons.assignment_return_outlined,
       selectedIcon: Icons.assignment_return,
@@ -154,6 +173,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 7,
       label: 'مرتجع مشتريات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.purchasesReturn,
       icon: Icons.assignment_return_outlined,
       selectedIcon: Icons.assignment_return,
@@ -187,6 +207,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 5,
       label: 'حركات المخزون',
+      stockOnly: true,
       requiredPermission: PermissionCodes.inventoryView,
       icon: Icons.swap_vert_outlined,
       selectedIcon: Icons.swap_vert,
@@ -217,6 +238,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 8,
       label: 'الموردون',
+      stockOnly: true,
       requiredPermission: PermissionCodes.partiesView,
       icon: Icons.store_outlined,
       selectedIcon: Icons.store,
@@ -224,6 +246,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 9,
       label: 'الزبائن',
+      stockOnly: true,
       requiredPermission: PermissionCodes.partiesView,
       icon: Icons.people_outline,
       selectedIcon: Icons.people,
@@ -242,6 +265,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المبيعات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.point_of_sale_outlined,
       selectedIcon: Icons.point_of_sale,
@@ -250,6 +274,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الأرباح والخسائر',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.trending_up_outlined,
       selectedIcon: Icons.trending_up,
@@ -258,6 +283,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المشتريات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.shopping_cart_outlined,
       selectedIcon: Icons.shopping_cart,
@@ -266,6 +292,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المخزون',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.inventory_outlined,
       selectedIcon: Icons.inventory,
@@ -274,6 +301,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'فواتير التسوية',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.rule_outlined,
       selectedIcon: Icons.rule,
@@ -282,6 +310,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الصلاحية',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.event_busy_outlined,
       selectedIcon: Icons.event_busy,
@@ -290,6 +319,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الوصفات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.medical_services_outlined,
       selectedIcon: Icons.medical_services,
@@ -298,6 +328,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'كشف حساب',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
@@ -306,6 +337,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'الميزانية العمومية',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.account_balance_outlined,
       selectedIcon: Icons.account_balance,
@@ -314,6 +346,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 31,
       label: 'تقرير AI',
+      stockOnly: true,
       requiredPermission: PermissionCodes.reportsView,
       icon: Icons.smart_toy_outlined,
       selectedIcon: Icons.smart_toy,
@@ -328,6 +361,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 24,
       label: 'ديون العملاء',
+      stockOnly: true,
       requiredPermission: PermissionCodes.partiesView,
       icon: Icons.person_outline,
       selectedIcon: Icons.person,
@@ -336,6 +370,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 24,
       label: 'ديون الموردين',
+      stockOnly: true,
       requiredPermission: PermissionCodes.partiesView,
       icon: Icons.local_shipping_outlined,
       selectedIcon: Icons.local_shipping,
@@ -347,6 +382,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 16,
       label: 'دليل الحسابات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.accountingView,
       icon: Icons.account_balance_outlined,
       selectedIcon: Icons.account_balance,
@@ -355,6 +391,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 16,
       label: 'السندات',
+      stockOnly: true,
       requiredPermission: PermissionCodes.accountingView,
       icon: Icons.description_outlined,
       selectedIcon: Icons.description,
@@ -363,6 +400,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 15,
       label: 'تصنيفات المصاريف',
+      stockOnly: true,
       requiredPermission: PermissionCodes.expensesView,
       icon: Icons.category_outlined,
       selectedIcon: Icons.category,
@@ -371,6 +409,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 15,
       label: 'المصاريف',
+      stockOnly: true,
       requiredPermission: PermissionCodes.expensesView,
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
@@ -481,11 +520,14 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final perms = ref.watch(currentUserPermissionsProvider);
+    final stockOn = ref.watch(stockFeatureEnabledProvider);
     final visibleSections = [
       for (final section in _mainSections)
-        _NavSection(section.label, _allowedItems(section.items, perms)),
+        _NavSection(section.label,
+            _allowedItems(section.items, perms, stockOn: stockOn)),
     ].where((s) => s.items.isNotEmpty).toList();
-    final visibleBottomItems = _allowedItems(_bottomItems, perms);
+    final visibleBottomItems =
+        _allowedItems(_bottomItems, perms, stockOn: stockOn);
 
     return Listener(
       // تُسجَّل حالة Ctrl عند نزول المؤشّر، فيقرأها `_onTap` بعدها.
@@ -528,18 +570,21 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      _NavItemTile(
-                        item: _homeItem,
-                        isSelected: _isSelected(_homeItem),
-                        showLabels: showLabels,
-                        badgeCount: 0,
-                        onTap: () => _onTap(_homeItem),
-                      ),
-                      // التحليلات خلف reports.view — الرئيسية بلا بوابة
-                      // عمداً: هي مهبطُ الراوتر عند منع مسارٍ ما، وإخفاؤها
-                      // يترك المستخدمَ المقيَّد بلا أرضٍ يقف عليها.
-                      if (_analyticsItem.requiredPermission == null ||
-                          perms.has(_analyticsItem.requiredPermission!))
+                      // الرئيسية بلا بوابة صلاحيات عمداً: هي مهبطُ الراوتر
+                      // عند منع مسارٍ ما — لكنها داشبورد مالي، فوضع
+                      // «الكاتلوج فقط» يحجبها والمهبطُ حينها «الأدوية».
+                      if (stockOn)
+                        _NavItemTile(
+                          item: _homeItem,
+                          isSelected: _isSelected(_homeItem),
+                          showLabels: showLabels,
+                          badgeCount: 0,
+                          onTap: () => _onTap(_homeItem),
+                        ),
+                      // التحليلات خلف reports.view.
+                      if (stockOn &&
+                          (_analyticsItem.requiredPermission == null ||
+                              perms.has(_analyticsItem.requiredPermission!)))
                         _NavItemTile(
                           item: _analyticsItem,
                           isSelected: _isSelected(_analyticsItem),
