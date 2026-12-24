@@ -45,7 +45,20 @@ class _StockPageState extends ConsumerState<StockPage> {
   }
 
   Future<void> _delete(Stock s) async {
-    final ok = await showDeleteConfirmationDialog(context, itemName: s.medicineName);
+    // حذف الدفعة صار عملية محاسبية على الخادم: قيد إخراج بقيمة المتبقي على
+    // «فروقات تسوية مخزون» (4300)، ويُرفض كلياً إن مسّت الدفعةَ فواتيرُ —
+    // فالتأكيد العام «هل أنت متأكد من الحذف؟» يُخفي أثراً يجب أن يُقال.
+    final ok = await showConfirmationDialog(
+      context,
+      title: AppStrings.delete,
+      message: 'هل أنت متأكد من حذف دفعة "${s.medicineName}"؟\n'
+          'تُقيَّد قيمة الكمية المتبقية إخراجاً على حساب فروقات تسوية '
+          'المخزون، ولا يمكن التراجع. الدفعة المرتبطة بفواتير بيع أو شراء '
+          'لا تُحذف — تُسوّى كميتها بدلاً من ذلك.',
+      confirmLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      destructive: true,
+    );
     if (!ok || !mounted) return;
     final result = await ref.read(stockRepositoryProvider).delete(s.id);
     if (!mounted) return;
