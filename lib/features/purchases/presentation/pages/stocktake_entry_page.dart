@@ -32,6 +32,7 @@ import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:uuid/uuid.dart';
 
 /// مفتاح مسودة الجرد في التفضيلات المحلية.
 const _draftKey = 'stocktake_entry_draft_v1';
@@ -453,6 +454,11 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
   double get _totalValue => _lines.fold(0, (s, l) => s + l.total);
   double get _totalQty => _lines.fold(0, (s, l) => s + l.quantity);
 
+  /// مفتاحُ حماية التكرار — ثابتٌ عبر محاولات الجردة الواحدة (مهلةُ
+  /// شبكةٍ وإعادةُ «حفظ» لا تُنشئان فاتورتَي أول مدةٍ مزدوجتين)،
+  /// ويتجدّد بعد كل حفظٍ ناجح: الشاشة تبقى حيّةً للجردة التالية.
+  String _clientRequestId = const Uuid().v4();
+
   Future<void> _save() async {
     if (_saving) return;
     final warehouseId = ref.read(defaultWarehouseIdProvider).value;
@@ -491,6 +497,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
 
     setState(() => _saving = true);
     final input = CreatePurchaseInput(
+      clientRequestId: _clientRequestId,
       currencyId: base.id,
       warehouseId: warehouseId,
       purchaseDate: _date,
@@ -522,6 +529,8 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       ref.invalidate(stocktakeProvider);
       ref.invalidate(inventoryReportProvider);
       final old = List<_CountLine>.of(_lines);
+      // جردةٌ جديدة = مفتاحُ تكرارٍ جديد (انظر تعليق الحقل).
+      _clientRequestId = const Uuid().v4();
       setState(() {
         _lines.clear();
         _flash = null;

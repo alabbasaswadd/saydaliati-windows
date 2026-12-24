@@ -25,6 +25,7 @@ import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:uuid/uuid.dart';
 
 /// يتبنّى دواءً من الكاتلوغ العام ويفتحه بالكمية الموجودة على الرفّ.
 ///
@@ -194,6 +195,9 @@ Future<Medicine?> _createWithOpeningBatches({
 
     final result = await ref.read(purchaseRepositoryProvider).create(
           CreatePurchaseInput(
+            // مفتاحُ تكرارٍ لكل محاولة: إعادةُ إرسال النداء نفسه (مهلةُ
+            // شبكةٍ في طبقة النقل) لا تُنشئ قيدَي أول مدةٍ مزدوجين.
+            clientRequestId: const Uuid().v4(),
             currencyId: base.id,
             warehouseId: warehouseId,
             purchaseDate: DateTime.now(),

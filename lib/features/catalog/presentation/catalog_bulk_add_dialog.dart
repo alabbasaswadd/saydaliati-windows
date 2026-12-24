@@ -21,6 +21,7 @@ import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:uuid/uuid.dart';
 
 /// سعر بيع صنف الكاتلوغ بالعملة الأساسية — الكاتلوغ يُسعّر بعملته.
 double catalogSalePriceInBase(
@@ -209,6 +210,7 @@ class _BulkAddDialogState extends ConsumerState<_BulkAddDialog> {
         setState(() => _progress = 'فاتورة أول المدة…');
         final result =
             await ref.read(purchaseRepositoryProvider).create(CreatePurchaseInput(
+                  clientRequestId: const Uuid().v4(),
                   currencyId: base.id,
                   warehouseId: warehouseId,
                   purchaseDate: DateTime.now(),
