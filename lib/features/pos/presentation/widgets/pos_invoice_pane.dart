@@ -18,6 +18,7 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_discount_dialog
 import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_panel.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_toolbar.dart';
 import 'package:saydaliati/features/sales/domain/entities/create_sale_input.dart';
+import 'package:saydaliati/features/sales/domain/entities/medicine_batch.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
@@ -198,7 +199,16 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     unawaited(_loadBatches(line));
   }
 
-  /// يجلب دفعات الدواء ويختار أقربَها انتهاءً افتراضاً.
+  /// هل انقضت صلاحيةُ الدفعة؟ (بلا تاريخٍ = غير منتهية)
+  static bool _isExpiredBatch(MedicineBatch b) =>
+      (batchDaysLeft(b) ?? 0) < 0;
+
+  /// يجلب دفعات الدواء ويختار **أقربَها انتهاءً من غير المنتهية** افتراضاً.
+  ///
+  /// المنتهيةُ لا تُختار تلقائياً: FEFO قاعدةُ أقربِ صالحٍ لا أقربِ تاريخ —
+  /// اختيارُ منتهيةٍ بصمتٍ يبيعها بلا علم الكاشير. فإن كانت الدفعاتُ كلُّها
+  /// منتهية اختيرت الأولى **مع تحذيرٍ صريح**؛ وإن اختلط صالحٌ بمنتهٍ فلا
+  /// تنويهَ — إلا أن يختار الكاشيرُ المنتهيةَ بيده من المنتقي فيُنبَّه.
   ///
   /// الفشل لا يُوقف البيع: اختيار الدفعة **تحسينٌ** لا شرط — الخادم يطبّق
   /// FEFO بنفسه حين لا يصله `stockId`. وإيقافُ البيع لأن قائمة الدفعات لم
@@ -219,10 +229,18 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
           .read(batchRepositoryProvider)
           .forMedicine(line.medicine.id, warehouseId);
       if (!mounted) return _BatchLoad.failed;
+      final firstValid =
+          batches.where((b) => !_isExpiredBatch(b)).firstOrNull;
+      final allExpired = batches.isNotEmpty && firstValid == null;
       setState(() {
         line.batches = batches;
-        line.selectedBatch = batches.isNotEmpty ? batches.first : null;
+        line.selectedBatch =
+            firstValid ?? (batches.isNotEmpty ? batches.first : null);
       });
+      if (allExpired) {
+        AppSnackbar.error(context,
+            '«${line.medicine.displayName}» منتهي الصلاحية — كل دفعاته منتهية');
+      }
       return _BatchLoad.loaded;
     } catch (_) {
       // تُترك الدفعة بلا اختيار — انظر التوثيق أعلاه.
@@ -264,6 +282,12 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     );
     if (picked == null || !mounted) return;
     setState(() => line.selectedBatch = picked);
+    // تنويهٌ عند اختيار دفعةٍ منتهية بيد الكاشير — الاختلاطُ وحده لا يُنبَّه
+    // عليه، فالافتراضيةُ أقربُ الصالحات.
+    if (_isExpiredBatch(picked)) {
+      AppSnackbar.error(context,
+          'انتبه: اخترت دفعةً منتهية الصلاحية (${picked.expiryLabel}) لـ «${line.medicine.displayName}»');
+    }
   }
 
   void _onQuantityChanged(PosLine line, String raw) {
