@@ -257,8 +257,10 @@ class _SalesGroup extends StatelessWidget {
   );
 }
 
-/// تنبيهات مبيعات مساعد الصيدلي — إعدادٌ للصيدلية كلّها: مَن يُطفئه يُطفئه
+/// تنبيهات المبيعات والمصاريف — إعدادٌ للصيدلية كلّها: مَن يُطفئه يُطفئه
 /// عن كل الأجهزة، فالمدير لا يُلاحق جهازاً جهازاً ليسكته (منقول عن الموبايل).
+/// المفتاح واحد (AssistantSalesAlerts) ويغطي على الخادم إشعارَي البيع
+/// (بمجموع مبيعات اليوم لكل عملة) والمصروف (بلا رصيد الصندوق).
 class _AssistantSalesAlertsRow extends ConsumerWidget {
   const _AssistantSalesAlertsRow();
 
@@ -267,8 +269,8 @@ class _AssistantSalesAlertsRow extends ConsumerWidget {
     final async = ref.watch(assistantSalesAlertsProvider);
     return SettingsRow(
       icon: Icons.notifications_active_outlined,
-      title: 'تنبيهات مبيعات المساعد',
-      description: 'إشعارٌ للمدير عند كل بيعة يسجّلها مساعد الصيدلي',
+      title: 'تنبيهات المبيعات والمصاريف',
+      description: 'إشعارٌ للمدير عند كل بيعة (مع مجموع مبيعات اليوم) وكل مصروف',
       trailing: Switch(
         value: async.value ?? false,
         onChanged: async.isLoading ? null : (v) => _set(context, ref, v),
