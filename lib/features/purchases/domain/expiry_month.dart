@@ -15,12 +15,13 @@ abstract final class ExpiryMonth {
   static DateTime endOf(int year, int month) => DateTime(year, month + 1, 0);
 
   /// يقرأ ما يكتبه الإنسان: `5/27`، `05/2027`، `5-2027`، `0527`، `052027`،
-  /// `5.27`، `5 27`، وبالأرقام العربية الهندية أيضاً (`٠٥/٢٠٢٧`).
+  /// `5.27`، `5 27`، وبالأرقام العربية الهندية أيضاً (`٠٥/٢٠٢٧`) —
+  /// **وبيومٍ صريح** حين تحمله العبوة: `15/05/2027` (يوم/شهر/سنة).
   ///
   /// السنة بخانتين تُقرأ في القرن الحالي (`27` ← `2027`): لا دواء على الرفّ
   /// ينتهي في ١٩٢٧. ويعيد `null` لكل ما لا يُقرأ بلا لبس — شهرٌ خارج ١..١٢،
-  /// سنةٌ خارج ٢٠٠٠..٢٠٩٩، أو صيغةٌ غامضة — فيُعلَّم الحقل خطأً بدل تخمينٍ
-  /// يُخزَّن تاريخاً لم يقصده أحد.
+  /// سنةٌ خارج ٢٠٠٠..٢٠٩٩، يومٌ خارج شهره، أو صيغةٌ غامضة — فيُعلَّم الحقل
+  /// خطأً بدل تخمينٍ يُخزَّن تاريخاً لم يقصده أحد.
   static DateTime? parse(String raw) {
     final text = _westernDigits(raw.trim());
     if (text.isEmpty) return null;
@@ -32,6 +33,20 @@ abstract final class ExpiryMonth {
         .split(RegExp(r'[\s/\\\-.]+'))
         .where((p) => p.isNotEmpty)
         .toList();
+
+    if (parts.length == 3) {
+      // يوم/شهر/سنة — صيغةُ المنتقي الجديد والعبواتِ المطبوعِ عليها يوم.
+      final day = int.tryParse(parts[0]);
+      month = int.tryParse(parts[1]);
+      year = int.tryParse(parts[2]);
+      if (day == null || month == null || year == null) return null;
+      if (parts[2].length != 2 && parts[2].length != 4) return null;
+      if (year < 100) year += 2000;
+      if (month < 1 || month > 12) return null;
+      if (year < 2000 || year > 2099) return null;
+      if (day < 1 || day > endOf(year, month).day) return null;
+      return DateTime(year, month, day);
+    }
 
     if (parts.length == 2) {
       month = int.tryParse(parts[0]);
@@ -54,9 +69,12 @@ abstract final class ExpiryMonth {
     return endOf(year, month);
   }
 
-  /// العرض بالصيغة نفسها التي تُكتَب بها: `05/2027`.
-  static String format(DateTime date) =>
-      '${date.month.toString().padLeft(2, '0')}/${date.year}';
+  /// العرض بالصيغة نفسها التي تُكتَب بها: `05/2027` — فإن حمل التاريخُ
+  /// يوماً صريحاً (ليس آخرَ الشهر، أي اختير قصداً) ظهر اليومُ أيضاً:
+  /// `15/05/2027`. فلا يضيع يومٌ اختير بعنايةٍ في جولةِ نصٍّ وإعادةِ تحليل.
+  static String format(DateTime date) => date.day == endOf(date.year, date.month).day
+      ? '${date.month.toString().padLeft(2, '0')}/${date.year}'
+      : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
   static String _westernDigits(String value) {
     final buffer = StringBuffer();
