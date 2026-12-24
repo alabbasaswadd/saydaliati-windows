@@ -78,6 +78,7 @@ class CreateSaleLineInput {
     required this.unitId,
     required this.individual,
     required this.quantity,
+    this.baseQuantity,
     this.stockId,
     this.discount = 0,
   });
@@ -85,7 +86,13 @@ class CreateSaleLineInput {
   final String medicineId;
   final String unitId;
   final double individual; // unit price
-  final double quantity;
+  final double quantity; // بوحدة البيع المختارة (قد تكون علبة بمعامل تحويل)
+
+  /// الكمية بالوحدة الأساسية (كمية × معامل التحويل) — لخصم/إرجاع كاش
+  /// المخزون دون اتصال: الكاش بالوحدة الأساسية، وخصمُه بكمية وحدة البيع
+  /// كان يُنقص علبةَ عشرين حبةً حبتين فيتباعد الكاش ويجيز بيعاً زائداً
+  /// (نفس إصلاح الموبايل). الخادم يتجاهله (يحوّل الكمية بنفسه).
+  final double? baseQuantity;
   final String? stockId; // chosen expiry batch (optional)
   final double discount;
 
@@ -96,6 +103,8 @@ class CreateSaleLineInput {
         'currencyId': currencyId,
         'individual': individual,
         'quantity': quantity,
+        // يُخزَّن ضمن حمولة الطابور لخصم/إرجاع الكاش بالوحدة الأساسية.
+        'baseQuantity': baseQuantity ?? quantity,
         'discount': discount,
         'stockId': stockId,
       };

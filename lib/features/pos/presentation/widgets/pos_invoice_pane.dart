@@ -486,6 +486,8 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
             unitId: l.unit.unitId,
             individual: serverConverts ? l.unitPrice : toBase(l.unitPrice),
             quantity: l.quantity,
+            baseQuantity: l.quantity *
+                (l.unit.conversionFactor > 0 ? l.unit.conversionFactor : 1),
             discount: serverConverts ? l.discount : toBase(l.discount),
             // الدفعة المختارة؛ و`null` تفويضٌ للخادم بتطبيق FEFO.
             stockId: l.selectedBatch?.stockId,

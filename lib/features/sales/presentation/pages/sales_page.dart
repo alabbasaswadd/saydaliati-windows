@@ -717,6 +717,8 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
             unitId: l.unit.unitId,
             individual: serverConverts ? l.unitPrice : toBase(l.unitPrice),
             quantity: l.quantity,
+            baseQuantity: l.quantity *
+                (l.unit.conversionFactor > 0 ? l.unit.conversionFactor : 1),
             discount: serverConverts ? l.discount : toBase(l.discount),
             stockId: l.selectedBatch?.stockId,
           ),
@@ -948,7 +950,17 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
             DateTime.now();
     final cust = payload['customerId'] as String?;
     _customerId = (cust != null && cust.isNotEmpty) ? cust : null;
-    _currencyId = null; // amounts are stored in base
+    // عملةُ العرض تُستعاد من الحمولة لا تُفترض أساسية: فاتورةٌ صُفَّت بعلم
+    // amountsInOriginalCurrency تحمل مبالغها بعملتها الأصلية — قراءتُها
+    // «أساسيةً» كانت تعرض بيعةَ $10 على أنها 10 ليرات، وعند الحفظ يعيد
+    // _submit بناءها كذلك فتصل الخادمَ فاتورةٌ بجزءٍ من مئةٍ من قيمتها
+    // (نفس إصلاح الموبايل في scan_invoice_page). حمولةٌ بلا العلم مبالغُها
+    // أساسيةٌ فعلاً (حوّلها الجهاز قبل الصفّ) فتبقى على الأساسية.
+    final origCur = (payload['originalCurrencyId'] ?? '').toString();
+    _currencyId =
+        (payload['amountsInOriginalCurrency'] == true && origCur.isNotEmpty)
+            ? origCur
+            : null;
     _payMethod = PaymentMethod.fromWire((payload['paymentMethod'] as num?)?.toInt());
     final payAccId = payload['paymentAccountId'] as String?;
     _paymentAccountId = (payAccId != null && payAccId.isNotEmpty) ? payAccId : null;

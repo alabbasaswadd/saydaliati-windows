@@ -57,10 +57,13 @@ class SaleRepositoryImpl implements SaleRepository {
       // so the POS reflects the sale until the real push re-pulls from server.
       onQueued: () async {
         for (final line in input.lines) {
+          // الكاش بالوحدة الأساسية — خصمُه بكمية وحدة البيع كان يُنقص
+          // علبةَ عشرين حبةً حبتين فيجيز الحارسُ بيعاً زائداً دون اتصال.
+          final baseQty = line.baseQuantity ?? line.quantity;
           if (line.stockId != null && line.stockId!.isNotEmpty) {
-            await stockLocal.decrement(line.stockId!, line.quantity);
+            await stockLocal.decrement(line.stockId!, baseQty);
           } else {
-            await stockLocal.decrementFefo(line.medicineId, line.quantity);
+            await stockLocal.decrementFefo(line.medicineId, baseQty);
           }
         }
       },
@@ -167,13 +170,19 @@ class SaleRepositoryImpl implements SaleRepository {
         await _restoreStock(jsonDecode(row.payloadJson) as Map<String, dynamic>);
       }
       for (final line in input.lines) {
+        // بالوحدة الأساسية — كما في createSale.
+        final baseQty = line.baseQuantity ?? line.quantity;
         if (line.stockId != null && line.stockId!.isNotEmpty) {
-          await stockLocal.decrement(line.stockId!, line.quantity);
+          await stockLocal.decrement(line.stockId!, baseQty);
         } else {
-          await stockLocal.decrementFefo(line.medicineId, line.quantity);
+          await stockLocal.decrementFefo(line.medicineId, baseQty);
         }
       }
-      await outbox.updatePayload(outboxId, input.toJson());
+      // صفُّ الطابور هو نفسه `clientRequestId` الأصلي (انظر createSale) —
+      // إسقاطُه من الحمولة المعدَّلة كان يُبطل منعَ التكرار: طلبٌ نجح ثم
+      // ضاع ردُّه يُعاد إرساله فيبيع الخادم مرتين (نفس إصلاح الموبايل).
+      await outbox.updatePayload(
+          outboxId, {...input.toJson(), 'clientRequestId': outboxId});
       return const Result.success(null);
     } catch (error) {
       return Result.failure(mapExceptionToFailure(error));
@@ -185,7 +194,10 @@ class SaleRepositoryImpl implements SaleRepository {
     final items = (payload['items'] as List?) ?? const [];
     for (final raw in items) {
       if (raw is! Map) continue;
-      final qty = ((raw['quantity'] ?? 0) as num).toDouble();
+      // بالوحدة الأساسية (كما خُصم) لا بوحدة البيع؛ حمولة قديمة بلا الحقل
+      // تسقط إلى quantity كما كانت.
+      final qty =
+          ((raw['baseQuantity'] ?? raw['quantity'] ?? 0) as num).toDouble();
       if (qty <= 0) continue;
       final stockId = (raw['stockId'] ?? '').toString();
       final medicineId = (raw['medicineId'] ?? '').toString();
