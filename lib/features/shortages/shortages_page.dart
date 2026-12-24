@@ -1,0 +1,262 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/shortages/shortages.dart';
+import 'package:saydaliati/features/shortages/shortages_export.dart';
+import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
+import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
+import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
+import 'package:saydaliati/shared/widgets/states/app_states.dart';
+import 'package:trina_grid/trina_grid.dart';
+
+/// حوارُ «أضف إلى النواقص» — يُستدعى من كرت POS (باسم الدواء جاهزاً) أو من
+/// صفحة النواقص (اسمٌ حرّ لصنفٍ ليس في أدويتي أصلاً).
+Future<void> showAddShortageDialog(
+  BuildContext context,
+  WidgetRef ref, {
+  String? medicineId,
+  String? medicineName,
+}) async {
+  final result = await showEntityFormDialog(
+    context,
+    title: medicineName == null
+        ? 'إضافة نقص'
+        : 'نقص: $medicineName',
+    icon: Icons.playlist_add_outlined,
+    fields: [
+      if (medicineName == null)
+        const EntityField(key: 'name', label: 'اسم الصنف', isRequired: true),
+      const EntityField(key: 'qty', label: 'الكمية المطلوبة', initial: '1'),
+      const EntityField(key: 'note', label: 'ملاحظة (اختياري)'),
+    ],
+  );
+  if (result == null || !context.mounted) return;
+
+  final name = medicineName ?? (result['name'] ?? '').trim();
+  final qty = Formatters.parse(result['qty'] ?? '') ?? 0;
+  if (name.isEmpty || qty <= 0) {
+    AppSnackbar.error(context, 'أدخل اسماً وكميةً أكبر من صفر');
+    return;
+  }
+  try {
+    await ref.read(shortageRemoteDataSourceProvider).create(
+          medicineId: medicineId,
+          medicineName: name,
+          quantity: qty,
+          note: (result['note'] ?? '').trim(),
+        );
+    ref.invalidate(shortagesProvider);
+    if (context.mounted) {
+      AppSnackbar.success(context, 'أُضيف «$name» إلى النواقص');
+    }
+  } catch (e) {
+    if (context.mounted) showFailureSnackbar(context, e);
+  }
+}
+
+/// دفترُ النواقص: ما لاحظه الكاشير ناقصاً أثناء البيع — قائمةٌ تُحرَّر
+/// وتُصدَّر للمورّد (Excel/PDF) ويُحذف منها ما تأمّن.
+class ShortagesPage extends ConsumerStatefulWidget {
+  const ShortagesPage({super.key});
+
+  @override
+  ConsumerState<ShortagesPage> createState() => _ShortagesPageState();
+}
+
+class _ShortagesPageState extends ConsumerState<ShortagesPage> {
+  static const _fId = 'id';
+  static const _fName = 'name';
+  static const _fQty = 'qty';
+  static const _fNote = 'note';
+  static const _fDate = 'date';
+  static const _fBy = 'by';
+  static const _fActions = 'actions';
+
+  Future<void> _edit(Shortage s) async {
+    final result = await showEntityFormDialog(
+      context,
+      title: 'تعديل: ${s.medicineName}',
+      icon: Icons.edit_outlined,
+      fields: [
+        EntityField(
+            key: 'qty',
+            label: 'الكمية المطلوبة',
+            initial: Formatters.qty(s.quantity)),
+        EntityField(key: 'note', label: 'ملاحظة', initial: s.note),
+      ],
+    );
+    if (result == null || !mounted) return;
+    final qty = Formatters.parse(result['qty'] ?? '') ?? 0;
+    if (qty <= 0) {
+      AppSnackbar.error(context, 'أدخل كميةً أكبر من صفر');
+      return;
+    }
+    try {
+      await ref.read(shortageRemoteDataSourceProvider).update(
+            s.id,
+            quantity: qty,
+            note: (result['note'] ?? '').trim(),
+          );
+      ref.invalidate(shortagesProvider);
+      if (mounted) AppSnackbar.success(context, 'حُفظ التعديل');
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+    }
+  }
+
+  Future<void> _delete(Shortage s) async {
+    final ok = await showDeleteConfirmationDialog(
+      context,
+      itemName: s.medicineName,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ref.read(shortageRemoteDataSourceProvider).delete(s.id);
+      ref.invalidate(shortagesProvider);
+      if (mounted) {
+        AppSnackbar.success(context, 'حُذف — تأمّن «${s.medicineName}»');
+      }
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+    }
+  }
+
+  Future<void> _exportPdf(List<Shortage> items) async {
+    if (items.isEmpty) {
+      AppSnackbar.info(context, 'القائمة فارغة — لا شيء يُصدَّر');
+      return;
+    }
+    try {
+      await shareShortagesPdf(items,
+          pharmacyName: ref.read(pharmacyNameProvider).value ?? '');
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final async = ref.watch(shortagesProvider);
+    final items = async.value ?? const <Shortage>[];
+
+    return Scaffold(
+      appBar: AppBar(
+        title: Text('النواقص${items.isEmpty ? '' : ' (${items.length})'}'),
+        actions: [
+          IconButton(
+            tooltip: 'إضافة نقص (اسم حرّ)',
+            icon: const Icon(Icons.playlist_add_outlined),
+            onPressed: () => showAddShortageDialog(context, ref),
+          ),
+          IconButton(
+            tooltip: 'تصدير PDF للمورّد',
+            icon: const Icon(Icons.picture_as_pdf_outlined),
+            onPressed: () => _exportPdf(items),
+          ),
+          IconButton(
+            tooltip: 'تصدير Excel',
+            icon: const Icon(Icons.table_view_outlined),
+            onPressed: () async {
+              final path = await exportShortagesExcel(items);
+              if (!context.mounted) return;
+              if (path == null) {
+                AppSnackbar.info(context, 'القائمة فارغة — لا شيء يُصدَّر');
+              } else {
+                AppSnackbar.success(context, 'حُفظ: $path');
+              }
+            },
+          ),
+          AppRefreshButton(
+            onRefresh: () => ref.refresh(shortagesProvider.future),
+          ),
+        ],
+      ),
+      body: async.when(
+        loading: () => const LoadingState(),
+        error: (e, _) => ErrorState.fromError(
+          e,
+          onRetry: () => ref.invalidate(shortagesProvider),
+        ),
+        data: (rows) => rows.isEmpty
+            ? const EmptyState(
+                icon: Icons.playlist_add_check_outlined,
+                message:
+                    'لا نواقص مدوَّنة — دوِّنها من كرت الدواء في نقطة البيع '
+                    'لحظةَ ملاحظتها',
+              )
+            : Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: AppGrid(
+                  key: ValueKey(Object.hash(rows.length, rows.hashCode)),
+                  columns: _columns(rows),
+                  rows: [for (final s in rows) _row(s)],
+                  onRowDoubleTap: (e) {
+                    final id = e.row.cells[_fId]?.value?.toString();
+                    final s = rows.where((x) => x.id == id).firstOrNull;
+                    if (s != null) _edit(s);
+                  },
+                ),
+              ),
+      ),
+    );
+  }
+
+  List<TrinaColumn> _columns(List<Shortage> rows) => [
+        appGridTextColumn('', _fId, width: 1, hide: true),
+        appGridTextColumn('الصنف', _fName, width: 260),
+        appGridNumberColumn('الكمية المطلوبة', _fQty, width: 130),
+        appGridTextColumn('ملاحظة', _fNote, width: 220),
+        appGridTextColumn('تاريخ التدوين', _fDate, width: 150),
+        appGridTextColumn('دوّنه', _fBy, width: 120),
+        TrinaColumn(
+          title: '',
+          field: _fActions,
+          type: TrinaColumnType.text(),
+          width: 100,
+          enableEditingMode: false,
+          enableContextMenu: false,
+          enableFilterMenuItem: false,
+          enableSorting: false,
+          renderer: (ctx) {
+            final id = ctx.row.cells[_fId]?.value?.toString();
+            final s = rows.where((x) => x.id == id).firstOrNull;
+            if (s == null) return const SizedBox.shrink();
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'تعديل',
+                  onPressed: () => _edit(s),
+                ),
+                IconButton(
+                  icon: const Icon(Icons.check_circle_outline, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'تأمّن — حذف من القائمة',
+                  color: Theme.of(context).colorScheme.error,
+                  onPressed: () => _delete(s),
+                ),
+              ],
+            );
+          },
+        ),
+      ];
+
+  TrinaRow<dynamic> _row(Shortage s) => TrinaRow(
+        cells: {
+          _fId: TrinaCell(value: s.id),
+          _fName: TrinaCell(value: s.medicineName),
+          _fQty: TrinaCell(value: s.quantity),
+          _fNote: TrinaCell(value: s.note),
+          _fDate: TrinaCell(value: AppDate.ymdHm(s.createdOn)),
+          _fBy: TrinaCell(value: s.createdBy),
+        },
+      );
+}

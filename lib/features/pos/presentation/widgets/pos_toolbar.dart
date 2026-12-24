@@ -9,6 +9,7 @@ import 'package:saydaliati/features/customers/presentation/widgets/customer_pick
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_currency_switch.dart';
+import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 
 /// شريط أدوات **الشاشة** — يعبر عرضها كلّه فوق اللوحتين.
@@ -101,6 +102,15 @@ class PosToolbar extends ConsumerWidget {
                 ? 'إخفاء أزرار التسوية'
                 : 'إظهار أزرار التسوية على الكروت',
             onPressed: ref.read(posAdjustVisibleProvider.notifier).toggle,
+          ),
+          IconButton(
+            icon: const Icon(Icons.playlist_add_check_outlined),
+            iconSize: AppSizes.iconMd,
+            color: pos.textMuted,
+            tooltip: 'دفتر النواقص',
+            onPressed: () => Navigator.of(context).push(
+              MaterialPageRoute<void>(builder: (_) => const ShortagesPage()),
+            ),
           ),
         ],
       ),

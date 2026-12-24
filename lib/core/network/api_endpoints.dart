@@ -188,6 +188,10 @@ abstract final class ApiEndpoints {
   static const String inventoryReport = '$_base/Report/inventory';
   static const String stocktakeReport = '$_base/Report/stocktake';
   static const String stockAdjustmentsReport = '$_base/Report/stock-adjustments';
+
+  // ---- Shortages (دفتر النواقص) ----
+  static const String shortages = '$_base/Shortage';
+  static String shortageById(String id) => '$_base/Shortage/$id';
   static String medicineBatches(String medicineId) =>
       '$_base/Stock/medicine/$medicineId/batches';
 

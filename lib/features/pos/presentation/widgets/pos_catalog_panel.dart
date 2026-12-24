@@ -12,6 +12,7 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.da
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/features/stocks/presentation/create_opening_batches.dart';
@@ -373,6 +374,12 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
           onAdjust: ref.watch(posAdjustVisibleProvider)
               ? () => _adjust(m)
               : null,
+          onShortage: () => showAddShortageDialog(
+            context,
+            ref,
+            medicineId: m.id,
+            medicineName: m.displayName,
+          ),
         );
       },
     );
