@@ -420,6 +420,11 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   }
 
   Future<void> _save() async {
+    // حارسُ النقر المزدوج يُرفَع قبل أول await لا بعده: جلبُ المستودع
+    // وحارسُ المخزون جولتا شبكةٍ يبقى الزرُّ خلالهما مفعَّلاً، ونقرتان
+    // بفاصل جزءٍ من الثانية كانتا تدخلان هنا مرتين بمفتاحَي
+    // clientRequestId مختلفين — فاتورتان وخصمُ مخزونٍ مزدوج.
+    if (_submitting) return;
     if (_lines.isEmpty) {
       AppSnackbar.error(context, 'الفاتورة فارغة، أضف دواءً على الأقل');
       return;
@@ -440,17 +445,28 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       AppSnackbar.error(context, 'لا توجد عملة أساسية، تحقق من الإعدادات');
       return;
     }
-    final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
-    if (!mounted) return;
-    if (warehouseId == null || warehouseId.isEmpty) {
-      AppSnackbar.error(context, 'لم يُحدَّد المستودع، تحقق من الإعدادات');
-      return;
+
+    setState(() => _submitting = true);
+    FocusScope.of(context).unfocus();
+    try {
+      final warehouseId = await ref.read(defaultWarehouseIdProvider.future);
+      if (!mounted) return;
+      if (warehouseId == null || warehouseId.isEmpty) {
+        AppSnackbar.error(context, 'لم يُحدَّد المستودع، تحقق من الإعدادات');
+        return;
+      }
+
+      // آخر حارسٍ قبل الإرسال: بعده يُستهلك المخزون فعلاً.
+      if (!await _passesStockGuard()) return;
+      if (!mounted) return;
+
+      await _submitInvoice(base, warehouseId);
+    } finally {
+      if (mounted) setState(() => _submitting = false);
     }
+  }
 
-    // آخر حارسٍ قبل الإرسال: بعده يُستهلك المخزون فعلاً.
-    if (!await _passesStockGuard()) return;
-    if (!mounted) return;
-
+  Future<void> _submitInvoice(Currency base, String warehouseId) async {
     final selected = _selectedCurrency(base, _currencies);
     final foreign = selected != null && selected.id != base.id;
     // لا تُرسَل المبالغ بعملتها الأصلية إلا إلى خادمٍ يفهم العلم: خادمٌ أقدم
@@ -460,9 +476,6 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
         ref.read(serverCapabilitiesProvider).value?.amountsInOriginalCurrency ==
             true;
     double toBase(double v) => convertToBase(v, base, selected);
-
-    setState(() => _submitting = true);
-    FocusScope.of(context).unfocus();
 
     final input = CreateSaleInput(
       currencyId: base.id,
@@ -497,7 +510,6 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
 
     final result = await ref.read(saleRepositoryProvider).createSale(input);
     if (!mounted) return;
-    setState(() => _submitting = false);
 
     result.fold((_) {
       _clearInvoice();

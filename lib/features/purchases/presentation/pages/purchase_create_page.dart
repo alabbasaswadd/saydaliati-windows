@@ -183,6 +183,17 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       if (from == null || to == null || from.id == to.id) return;
 
       for (final line in _lines) {
+        // حسمُ السطر مبلغٌ بعملة الفاتورة فيُحوَّل معها — قبل فرعَي السعر
+        // لأن فرع الكلفة المقترَحة يقطع الحلقة بـ continue فكان الحسم
+        // يبقى برقمه: حسمُ ألفَي ليرةٍ يصير ألفَي دولارٍ يقلب السطر سالباً
+        // ويُفسد توزيعَ الحسم على كلفة الدفعات.
+        final typedDisc = double.tryParse(line.discount.text.trim());
+        if (typedDisc != null && typedDisc != 0) {
+          final convertedDisc =
+              convertFromBase(convertToBase(typedDisc, base, from), base, to);
+          line.discount.text = _plainNum(convertedDisc);
+        }
+
         final unit =
             line.medicine.units.where((u) => u.unitId == line.unitId).firstOrNull;
 
@@ -200,6 +211,14 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         final converted =
             convertFromBase(convertToBase(typed, base, from), base, to);
         line.price.text = _plainNum(converted);
+      }
+
+      // حسمُ الفاتورة كذلك بعملتها.
+      if (_discountAmount != 0) {
+        _discountAmount = convertFromBase(
+            convertToBase(_discountAmount, base, from), base, to);
+        _discountAmountCtrl.text =
+            _discountAmount > 0 ? _plainNum(_discountAmount) : '';
       }
     });
   }

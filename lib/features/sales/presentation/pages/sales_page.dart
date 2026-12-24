@@ -362,9 +362,11 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         .toList();
     final picked = await showCurrencyPicker(context, selectable);
     if (picked == null || !mounted) return;
+    // العملة قبل التبديل — لتحويل الخصوم المكتوبة بها.
+    final from = _selectedCurrency(_lastBase, currencies);
     setState(() {
       _currencyId = picked.id;
-      _repriceLines(_lastBase, currencies);
+      _repriceLines(_lastBase, currencies, from);
     });
   }
 
@@ -461,11 +463,28 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
 
   /// Re-prices every line from its base salePrice into the selected currency
   /// (called when the currency changes). Overwrites manual price edits.
-  void _repriceLines(Currency? base, List<Currency> currencies) {
+  ///
+  /// الخصوم مبالغُ بعملة الفاتورة فتُحوَّل معها عبر الأساسية من [from]
+  /// (العملة قبل التبديل) — خصمُ ألفَي ليرةٍ كان يبقى «2000» بعد التبديل
+  /// إلى الدولار فيُرسَل ألفَي دولارٍ يقلب الإجمالي سالباً (نفس منطق
+  /// pos_invoice_pane._repriceLines).
+  void _repriceLines(Currency? base, List<Currency> currencies, Currency? from) {
     final selected = _selectedCurrency(base, currencies);
     for (final l in _lines) {
       l.unitPrice = convertFromBase(l.unit.salePrice, base, selected);
+      l.discount = convertFromBase(
+        convertToBase(l.discount, base, from),
+        base,
+        selected,
+      );
     }
+    _discountAmount = convertFromBase(
+      convertToBase(_discountAmount, base, from),
+      base,
+      selected,
+    );
+    _discountAmountCtrl.text =
+        _discountAmount > 0 ? _discountAmount.toString() : '';
   }
 
   /// [fromScanner] = قراءة بالماسح لا اختيار يدويّ.
@@ -632,6 +651,12 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     final selected = _selectedCurrency(base, currencies);
     double toBase(double v) => convertToBase(v, base, selected);
 
+    // حارسُ النقر المزدوج يُرفَع قبل أول await (جلبُ إعداد السالب،
+    // الحوارات، الإرسال) لا بعدها — نقرةٌ ثانية خلال أيٍّ منها كانت تدخل
+    // الدالة من جديد (الحارس أعلاه يرى العلم خافضاً) فتُرسَل فاتورتان
+    // بمفتاحَين مختلفين. finally يخفضه على كل مسارات الخروج.
+    setState(() => _submitting = true);
+    try {
     // تحذير/منع البيع في السالب حسب الإعداد العام (معلومات الدفعات المحمّلة فقط).
     final negativeMeds = _negativeStockMedicines();
     if (negativeMeds.isNotEmpty) {
@@ -681,7 +706,6 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
       if (!ok || !mounted) return;
     }
 
-    setState(() => _submitting = true);
     FocusScope.of(context).unfocus();
     // Record the original transaction currency + its rate snapshot (for audit)
     // when it differs from the base; amounts are stored in the base currency.
@@ -730,7 +754,6 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     if (_isQueuedEdit) {
       final r = await repo.updateQueuedSale(widget.queuedId!, input);
       if (!mounted) return;
-      setState(() => _submitting = false);
       r.fold(
         (_) {
           AppSnackbar.success(context, AppStrings.saleSavedSuccess);
@@ -746,7 +769,6 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         ? await repo.updateSale(widget.saleToEdit!.id, input)
         : await repo.createSale(input);
     if (!mounted) return;
-    setState(() => _submitting = false);
     result.fold(
       (_) {
         AppSnackbar.success(context, AppStrings.saleSavedSuccess);
@@ -779,6 +801,9 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         showFailureSnackbar(context, failure);
       },
     );
+    } finally {
+      if (mounted) setState(() => _submitting = false);
+    }
   }
 
   /// Picks the cart line the server's insufficient-stock message refers to. The
@@ -1148,10 +1173,15 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                             selectedId: _effectiveCurrencyId(base).isEmpty
                                 ? null
                                 : _effectiveCurrencyId(base),
-                            onSelected: (c) => setState(() {
-                              _currencyId = c.id;
-                              _repriceLines(base, currencies);
-                            }),
+                            onSelected: (c) {
+                              // العملة قبل التبديل — لتحويل الخصوم معها.
+                              final from =
+                                  _selectedCurrency(base, currencies);
+                              setState(() {
+                                _currencyId = c.id;
+                                _repriceLines(base, currencies, from);
+                              });
+                            },
                           ),
                         ),
                         SizedBox(
@@ -1190,11 +1220,14 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                               selectedId: _paymentAccountId,
                               onSelected: (a) {
                                 final c = a.currencyId;
+                                // العملة قبل التبديل — لتحويل الخصوم معها.
+                                final from =
+                                    _selectedCurrency(base, currencies);
                                 setState(() {
                                   _paymentAccountId = a.id;
                                   if (c != null && c.isNotEmpty) {
                                     _currencyId = c;
-                                    _repriceLines(base, currencies);
+                                    _repriceLines(base, currencies, from);
                                   }
                                 });
                               },
