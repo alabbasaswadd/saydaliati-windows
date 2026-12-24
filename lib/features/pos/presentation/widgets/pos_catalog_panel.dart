@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
@@ -71,6 +73,28 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
 
   /// اتّجاه الترتيب بالكمية — الأكثر أوّلاً افتراضاً.
   bool _descending = true;
+
+  /// نافذةُ تجميع الكتابة: الحرفُ لا يُصفّي وحدَه بل مع ما يليه — كتابةُ
+  /// «باراسيتامول» كانت 12 تصفيةً وفرزاً كاملاً للكتالوج (أ7).
+  static const Duration _debounceWindow = Duration(milliseconds: 180);
+  Timer? _searchDebounce;
+
+  // ── مذكّراتُ المسار الساخن (أ7): البناء يتكرّر مع كل حرفٍ وكل تعديل
+  // كمية وكل نقرة إضافة، وكانت التصفيةُ (toLowerCase لأربعة حقول × كل
+  // دواء) والفرزُ الكامل يُعادان في كلٍّ منها. المفاتيحُ تُبنى مرةً لكل
+  // نسخة كتالوج، والنتيجةُ تُعاد بعينها ما لم يتغيّر مُدخلٌ من مدخلاتها.
+  List<Medicine>? _keysSource;
+  List<String>? _searchKeys;
+  List<Stock>? _availSource;
+  Map<String, double>? _availCache;
+  List<Medicine>? _resultCache;
+  int? _resultKey;
+
+  @override
+  void dispose() {
+    _searchDebounce?.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,7 +213,10 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   void _onQueryChanged(String raw) {
     final query = raw.trim();
     if (query == _query) return;
-    setState(() => _query = query);
+    _searchDebounce?.cancel();
+    _searchDebounce = Timer(_debounceWindow, () {
+      if (mounted && query != _query) setState(() => _query = query);
+    });
   }
 
   // ── التصفية والترتيب ─────────────────────────────────────────────────────
@@ -200,20 +227,33 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   /// بينها بالاسم. وبلا هذا الفاصل يتبدّل ترتيبُ الأصفار بين بناءٍ وآخر بلا
   /// سبب يراه الناظر.
   List<Medicine> _filter(List<Medicine> items, Map<String, double> available) {
-    var out = items;
+    // النتيجةُ بعينها ما لم يتغيّر مُدخل: نقرةُ إضافةٍ تعيد بناء اللوحة
+    // والكتالوجُ والكمياتُ والبحثُ على حالها — فلا تصفيةَ ولا فرز.
+    final key = Object.hash(identityHashCode(items),
+        identityHashCode(available), _query, _descending);
+    final cached = _resultCache;
+    if (cached != null && _resultKey == key) return cached;
+
+    // مفاتيحُ بحثٍ مُسبقة — تُبنى مرةً لكل نسخة كتالوج لا مرةً لكل حرف.
+    if (!identical(items, _keysSource)) {
+      _keysSource = items;
+      _searchKeys = [
+        for (final m in items)
+          '${m.displayName}${m.brandName}${m.genericName}'
+              .toLowerCase(),
+      ];
+    }
+
+    List<Medicine> out;
     if (_query.isNotEmpty) {
       final q = _query.toLowerCase();
-      out = out
-          .where(
-            (m) =>
-                m.displayName.toLowerCase().contains(q) ||
-                m.brandName.toLowerCase().contains(q) ||
-                m.genericName.toLowerCase().contains(q) ||
-                m.barcode.contains(q),
-          )
-          .toList();
+      final keys = _searchKeys!;
+      out = <Medicine>[
+        for (var i = 0; i < items.length; i++)
+          if (keys[i].contains(q) || items[i].barcode.contains(q)) items[i],
+      ];
     } else {
-      out = [...out];
+      out = [...items];
     }
 
     out.sort((a, b) {
@@ -223,6 +263,8 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
       if (byQuantity != 0) return byQuantity;
       return a.displayName.compareTo(b.displayName);
     });
+    _resultKey = key;
+    _resultCache = out;
     return out;
   }
 
@@ -230,10 +272,16 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   /// شبكةٌ بمئة كرت تعني مئة مسحٍ لقائمة الدفعات كلّها.
   Map<String, double> _availabilityByMedicine() {
     final stocks = ref.watch(stockListProvider).value ?? const <Stock>[];
+    // نفس نسخة الدفعات ⇒ نفس الخريطة بعينها — ولولاها لتبدّل مفتاحُ
+    // المذكّرة أعلاه مع كل بناء فبطلت.
+    final cachedFor = _availSource;
+    if (cachedFor != null && identical(stocks, cachedFor)) return _availCache!;
     final out = <String, double>{};
     for (final s in stocks) {
       out[s.medicineId] = (out[s.medicineId] ?? 0) + s.quantityAvailable;
     }
+    _availSource = stocks;
+    _availCache = out;
     return out;
   }
 
