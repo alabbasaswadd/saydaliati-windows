@@ -98,10 +98,14 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
     super.dispose();
   }
 
+  /// بالسعر **الصافي** (refundFor) لا بسعر الفاتورة: الخادم يقيّد المرتجع
+  /// بعد حسم السطر ونصيبه من حسم الفاتورة — الضربُ بالإجمالي كان يَعِد
+  /// بمئةٍ ويُقيَّد تسعون كلّما كان على الفاتورة حسم (نفس منطق
+  /// quick_return والموبايل).
   double _totalFor(List<PurchaseReturnableLine> lines) {
     var total = 0.0;
     for (final line in lines) {
-      total += (_quantities[line.purchaseItemId] ?? 0) * line.unitPrice;
+      total += line.refundFor(_quantities[line.purchaseItemId] ?? 0);
     }
     return total;
   }
@@ -240,7 +244,8 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
             _fBought: TrinaCell(value: l.originalQuantity),
             _fMax: TrinaCell(value: l.maxReturnable),
             _fQty: TrinaCell(value: _quantities[l.purchaseItemId] ?? ''),
-            _fTotal: TrinaCell(value: (_quantities[l.purchaseItemId] ?? 0) * l.unitPrice),
+            // بالصافي — كما سيُقيَّد فعلاً (انظر _totalFor).
+            _fTotal: TrinaCell(value: l.refundFor(_quantities[l.purchaseItemId] ?? 0)),
           }),
       ],
       onChanged: (e) {
