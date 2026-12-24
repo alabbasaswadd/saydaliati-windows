@@ -47,6 +47,19 @@ abstract final class AppRadius {
   static const BorderRadius brLg = BorderRadius.all(Radius.circular(lg));
 }
 
+/// إيقاعُ الحركة العام — قيمةٌ واحدة لاستجابة العنصر لا رقمٌ في كل ودجة.
+///
+/// نظيرتُها في نقطة البيع [PosMotion] بالقيم نفسها: الشاشةُ هناك تُعرّف
+/// إيقاعَها صراحةً لأنها تملك لوحتَها، والبقيةُ تقرأ من هنا.
+abstract final class AppMotion {
+  const AppMotion._();
+
+  /// استجابةُ عنصرٍ للمسّ أو التمرير (خانةُ مبدّل، شريحة، صفّ).
+  static const Duration control = Duration(milliseconds: 160);
+
+  static const Curve curve = Curves.easeOutCubic;
+}
+
 /// Fixed component sizes (heights, icon sizes) for a consistent rhythm.
 abstract final class AppSizes {
   const AppSizes._();
@@ -67,6 +80,13 @@ abstract final class AppSizes {
   /// حقل إدخال، فتمييزه بالحجم يُقرأ قبل قراءة نصّه، ويخفّ ثقله البصري في
   /// شريطٍ مزدحم.
   static const double toolbarToggleHeight = 40;
+
+  /// صفُّ الإعدادات — أقلُّ ارتفاعٍ له، ومربّعُ أيقونته.
+  ///
+  /// الارتفاعُ حدٌّ أدنى لا ثابت: الصفُّ ينمو بشرحه حين يطول، ويبقى هدفَ
+  /// فأرةٍ مريحاً حين لا شرحَ فيه.
+  static const double settingsRowMinHeight = 56;
+  static const double settingsIconTile = 32;
 
   static const double iconXs = 16;
   static const double iconSm = 18;

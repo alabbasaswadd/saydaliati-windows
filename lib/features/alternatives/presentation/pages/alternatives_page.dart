@@ -9,6 +9,7 @@ import 'package:saydaliati/features/medicines/presentation/providers/medicine_st
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
@@ -78,27 +79,23 @@ class _AlternativesPageState extends ConsumerState<AlternativesPage> {
                     children: [
                       Align(
                         alignment: AlignmentDirectional.centerStart,
-                        child: SegmentedButton<_Show>(
-                          showSelectedIcon: false,
-                          segments: [
-                            ButtonSegment(
+                        child: AppSegmentedPill<_Show>(
+                          options: [
+                            AppSegmentedOption(
                                 value: _Show.all,
-                                label: Text('الكل (${entries.length})')),
-                            ButtonSegment(
+                                label: 'الكل (${entries.length})'),
+                            AppSegmentedOption(
                                 value: _Show.mine,
-                                icon: const Icon(Icons.inventory_2_outlined,
-                                    size: 16),
-                                label: Text('موجود عندي ($mineCount)')),
-                            ButtonSegment(
+                                icon: Icons.inventory_2_outlined,
+                                label: 'موجود عندي ($mineCount)'),
+                            AppSegmentedOption(
                                 value: _Show.notMine,
-                                icon: const Icon(Icons.menu_book_outlined,
-                                    size: 16),
-                                label: Text(
-                                    'غير موجود (${entries.length - mineCount})')),
+                                icon: Icons.menu_book_outlined,
+                                label:
+                                    'غير موجود (${entries.length - mineCount})'),
                           ],
-                          selected: {_show},
-                          onSelectionChanged: (s) =>
-                              setState(() => _show = s.first),
+                          selected: _show,
+                          onChanged: (v) => setState(() => _show = v),
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),

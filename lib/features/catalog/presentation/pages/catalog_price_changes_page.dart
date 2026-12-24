@@ -11,6 +11,7 @@ import 'package:saydaliati/features/catalog/domain/price_change_period.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_price_changes_pdf.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -250,16 +251,14 @@ class _CatalogPriceChangesPageState
                     },
                   ),
                 ),
-                SegmentedButton<int>(
-                  showSelectedIcon: false,
-                  segments: const [
-                    ButtonSegment(value: 0, label: Text('الكل')),
-                    ButtonSegment(value: 2, label: Text('تغيّر سعر')),
-                    ButtonSegment(value: 1, label: Text('أصناف جديدة')),
+                AppSegmentedPill<int>.labels(
+                  options: const [
+                    (0, 'الكل'),
+                    (2, 'تغيّر سعر'),
+                    (1, 'أصناف جديدة'),
                   ],
-                  selected: {_changeType ?? 0},
-                  onSelectionChanged: (s) {
-                    final v = s.first;
+                  selected: _changeType ?? 0,
+                  onChanged: (v) {
                     _changeType = v == 0 ? null : v;
                     unawaited(_reload());
                   },

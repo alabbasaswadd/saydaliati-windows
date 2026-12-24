@@ -7,6 +7,8 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
 import 'package:saydaliati/core/sync/restore_controller.dart';
+import 'package:saydaliati/core/theme/app_breakpoints.dart';
+import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/update/app_update.dart';
 import 'package:saydaliati/core/update/update_dialog.dart';
@@ -17,145 +19,95 @@ import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/shared/utils/whatsapp.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/settings/settings_widgets.dart';
 
-/// شاشة الإعدادات — تفضيلات التطبيق مجمَّعة بأقسام.
+/// شاشة الإعدادات — **عمودان على سطح المكتب، لا طومارٌ واحد**.
+///
+/// كانت ثماني مجموعاتٍ مرصوفةً فوق بعضها، أربعٌ منها بصفٍّ واحدٍ يتيم، في
+/// `ListView` يمتدّ على عرض النافذة كلّه. فكان الشائعُ منها (المظهر، التحديث)
+/// تحت الطيّ، وكان كلُّ صفٍّ خطّاً طويلاً بين اسمٍ في اليمين ومفتاحٍ في
+/// اليسار. والنافذةُ هنا عريضةٌ قصيرة (1280×720 حدّاً أدنى): العرضُ فائضٌ
+/// والارتفاعُ شحيح.
+///
+/// فصارت ستَّ مجموعاتٍ في عمودين، وقسمتُهما معنىً لا حشواً:
+///  * **اليمين — عملُ الصيدلية**: مَن أنت، وبمَ تبيع، وكيف تصل بياناتُك.
+///  * **اليسار  — التطبيق وأنت**: شكلُه، وحسابُك، ونسختُه ومَن تسأل.
 ///
 /// **تسجيل الخروج ليس هنا**: مكانه الملف الشخصي وحده. كان في الشاشتين، وفعلٌ
 /// لا رجعة فيه يجب أن يكون مكانه واحداً متوقَّعاً، لا مُجاوراً لمفاتيح
 /// التفضيلات التي تُجرَّب بالنقر.
-///
-/// كل قسم **بطاقة واحدة** بفواصل داخلية، لا بطاقة لكل سطر: البطاقات
-/// المتلاصقة تُنتج حدوداً مزدوجة وإيقاعاً مضطرباً، والتجميع يُظهر أن السطور
-/// تنتمي لموضوع واحد.
-class SettingsPage extends ConsumerWidget {
+class SettingsPage extends StatelessWidget {
   const SettingsPage({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.settings),
         actions: const [TutorialHelpButton(TutorialTopic.settings)],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(AppSpacing.lg),
-        children: [
-          const _Section(
-            title: AppStrings.account,
-            children: [_AccountTile(), Divider(height: 1), _ShortcutsTile()],
-          ),
-          const _Section(
-            title: AppStrings.generalSettings,
-            footnote: AppStrings.changeWarehouseSoon,
-            children: [
-              _PharmacyNameTile(),
-              Divider(height: 1),
-              _DefaultWarehouseTile(),
-            ],
-          ),
-          const _Section(
-            title: AppStrings.salesSettings,
-            children: [_AllowNegativeSaleTile()],
-          ),
-          const _Section(title: 'المظهر', children: [_ThemeModeTile()]),
-          const _Section(
-            title: AppStrings.connectivitySection,
-            children: [
-              _OfflineModeTile(),
-              Divider(height: 1),
-              _SyncDataTile(),
-              Divider(height: 1),
-              _RestoreDataTile(),
-            ],
-          ),
-          _Section(
-            title: AppStrings.help,
-            children: [
-              for (
-                var i = 0;
-                i < AppConstants.supportWhatsAppNumbers.length;
-                i++
-              ) ...[
-                if (i > 0) const Divider(height: 1),
-                _WhatsAppSupportTile(
-                  number: AppConstants.supportWhatsAppNumbers[i],
-                ),
-              ],
-            ],
-          ),
-          const _Section(title: 'حول التطبيق', children: [_UpdateTile()]),
-        ],
+      body: ConstrainedContent(
+        child: ListView(
+          padding: const EdgeInsets.all(AppSpacing.lg),
+          children: const [_SettingsColumns()],
+        ),
       ),
     );
   }
 }
 
-// ═══════════════════════ القسم والسطر ═══════════════════════
+/// العمودان — ويلتئمان عموداً واحداً إن ضاقت النافذة عن [AppBreakpoints.medium]
+/// (لوحةٌ منقسمة، أو نافذةٌ صغّرها المستخدم): عمودان بعرض مئتين وخمسين بكسلاً
+/// يقصّان كلّ عنوانٍ فيهما.
+class _SettingsColumns extends StatelessWidget {
+  const _SettingsColumns();
 
-/// عنوان قسم + بطاقة واحدة تحمل سطوره، وحاشية اختيارية تحتها.
-class _Section extends StatelessWidget {
-  const _Section({required this.title, this.footnote, required this.children});
+  static const List<Widget> _pharmacySide = [
+    _PharmacyGroup(),
+    _SalesGroup(),
+    _ConnectivityGroup(),
+  ];
 
-  final String title;
-  final List<Widget> children;
-  final String? footnote;
+  static const List<Widget> _appSide = [
+    _AppearanceGroup(),
+    _AccountGroup(),
+    _AboutGroup(),
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    if (context.isCompact) {
+      return const _Stack(groups: [..._pharmacySide, ..._appSide]);
+    }
+    return const Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Padding(
-          padding: const EdgeInsets.only(
-            top: AppSpacing.sm,
-            bottom: AppSpacing.sm,
-            right: AppSpacing.xs,
-          ),
-          child: Text(
-            title,
-            style: theme.textTheme.titleMedium?.copyWith(
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-        ),
-        Card(child: Column(children: children)),
-        if (footnote != null)
-          Padding(
-            padding: const EdgeInsets.only(
-              top: AppSpacing.xs,
-              right: AppSpacing.sm,
-              left: AppSpacing.sm,
-            ),
-            child: Text(
-              footnote!,
-              style: theme.textTheme.bodySmall?.copyWith(
-                color: theme.hintColor,
-              ),
-            ),
-          ),
-        const SizedBox(height: AppSpacing.md),
+        Expanded(child: _Stack(groups: _pharmacySide)),
+        SizedBox(width: AppSpacing.lg),
+        Expanded(child: _Stack(groups: _appSide)),
       ],
     );
   }
 }
 
-/// نصّ القيمة تحت العنوان مع حالات التحميل والخطأ — متكرّر في كل سطر إعداد
-/// يقرأ من الخادم.
-Widget _valueText(
-  AsyncValue<String?> async,
-  String fallback, {
-  bool bold = false,
-}) {
-  return async.when(
-    loading: () => const Text('…'),
-    error: (_, _) => Text(fallback),
-    data: (v) => Text(
-      (v != null && v.isNotEmpty) ? v : fallback,
-      style: bold ? const TextStyle(fontWeight: FontWeight.bold) : null,
-    ),
+/// مجموعاتٌ فوق بعضها بفراغٍ واحدٍ بينها.
+class _Stack extends StatelessWidget {
+  const _Stack({required this.groups});
+
+  final List<Widget> groups;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (var i = 0; i < groups.length; i++) ...[
+        if (i > 0) const SizedBox(height: AppSpacing.xl),
+        groups[i],
+      ],
+    ],
   );
 }
 
@@ -168,24 +120,48 @@ void _notify(BuildContext context, {required bool saved}) {
   );
 }
 
-// ═══════════════════════ إعدادات عامة ═══════════════════════
+// ═══════════════════════ الصيدلية ═══════════════════════
 
-class _PharmacyNameTile extends ConsumerWidget {
-  const _PharmacyNameTile();
+class _PharmacyGroup extends StatelessWidget {
+  const _PharmacyGroup();
+
+  @override
+  Widget build(BuildContext context) => const SettingsGroup(
+    icon: Icons.local_pharmacy_outlined,
+    title: 'الصيدلية',
+    footnote: AppStrings.changeWarehouseSoon,
+    rows: [_PharmacyNameRow(), _DefaultWarehouseRow()],
+  );
+}
+
+class _PharmacyNameRow extends ConsumerWidget {
+  const _PharmacyNameRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(pharmacyNameProvider);
-    return ListTile(
-      leading: const Icon(Icons.local_pharmacy_outlined),
-      title: const Text(AppStrings.pharmacyName),
-      subtitle: _valueText(async, AppStrings.notSet),
-      trailing: IconButton(
-        icon: const Icon(Icons.edit_outlined),
-        tooltip: AppStrings.edit,
-        onPressed: () => _edit(context, ref, async.value),
-      ),
+    return SettingsRow(
+      icon: Icons.storefront_outlined,
+      title: AppStrings.pharmacyName,
+      description: 'الاسم الذي يظهر في الفواتير والتقارير المطبوعة',
       onTap: () => _edit(context, ref, async.value),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SettingsValueLabel(
+            value: async.value,
+            fallback: AppStrings.notSet,
+            loading: async.isLoading,
+            maxWidth: 160,
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: AppSizes.iconSm),
+            tooltip: AppStrings.edit,
+            visualDensity: VisualDensity.compact,
+            onPressed: () => _edit(context, ref, async.value),
+          ),
+        ],
+      ),
     );
   }
 
@@ -199,7 +175,7 @@ class _PharmacyNameTile extends ConsumerWidget {
     final result = await showEntityFormDialog(
       context,
       title: AppStrings.pharmacyName,
-      icon: Icons.local_pharmacy_outlined,
+      icon: Icons.storefront_outlined,
       fields: [
         EntityField(
           key: 'name',
@@ -225,46 +201,71 @@ class _PharmacyNameTile extends ConsumerWidget {
 }
 
 /// المستودع الرئيسي — يُحلّ تلقائياً من الخادم، وتغييره ميزة مؤجَّلة
-/// (الزرّ معطَّل عن قصد، والحاشية تقول السبب).
-class _DefaultWarehouseTile extends ConsumerWidget {
-  const _DefaultWarehouseTile();
+/// (القفل ظاهرٌ عن قصد، وحاشيةُ المجموعة تقول السبب).
+class _DefaultWarehouseRow extends ConsumerWidget {
+  const _DefaultWarehouseRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(defaultWarehouseProvider);
-    return ListTile(
-      leading: const Icon(Icons.warehouse_outlined),
-      title: const Text(AppStrings.defaultWarehouse),
-      subtitle: _valueText(
-        async.whenData(
-          (w) => w == null ? null : (w.name.isNotEmpty ? w.name : w.id),
-        ),
-        AppStrings.warehouseNotSet,
-        bold: true,
-      ),
-      trailing: TextButton.icon(
-        onPressed: null,
-        icon: const Icon(Icons.lock_outline, size: AppSizes.iconSm),
-        label: const Text(AppStrings.changeWarehouse),
+    final warehouse = async.value;
+    return SettingsRow(
+      icon: Icons.inventory_2_outlined,
+      title: AppStrings.defaultWarehouse,
+      description: 'كلّ بيعٍ وشراءٍ وجردٍ يُسجَّل فيه — يُحدَّد من الخادم',
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SettingsValueLabel(
+            value: warehouse == null
+                ? null
+                : (warehouse.name.isNotEmpty ? warehouse.name : warehouse.id),
+            fallback: async.hasError ? 'تعذّر التحديد' : AppStrings.notSet,
+            loading: async.isLoading,
+            maxWidth: 150,
+          ),
+          AppSpacing.gapSm,
+          Tooltip(
+            message: AppStrings.changeWarehouseSoon,
+            child: Icon(
+              Icons.lock_outline,
+              size: AppSizes.iconSm,
+              color: Theme.of(context).disabledColor,
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-// ═══════════════════════ المبيعات ═══════════════════════
+// ═══════════════════════ البيع والمخزون ═══════════════════════
 
-class _AllowNegativeSaleTile extends ConsumerWidget {
-  const _AllowNegativeSaleTile();
+class _SalesGroup extends StatelessWidget {
+  const _SalesGroup();
+
+  @override
+  Widget build(BuildContext context) => const SettingsGroup(
+    icon: Icons.point_of_sale_outlined,
+    title: 'البيع والمخزون',
+    rows: [_AllowNegativeSaleRow()],
+  );
+}
+
+class _AllowNegativeSaleRow extends ConsumerWidget {
+  const _AllowNegativeSaleRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(allowNegativeSaleProvider);
-    return SwitchListTile(
-      secondary: const Icon(Icons.trending_down_outlined),
-      title: const Text(AppStrings.allowNegativeSale),
-      subtitle: const Text(AppStrings.allowNegativeSaleHint),
-      value: async.value ?? false,
-      onChanged: async.isLoading ? null : (v) => _set(context, ref, v),
+    return SettingsRow(
+      icon: Icons.production_quantity_limits,
+      title: AppStrings.allowNegativeSale,
+      description: AppStrings.allowNegativeSaleHint,
+      trailing: Switch(
+        value: async.value ?? false,
+        onChanged: async.isLoading ? null : (v) => _set(context, ref, v),
+      ),
     );
   }
 
@@ -284,50 +285,64 @@ class _AllowNegativeSaleTile extends ConsumerWidget {
   }
 }
 
-// ═══════════════════════ الاتصال ═══════════════════════
+// ═══════════════════════ الاتصال والبيانات ═══════════════════════
 
-class _OfflineModeTile extends ConsumerWidget {
-  const _OfflineModeTile();
+class _ConnectivityGroup extends StatelessWidget {
+  const _ConnectivityGroup();
+
+  @override
+  Widget build(BuildContext context) => const SettingsGroup(
+    icon: Icons.cloud_outlined,
+    title: AppStrings.connectivitySection,
+    rows: [_OfflineModeRow(), _SyncDataRow(), _RestoreDataRow()],
+  );
+}
+
+class _OfflineModeRow extends ConsumerWidget {
+  const _OfflineModeRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return SwitchListTile(
-      secondary: const Icon(Icons.cloud_off_outlined),
-      title: const Text(AppStrings.offlineMode),
-      subtitle: const Text(AppStrings.offlineModeHint),
-      value: ref.watch(workModeControllerProvider) == WorkMode.offline,
-      onChanged: (v) =>
-          ref.read(workModeControllerProvider.notifier).toggleOffline(v),
+    final offline = ref.watch(workModeControllerProvider) == WorkMode.offline;
+    return SettingsRow(
+      icon: offline ? Icons.cloud_off_outlined : Icons.cloud_done_outlined,
+      iconColor: offline ? Theme.of(context).colorScheme.error : null,
+      title: AppStrings.offlineMode,
+      description: AppStrings.offlineModeHint,
+      trailing: Switch(
+        value: offline,
+        onChanged: (v) =>
+            ref.read(workModeControllerProvider.notifier).toggleOffline(v),
+      ),
     );
   }
 }
 
 /// «تحديث البيانات» — مزامنة شاملة: ترحيل الكتابات المعلَّقة ثم سحب الكاش،
 /// مع عرض التقدّم وآخر وقت مزامنة وعدد العمليات المعلَّقة.
-class _SyncDataTile extends ConsumerWidget {
-  const _SyncDataTile();
+class _SyncDataRow extends ConsumerWidget {
+  const _SyncDataRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final sync = ref.watch(dataSyncControllerProvider);
     final pending = ref.watch(pendingOperationsCountProvider).value ?? 0;
 
-    return ListTile(
-      leading: const Icon(Icons.cloud_sync_outlined),
-      title: const Text(AppStrings.syncData),
-      subtitle: Text(_subtitle(sync, pending)),
+    return SettingsRow(
+      icon: Icons.cloud_sync_outlined,
+      title: AppStrings.syncData,
+      description: _description(sync, pending),
       trailing: sync.running
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.chevron_left),
-      onTap: sync.running ? null : () => _run(context, ref),
+          ? const SettingsBusyIndicator()
+          : OutlinedButton.icon(
+              onPressed: () => _run(context, ref),
+              icon: const Icon(Icons.sync, size: AppSizes.iconSm),
+              label: const Text('تحديث الآن'),
+            ),
     );
   }
 
-  static String _subtitle(SyncProgress sync, int pending) {
+  static String _description(SyncProgress sync, int pending) {
     final String base;
     if (sync.running) {
       base = '${AppStrings.syncing} ${sync.step ?? ''}'.trim();
@@ -359,137 +374,150 @@ class _SyncDataTile extends ConsumerWidget {
 ///
 /// وهي تحت «تحديث البيانات» لا بدلاً منه: ذاك يسحب ما تغيّر وهذا يُنزّل النوعَ
 /// كاملاً من جديد، فلا يُقصد إلا عن قصد.
-class _RestoreDataTile extends ConsumerWidget {
-  const _RestoreDataTile();
+class _RestoreDataRow extends ConsumerWidget {
+  const _RestoreDataRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final progress = ref.watch(restoreControllerProvider);
 
-    return ListTile(
-      leading: const Icon(Icons.restart_alt),
-      title: const Text(AppStrings.restoreData),
-      subtitle: Text(
-        progress.busy ? AppStrings.restoring : AppStrings.restoreDataHint,
-      ),
+    return SettingsRow(
+      icon: Icons.settings_backup_restore,
+      title: AppStrings.restoreData,
+      description: progress.busy
+          ? AppStrings.restoring
+          : AppStrings.restoreDataHint,
       trailing: progress.busy
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
-          : const Icon(Icons.chevron_left),
-      onTap: () => showRestoreDataDialog(context),
+          ? const SettingsBusyIndicator()
+          : OutlinedButton(
+              onPressed: () => showRestoreDataDialog(context),
+              child: const Text('اختيار البيانات'),
+            ),
     );
   }
 }
 
-// ═══════════════════════ الحساب ═══════════════════════
+// ═══════════════════════ المظهر وبيئة العمل ═══════════════════════
 
-class _AccountTile extends StatelessWidget {
-  const _AccountTile();
+class _AppearanceGroup extends StatelessWidget {
+  const _AppearanceGroup();
 
   @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.person_outline),
-      title: const Text(AppStrings.account),
-      trailing: const Icon(Icons.chevron_left),
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const AccountPage())),
-    );
-  }
+  Widget build(BuildContext context) => const SettingsGroup(
+    icon: Icons.display_settings_outlined,
+    title: 'المظهر وبيئة العمل',
+    rows: [_ThemeModeRow(), _ShortcutsRow()],
+  );
 }
-
-class _ShortcutsTile extends StatelessWidget {
-  const _ShortcutsTile();
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.keyboard_outlined),
-      title: const Text('الاختصارات'),
-      trailing: const Icon(Icons.chevron_left),
-      onTap: () => Navigator.of(context)
-          .push(MaterialPageRoute<void>(builder: (_) => const ShortcutsPage())),
-    );
-  }
-}
-
-// ═══════════════════════ المساعدة ═══════════════════════
-
-class _WhatsAppSupportTile extends StatelessWidget {
-  const _WhatsAppSupportTile({required this.number});
-
-  final String number;
-
-  static const _whatsappGreen = Color(0xFF25D366);
-
-  @override
-  Widget build(BuildContext context) {
-    return ListTile(
-      leading: const Icon(Icons.chat_outlined, color: _whatsappGreen),
-      title: const Text('الدعم الفني — واتساب'),
-      subtitle: Directionality(
-        textDirection: TextDirection.ltr,
-        child: Text(formatWhatsAppNumber(number)),
-      ),
-      trailing: const Icon(Icons.chevron_left),
-      onTap: () => openWhatsApp(context, number),
-    );
-  }
-}
-
-// ═══════════════════════ المظهر ═══════════════════════
 
 /// فاتح / داكن / يتبع النظام — يُحفَظ ويُطبَّق فوراً.
-class _ThemeModeTile extends ConsumerWidget {
-  const _ThemeModeTile();
+class _ThemeModeRow extends ConsumerWidget {
+  const _ThemeModeRow();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final mode = ref.watch(themeModeProvider);
-    return ListTile(
-      leading: const Icon(Icons.brightness_6_outlined),
-      title: const Text('مظهر التطبيق'),
-      trailing: SegmentedButton<ThemeMode>(
-        showSelectedIcon: false,
-        segments: const [
-          ButtonSegment(
+    return SettingsRow(
+      icon: Icons.palette_outlined,
+      title: 'مظهر التطبيق',
+      description: 'يُطبَّق فوراً ويُحفَظ لهذا الجهاز',
+      trailing: AppSegmentedPill<ThemeMode>(
+        dense: true,
+        options: const [
+          AppSegmentedOption(
             value: ThemeMode.system,
-            icon: Icon(Icons.brightness_auto_outlined),
-            label: Text('النظام'),
+            icon: Icons.brightness_auto_outlined,
+            label: 'النظام',
+            tooltip: 'يتبع إعداد ويندوز',
           ),
-          ButtonSegment(
+          AppSegmentedOption(
             value: ThemeMode.light,
-            icon: Icon(Icons.light_mode_outlined),
-            label: Text('فاتح'),
+            icon: Icons.light_mode_outlined,
+            label: 'فاتح',
           ),
-          ButtonSegment(
+          AppSegmentedOption(
             value: ThemeMode.dark,
-            icon: Icon(Icons.dark_mode_outlined),
-            label: Text('داكن'),
+            icon: Icons.dark_mode_outlined,
+            label: 'داكن',
           ),
         ],
-        selected: {mode},
-        onSelectionChanged: (s) =>
-            ref.read(themeModeProvider.notifier).set(s.first),
+        selected: mode,
+        onChanged: (v) => ref.read(themeModeProvider.notifier).set(v),
       ),
     );
   }
 }
 
-// ═══════════════════════ حول التطبيق ═══════════════════════
-
-/// الإصدار المثبَّت، وفحصٌ يدويّ للتحديث.
-class _UpdateTile extends ConsumerStatefulWidget {
-  const _UpdateTile();
+class _ShortcutsRow extends StatelessWidget {
+  const _ShortcutsRow();
 
   @override
-  ConsumerState<_UpdateTile> createState() => _UpdateTileState();
+  Widget build(BuildContext context) => SettingsRow(
+    icon: Icons.keyboard_command_key,
+    title: 'اختصارات لوحة المفاتيح',
+    description: 'عرضُ كلّ اختصارٍ وتغييرُ تركيبته، وإظهارُ شريط التلميحات',
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const ShortcutsPage()),
+    ),
+  );
 }
 
-class _UpdateTileState extends ConsumerState<_UpdateTile> {
+// ═══════════════════════ الحساب ═══════════════════════
+
+class _AccountGroup extends StatelessWidget {
+  const _AccountGroup();
+
+  @override
+  Widget build(BuildContext context) => const SettingsGroup(
+    icon: Icons.person_outline,
+    title: AppStrings.account,
+    rows: [_AccountRow()],
+  );
+}
+
+class _AccountRow extends StatelessWidget {
+  const _AccountRow();
+
+  @override
+  Widget build(BuildContext context) => SettingsRow(
+    icon: Icons.account_circle_outlined,
+    title: 'الملفّ الشخصي',
+    description: 'بياناتُك وصلاحياتُك، وتسجيلُ الخروج',
+    onTap: () => Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
+    ),
+  );
+}
+
+// ═══════════════════════ التطبيق والدعم ═══════════════════════
+
+class _AboutGroup extends StatelessWidget {
+  const _AboutGroup();
+
+  @override
+  Widget build(BuildContext context) => SettingsGroup(
+    icon: Icons.info_outline,
+    title: 'التطبيق والدعم',
+    rows: [
+      const _UpdateRow(),
+      for (var i = 0; i < AppConstants.supportWhatsAppNumbers.length; i++)
+        _WhatsAppSupportRow(
+          number: AppConstants.supportWhatsAppNumbers[i],
+          alternate: i > 0,
+        ),
+    ],
+  );
+}
+
+/// الإصدار المثبَّت، وفحصٌ يدويّ للتحديث.
+class _UpdateRow extends ConsumerStatefulWidget {
+  const _UpdateRow();
+
+  @override
+  ConsumerState<_UpdateRow> createState() => _UpdateRowState();
+}
+
+class _UpdateRowState extends ConsumerState<_UpdateRow> {
   bool _checking = false;
 
   Future<void> _check() async {
@@ -517,25 +545,47 @@ class _UpdateTileState extends ConsumerState<_UpdateTile> {
   @override
   Widget build(BuildContext context) {
     final st = ref.watch(appUpdateProvider);
-    return ListTile(
-      leading: const Icon(Icons.info_outline),
-      title: const Text('الإصدار $kAppVersionName'),
-      subtitle: Text(
-        st.hasUpdate && st.info != null
-            ? 'يتوفّر الإصدار ${st.info!.versionName}'
-            : 'رقم البناء $kAppBuildNumber',
-      ),
+    final hasUpdate = st.hasUpdate && st.info != null;
+    return SettingsRow(
+      icon: Icons.desktop_windows_outlined,
+      iconColor: hasUpdate ? context.semantic.warning : null,
+      title: 'الإصدار $kAppVersionName',
+      description: hasUpdate
+          ? 'يتوفّر الإصدار ${st.info!.versionName}'
+          : 'رقم البناء $kAppBuildNumber — مثبَّت على هذا الجهاز',
       trailing: _checking
-          ? const SizedBox(
-              width: 20,
-              height: 20,
-              child: CircularProgressIndicator(strokeWidth: 2),
-            )
+          ? const SettingsBusyIndicator()
           : OutlinedButton.icon(
               onPressed: _check,
-              icon: const Icon(Icons.system_update_alt, size: 18),
-              label: const Text('التحقّق من التحديثات'),
+              icon: const Icon(
+                Icons.system_update_alt,
+                size: AppSizes.iconSm,
+              ),
+              label: Text(hasUpdate ? 'تحديث' : 'التحقّق من التحديثات'),
             ),
     );
   }
+}
+
+class _WhatsAppSupportRow extends StatelessWidget {
+  const _WhatsAppSupportRow({required this.number, required this.alternate});
+
+  final String number;
+
+  /// الرقم الثاني — يُسمّى بديلاً لا «الدعم الفنّي» مرّةً أخرى: صفّان
+  /// بعنوانٍ واحدٍ يُقرآن تكراراً لا خيارين.
+  final bool alternate;
+
+  static const _whatsappGreen = Color(0xFF25D366);
+
+  @override
+  Widget build(BuildContext context) => SettingsRow(
+    icon: Icons.support_agent,
+    iconColor: _whatsappGreen,
+    title: alternate ? 'الدعم الفنّي — رقمٌ بديل' : 'الدعم الفنّي — واتساب',
+    // علامةُ الاتّجاه قبل الرقم: «‎+963…‎» في سياقٍ عربيّ تُقرأ معكوسةً
+    // لولاها، فيصير الرمزُ الدوليّ في آخر الرقم.
+    description: '‎${formatWhatsAppNumber(number)}',
+    onTap: () => openWhatsApp(context, number),
+  );
 }

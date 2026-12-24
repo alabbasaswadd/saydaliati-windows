@@ -81,7 +81,7 @@ class _SourcePickerDialogState extends State<_SourcePickerDialog> {
               ),
               const SizedBox(height: AppSpacing.sm),
               Center(
-                child: AppSegmentedPill<_Source>(
+                child: AppSegmentedPill<_Source>.labels(
                   options: const [
                     (_Source.mine, 'أدويتي'),
                     (_Source.catalog, 'الكاتلوغ'),

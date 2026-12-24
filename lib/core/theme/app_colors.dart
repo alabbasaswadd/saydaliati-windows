@@ -16,6 +16,15 @@ abstract final class AppColors {
   static const Color primaryLight = Color(0xFF45C295);
   static const Color secondary = Color(0xFF2F80ED); // medical blue accent
 
+  /// حاويةُ اللون الثانوي — **تُملأ صراحةً**. الخانةُ المتروكة في
+  /// [ColorScheme] تسقط إلى `secondary` نفسه، فيصير كلُّ ما يقرأها (الخانةُ
+  /// المفتوحة في `SegmentedButton`، ودائرةُ أيقونةٍ في حوار) أزرقَ مملوءاً
+  /// في تطبيقٍ أخضر. وهي بمعناها في ماتيريال سطحٌ مخفَّف لا لونٌ صريح.
+  static const Color secondaryContainer = Color(0xFFE4EEFC);
+  static const Color onSecondaryContainer = Color(0xFF123F7D);
+  static const Color secondaryContainerDark = Color(0xFF152A41);
+  static const Color onSecondaryContainerDark = Color(0xFFA8CBF7);
+
   // ---- Semantic ----
   static const Color success = Color(0xFF16A34A);
   static const Color warning = Color(0xFFE0A400);

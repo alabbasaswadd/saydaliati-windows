@@ -18,6 +18,8 @@ abstract final class AppTheme {
           primaryContainer: AppColors.primaryLight,
           secondary: AppColors.secondary,
           onSecondary: AppColors.onPrimary,
+          secondaryContainer: AppColors.secondaryContainer,
+          onSecondaryContainer: AppColors.onSecondaryContainer,
           surface: AppColors.surface,
           onSurface: AppColors.textPrimary,
           error: AppColors.error,
@@ -44,6 +46,7 @@ abstract final class AppTheme {
         ),
         borderColor: AppColors.border,
         mutedText: AppColors.textSecondary,
+        disabledColor: AppColors.disabled,
       );
 
   static ThemeData get dark => _build(
@@ -54,6 +57,8 @@ abstract final class AppTheme {
           primaryContainer: AppColors.primaryDark,
           secondary: AppColors.secondary,
           onSecondary: AppColors.onPrimary,
+          secondaryContainer: AppColors.secondaryContainerDark,
+          onSecondaryContainer: AppColors.onSecondaryContainerDark,
           surface: AppColors.surfaceDark,
           onSurface: AppColors.textPrimaryDark,
           error: AppColors.error,
@@ -75,6 +80,7 @@ abstract final class AppTheme {
         ),
         borderColor: AppColors.borderDark,
         mutedText: AppColors.textSecondaryDark,
+        disabledColor: AppColors.textSecondaryDark,
       );
 
   static ThemeData _build({
@@ -85,6 +91,7 @@ abstract final class AppTheme {
     required AppSemanticColors semantic,
     required Color borderColor,
     required Color mutedText,
+    required Color disabledColor,
   }) {
     final base = ThemeData(
       useMaterial3: true,
@@ -161,6 +168,64 @@ abstract final class AppTheme {
       ),
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(textStyle: textTheme.labelLarge),
+      ),
+      // المبدّلُ المجزّأ — **شبكةُ أمانٍ لا بابٌ ثانٍ**. الشاشاتُ تستعمل
+      // `AppSegmentedPill`، وهذا يضمن أن أيّ [SegmentedButton] قياسيّ يُكتب
+      // غداً يخرج بنبرة التطبيق لا بالأزرق الذي كان يرثه عن `secondary`.
+      segmentedButtonTheme: SegmentedButtonThemeData(
+        style: ButtonStyle(
+          backgroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.primary.withValues(alpha: 0.12)
+                : Colors.transparent,
+          ),
+          foregroundColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurface,
+          ),
+          iconColor: WidgetStateProperty.resolveWith(
+            (states) => states.contains(WidgetState.selected)
+                ? scheme.primary
+                : scheme.onSurface,
+          ),
+          overlayColor:
+              WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.06)),
+          side: WidgetStatePropertyAll(BorderSide(color: borderColor)),
+          shape: const WidgetStatePropertyAll(
+            RoundedRectangleBorder(borderRadius: AppRadius.brMd),
+          ),
+          textStyle: WidgetStatePropertyAll(
+            textTheme.labelMedium?.copyWith(fontWeight: FontWeight.w600),
+          ),
+          visualDensity: VisualDensity.compact,
+        ),
+      ),
+      // المفتاحُ الثنائي — **قيمٌ صريحة لا افتراضاتُ ماتيريال**. المسارُ
+      // المفتوح أخضرُ الهوية، والمطفأ سطحٌ محايدٌ بحدٍّ شعري: فيُقرأ الفرقُ
+      // بين الحالتين من اللون لا من موضع الإبهام وحده.
+      switchTheme: SwitchThemeData(
+        thumbColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) return disabledColor;
+          return states.contains(WidgetState.selected)
+              ? scheme.onPrimary
+              : mutedText;
+        }),
+        trackColor: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.disabled)) {
+            return disabledColor.withValues(alpha: 0.24);
+          }
+          return states.contains(WidgetState.selected)
+              ? scheme.primary
+              : scheme.surfaceContainerHighest;
+        }),
+        trackOutlineColor: WidgetStateProperty.resolveWith(
+          (states) => states.contains(WidgetState.selected)
+              ? Colors.transparent
+              : borderColor,
+        ),
+        overlayColor:
+            WidgetStatePropertyAll(scheme.primary.withValues(alpha: 0.08)),
       ),
       chipTheme: base.chipTheme.copyWith(
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.brSm),

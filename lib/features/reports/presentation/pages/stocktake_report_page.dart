@@ -238,9 +238,7 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
 
     final filters = FilterBar(
       children: [
-        // نفس أسلوب مُنتقي الفترة بقسم الربح بالشاشة الرئيسية — لا كروم
-        // SegmentedButton القياسي الذي كان يبدو غريباً هنا.
-        AppSegmentedPill<_Basis>(
+        AppSegmentedPill<_Basis>.labels(
           options: const [
             (_Basis.cost, AppStrings.basisCost),
             (_Basis.sale, AppStrings.basisSale),

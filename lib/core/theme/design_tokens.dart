@@ -16,6 +16,11 @@ library design_tokens;
 //   primaryDark:   #0B7A50  (pressed states, dark mode primary)
 //   primaryLight:  #45C295  (light accents, dark mode primary)
 //   secondary:     #2F80ED  (medical blue, secondary actions)
+//   secondaryContainer:   #E4EEFC / onSecondaryContainer:   #123F7D  (light)
+//   secondaryContainer:   #152A41 / onSecondaryContainer:   #A8CBF7  (dark)
+//     تُملأ صراحةً: الخانة المتروكة في ColorScheme تسقط إلى `secondary`،
+//     فيصير كل ما يقرأها (الخانة المفتوحة في SegmentedButton، دائرة أيقونة
+//     في حوار) أزرقَ مملوءاً في تطبيقٍ أخضر.
 //
 // Semantic
 //   success:  #16A34A
@@ -101,6 +106,25 @@ library design_tokens;
 // Card:         bg=surface, elevation=0, border=1px border-color, radius=lg(16)
 // Dialog:       bg=card, radius=lg(16), title=titleLarge
 // Sidebar item active:  bg=primary@12%, icon+text=primary
+// Settings row (SettingsRow — صفُّ الإعدادات على سطح المكتب):
+//               أقلّ ارتفاع 56 · حشوة lg/md · أيقونة في مربّع 32 بـprimary@12%
+//               العنوان bodyMedium/600 · الشرح bodySmall بـtextSecondary
+//               تحت الفأرة (القابل للنقر فقط): bg=primary@5%
+//               صفٌّ يفتح صفحة: سهم north_east مكتوم — لا chevron الموبايل
+//               المجموعة: رأسٌ titleSmall/700 بأيقونة primary فوق بطاقةٍ
+//               صفوفُها يفصلها خطٌّ شعريّ، وحاشيةٌ اختيارية بأيقونة info
+// Segmented pill (AppSegmentedPill — مبدّل الخيارات في كل الشاشات):
+//               المسار: surface + حدّ border + radius md(12) + حشوة xs(4)
+//               الخانة: radius sm(8) · حشوة md/sm (الكثيف: sm+2 / xs)
+//               مفتوحة:     bg=primary@12% · نصّ primary · 700
+//               تحت الفأرة: bg=primary@6%  · نصّ primary
+//               ساكنة:      شفّافة · نصّ onSurface · 500
+//               النصّ labelMedium (الكثيف labelSmall) · الأيقونة sm(18)/xs(16)
+//               النبرة الممتلئة (نقطة البيع وحدها): مفتوحة = primary مملوء
+//               ونصّ onPrimary — PosTheme.segmentedColors
+// Switch:       مفتوح: مسار=primary · إبهام=onPrimary · بلا حدّ
+//               مطفأ:  مسار=surfaceContainerHighest · حدّ border · إبهام=muted
+//               معطّل: مسار=disabled@24% · إبهام=disabled
 // Sidebar item hover:   bg=primary@6%, icon+text=onSurface
 // Window controls hover (close): bg=#C42B1C, icon=white
 // Window controls hover (other): bg=onSurface@8%
@@ -212,6 +236,9 @@ library design_tokens;
 //   تحت الفأرة: primarySoft + حدّ primary@45% + نصّ primaryDeep
 //   ساكنة: surface + حدّ border + نصّ text
 //   (اللوحة الثمانية السابقة انتقلت إلى تصنيف الكرت حيث تُفيد عند البيع)
+//
+// Motion (AppMotion — العام، وPosMotion بالقيم نفسها في شاشة الإقلاع)
+//   استجابة عنصر (خانة مبدّل/شريحة/صفّ): 160ms · easeOutCubic
 //
 // Motion (PosMotion)
 //   تبدّل الشبكة بين الشركات: 240ms · easeOutCubic · fade + scale(0.98→1)

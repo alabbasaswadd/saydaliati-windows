@@ -8,6 +8,7 @@ import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
 /// الميزانية العمومية — IFRS / عرض عمودي متعدد المستويات.
@@ -44,18 +45,15 @@ class _BalanceSheetReportPageState
         Padding(
           padding: const EdgeInsets.symmetric(
               horizontal: AppSpacing.sm, vertical: 6),
-          child: SegmentedButton<int>(
-            style: SegmentedButton.styleFrom(
-              minimumSize: const Size(60, 34),
-              textStyle: const TextStyle(fontSize: 13),
-            ),
-            segments: const [
-              ButtonSegment(value: 1, label: Text('المستوى 1')),
-              ButtonSegment(value: 2, label: Text('المستوى 2')),
-              ButtonSegment(value: 3, label: Text('المستوى 3')),
+          child: AppSegmentedPill<int>.labels(
+            dense: true,
+            options: const [
+              (1, 'المستوى 1'),
+              (2, 'المستوى 2'),
+              (3, 'المستوى 3'),
             ],
-            selected: {_level},
-            onSelectionChanged: (s) => setState(() => _level = s.first),
+            selected: _level,
+            onChanged: (v) => setState(() => _level = v),
           ),
         ),
       ],

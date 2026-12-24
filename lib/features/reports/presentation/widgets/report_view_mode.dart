@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 part 'report_view_mode.g.dart';
@@ -64,26 +65,22 @@ class ReportViewSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
-      child: SegmentedButton<ReportViewMode>(
-        segments: const [
-          ButtonSegment(
+      child: AppSegmentedPill<ReportViewMode>(
+        dense: true,
+        options: const [
+          AppSegmentedOption(
             value: ReportViewMode.cards,
-            icon: Icon(Icons.view_agenda_outlined, size: 18),
+            icon: Icons.view_agenda_outlined,
             tooltip: 'بطاقات',
           ),
-          ButtonSegment(
+          AppSegmentedOption(
             value: ReportViewMode.table,
-            icon: Icon(Icons.table_rows_outlined, size: 18),
+            icon: Icons.table_rows_outlined,
             tooltip: 'جدول',
           ),
         ],
-        selected: {mode},
-        showSelectedIcon: false,
-        onSelectionChanged: (s) => onChanged(s.first),
-        style: const ButtonStyle(
-          visualDensity: VisualDensity.compact,
-          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-        ),
+        selected: mode,
+        onChanged: onChanged,
       ),
     );
   }

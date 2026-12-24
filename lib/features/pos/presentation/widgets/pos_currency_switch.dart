@@ -4,6 +4,7 @@ import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/widgets/currency_picker_field.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 
 /// مبدّل عملة الفاتورة — **خانةٌ لكل عملة، والتبديل نقرةٌ واحدة**.
 ///
@@ -65,6 +66,9 @@ class PosCurrencySwitch extends StatelessWidget {
 }
 
 /// خانةٌ لكل عملة في مسارٍ واحد.
+///
+/// الهيكلُ من [AppSegmentedPill] المشتركة — هي مبدّلُ التطبيق كلّه — واللونُ
+/// من `pos.segmentedColors`: نبرةٌ ممتلئة تخصّ شاشة الإقلاع وحدها.
 class _Segmented extends StatelessWidget {
   const _Segmented({
     required this.currencies,
@@ -76,96 +80,35 @@ class _Segmented extends StatelessWidget {
   final String? selectedId;
   final ValueChanged<Currency> onSelected;
 
-  @override
-  Widget build(BuildContext context) {
-    final pos = context.pos;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.xs),
-      decoration: pos.segmentedTrack,
-      child: Row(
-        children: [
-          for (final c in currencies)
-            Expanded(
-              child: _Segment(
-                currency: c,
-                selected: c.id == selectedId,
-                // نقرةٌ على المفتوحة أصلاً لا تفعل شيئاً: إعادةُ الاختيار
-                // تُعيد تسعير الأسطر كلّها وتمحو أي سعرٍ عُدِّل يدوياً.
-                onTap: c.id == selectedId ? null : () => onSelected(c),
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Segment extends StatefulWidget {
-  const _Segment({
-    required this.currency,
-    required this.selected,
-    required this.onTap,
-  });
-
-  final Currency currency;
-  final bool selected;
-  final VoidCallback? onTap;
-
-  @override
-  State<_Segment> createState() => _SegmentState();
-}
-
-class _SegmentState extends State<_Segment> {
-  bool _hovered = false;
-
-  @override
-  Widget build(BuildContext context) {
-    final pos = context.pos;
-    final c = widget.currency;
-    final hovered = _hovered && !widget.selected;
-
-    return Tooltip(
-      message: _rateLabel(c),
-      child: MouseRegion(
-        cursor: widget.onTap == null
-            ? SystemMouseCursors.basic
-            : SystemMouseCursors.click,
-        onEnter: (_) => setState(() => _hovered = true),
-        onExit: (_) => setState(() => _hovered = false),
-        child: GestureDetector(
-          onTap: widget.onTap,
-          child: AnimatedContainer(
-            duration: PosMotion.control,
-            curve: PosMotion.curve,
-            alignment: Alignment.center,
-            decoration: pos.segmentedItem(
-              selected: widget.selected,
-              hovered: hovered,
-            ),
-            child: AnimatedDefaultTextStyle(
-              duration: PosMotion.control,
-              curve: PosMotion.curve,
-              style:
-                  pos.segmentLabel(
-                    selected: widget.selected,
-                    hovered: hovered,
-                  ) ??
-                  const TextStyle(),
-              // الرمز وحده لا الاسم: «SYP» يُعرَف بلمحة و«ليرة سورية» تُقصّ
-              // في خانةٍ عرضها ٤٦.
-              child: Text(c.code, maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   /// سعر الصرف في التلميح — هو ما يُراجَع قبل التبديل لا اسمُ العملة.
   String _rateLabel(Currency c) {
     if (c.isBaseCurrency) return '${c.name} — العملة الأساسية';
     if (c.exchangeRate <= 0) return c.name;
     return '${c.name} — ${Formatters.number(c.exchangeRate)}';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSegmentedPill<String?>(
+      expand: true,
+      dense: true,
+      colors: context.pos.segmentedColors,
+      options: [
+        for (final c in currencies)
+          AppSegmentedOption(
+            value: c.id,
+            // الرمز وحده لا الاسم: «SYP» يُعرَف بلمحة و«ليرة سورية» تُقصّ
+            // في خانةٍ عرضها ٤٦.
+            label: c.code,
+            tooltip: _rateLabel(c),
+          ),
+      ],
+      selected: selectedId,
+      // نقرةٌ على المفتوحة أصلاً لا تفعل شيئاً — تكفّلت بها الودجة المشتركة:
+      // إعادةُ الاختيار تُعيد تسعير الأسطر كلّها وتمحو أي سعرٍ عُدِّل يدوياً.
+      onChanged: (id) =>
+          onSelected(currencies.firstWhere((c) => c.id == id)),
+    );
   }
 }
 
@@ -227,7 +170,7 @@ class _PickerButtonState extends State<_PickerButton> {
                     selected?.code ?? 'العملة',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: pos.segmentLabel(selected: false),
+                    style: pos.currencyButtonLabel,
                   ),
                 ),
                 Icon(

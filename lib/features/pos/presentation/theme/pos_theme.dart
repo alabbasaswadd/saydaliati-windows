@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/enums/dosage_form.dart';
+import 'package:saydaliati/core/theme/app_segmented_colors.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 
@@ -290,28 +291,26 @@ class PosTheme {
     );
   }
 
-  /// إطارُ مبدّل العملة — خانةٌ لكل عملة داخل مسارٍ واحد.
-  BoxDecoration get segmentedTrack => BoxDecoration(
-    color: invoiceMuted,
-    borderRadius: AppRadius.brSm,
-    border: Border.all(color: hairline),
+  /// لوحةُ المبدّل المجزّأ في الشاشة — **نبرةٌ ممتلئة**: الخانةُ المفتوحة
+  /// أخضرُ صلبٌ ونصٌّ أبيضُ عليه، لا تعبئةٌ خفيفة كبقية التطبيق. الفرقُ
+  /// مقصود: هذا المبدّل يُقرأ بطرف العين وسط شريطٍ مزدحم ويد الصيدلانيّ على
+  /// الفأرة، فالخانةُ المفتوحة تُرى قبل أن تُقرأ.
+  ///
+  /// الهيكلُ من `AppSegmentedPill` واللونُ من هنا — وهما اللوحتان الوحيدتان
+  /// في التطبيق (انظر [AppSegmentedColors.of] للعامّة).
+  AppSegmentedColors get segmentedColors => AppSegmentedColors(
+    track: invoiceMuted,
+    border: hairline,
+    selectedFill: primary,
+    selectedText: onPrimary,
+    hoverFill: primary.withValues(alpha: 0.10),
+    hoverText: primaryDeep,
+    text: textPrimary,
   );
 
-  /// خانةٌ داخل المبدّل — المفتوحة خضراء مملوءة.
-  BoxDecoration segmentedItem({required bool selected, bool hovered = false}) =>
-      BoxDecoration(
-        color: selected
-            ? primary
-            : (hovered ? primary.withValues(alpha: 0.10) : Colors.transparent),
-        borderRadius: AppRadius.brXs,
-      );
-
-  /// رمز العملة داخل خانة المبدّل.
-  TextStyle? segmentLabel({required bool selected, bool hovered = false}) =>
-      _text.labelMedium?.copyWith(
-        fontWeight: FontWeight.w700,
-        color: selected ? onPrimary : (hovered ? primaryDeep : textPrimary),
-      );
+  /// نصُّ زرّ العملة — رمزُ العملة المفتوحة داخله.
+  TextStyle? get currencyButtonLabel =>
+      _text.labelMedium?.copyWith(fontWeight: FontWeight.w700, color: textPrimary);
 
   /// زرُّ العملة حين تكثر العملات عن مبدّلٍ بخانات — يفتح قائمة البحث.
   BoxDecoration currencyButton({bool hovered = false}) => BoxDecoration(
