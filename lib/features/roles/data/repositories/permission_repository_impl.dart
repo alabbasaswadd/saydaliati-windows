@@ -18,6 +18,7 @@ class PermissionRepositoryImpl implements PermissionRepository {
                 id: (j['id'] ?? '').toString(),
                 code: (j['code'] ?? '').toString(),
                 module: (j['module'] ?? '').toString(),
+                moduleAr: (j['moduleAr'] ?? '').toString(),
                 descriptionAr: (j['descriptionAr'] ?? '').toString(),
               ))
           .toList());

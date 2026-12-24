@@ -64,7 +64,53 @@ final _rootKey = GlobalKey<NavigatorState>();
 
 /// Route → required permission, checked in the redirect below (the sidebar
 /// already hides these entries; this is the second line of defense).
+///
+/// كانت الخريطة رمزين فقط (المستخدمون/الأدوار) من 32 — فإسنادُ أي صلاحيةٍ
+/// أخرى بلا أثرٍ على الواجهة، وهذا نصُّ شكوى «التعديلات لا تظهر». صارت
+/// مرآةَ بوابات الشريط الجانبي نفسها: ما يخفيه الشريطُ يصدّه الراوتر
+/// (رابطٌ مباشر أو تابٌّ مستعاد)، والمهبط عند المنع «الرئيسية» — غيرُ
+/// المبوَّبة عمداً كي يبقى للمقيَّد أرضٌ يقف عليها.
 const _routePermissions = <String, String>{
+  AppRoutes.pos: PermissionCodes.posUse,
+  AppRoutes.sales: PermissionCodes.salesCreate,
+  AppRoutes.salesInvoices: PermissionCodes.salesView,
+  AppRoutes.salesReturns: PermissionCodes.salesReturn,
+  AppRoutes.purchases: PermissionCodes.purchasesCreate,
+  AppRoutes.purchaseInvoices: PermissionCodes.purchasesView,
+  AppRoutes.openingBalanceInvoices: PermissionCodes.purchasesView,
+  AppRoutes.purchaseReturns: PermissionCodes.purchasesReturn,
+  AppRoutes.products: PermissionCodes.medicinesView,
+  AppRoutes.catalog: PermissionCodes.medicinesView,
+  AppRoutes.priceChanges: PermissionCodes.medicinesView,
+  AppRoutes.categories: PermissionCodes.medicinesView,
+  AppRoutes.manufacturers: PermissionCodes.medicinesView,
+  AppRoutes.units: PermissionCodes.medicinesView,
+  AppRoutes.inventory: PermissionCodes.inventoryView,
+  AppRoutes.stockMovements: PermissionCodes.inventoryView,
+  AppRoutes.stocktake: PermissionCodes.inventoryAdjust,
+  AppRoutes.damagedGoods: PermissionCodes.inventoryAdjust,
+  AppRoutes.suppliers: PermissionCodes.partiesView,
+  AppRoutes.customers: PermissionCodes.partiesView,
+  AppRoutes.debtsCustomers: PermissionCodes.partiesView,
+  AppRoutes.debtsSuppliers: PermissionCodes.partiesView,
+  AppRoutes.currencies: PermissionCodes.accountingManage,
+  AppRoutes.accounts: PermissionCodes.accountingView,
+  AppRoutes.vouchers: PermissionCodes.accountingView,
+  AppRoutes.expenses: PermissionCodes.expensesView,
+  AppRoutes.expenseCategories: PermissionCodes.expensesView,
+  AppRoutes.reports: PermissionCodes.reportsView,
+  AppRoutes.salesReport: PermissionCodes.reportsView,
+  AppRoutes.profitReport: PermissionCodes.reportsView,
+  AppRoutes.purchasesReport: PermissionCodes.reportsView,
+  AppRoutes.inventoryReport: PermissionCodes.reportsView,
+  AppRoutes.expiryReport: PermissionCodes.reportsView,
+  AppRoutes.stocktakeReport: PermissionCodes.reportsView,
+  AppRoutes.prescriptionsReport: PermissionCodes.reportsView,
+  AppRoutes.accountReport: PermissionCodes.reportsView,
+  AppRoutes.balanceSheetReport: PermissionCodes.reportsView,
+  AppRoutes.aiReport: PermissionCodes.reportsView,
+  AppRoutes.analytics: PermissionCodes.reportsView,
+  AppRoutes.settings: PermissionCodes.settingsManage,
   AppRoutes.users: PermissionCodes.usersView,
   AppRoutes.roles: PermissionCodes.rolesView,
 };

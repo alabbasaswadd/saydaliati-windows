@@ -8,6 +8,7 @@ import 'package:saydaliati/core/sync/restore_service.dart';
 import 'package:saydaliati/core/sync/sync_cursor_store.dart';
 import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
+import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/categories/category_providers.dart';
 import 'package:saydaliati/features/currencies/currency_providers.dart';
@@ -16,7 +17,9 @@ import 'package:saydaliati/features/customers/customer_providers.dart';
 import 'package:saydaliati/features/medicine_units/unit_providers.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/roles/roles_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/users/user_providers.dart';
 
 part 'sync_providers.g.dart';
 
@@ -142,5 +145,12 @@ void invalidateForType(Ref ref, String entityType) {
       ref.invalidate(catalogSearchProvider);
       ref.invalidate(catalogManufacturersProvider);
       ref.invalidate(catalogMirrorEmptyProvider);
+    case SyncEntityTypes.permissions:
+      // تغيّرت صلاحياتُ دورٍ أو مستخدم على جهازٍ آخر: يُعاد جلبُ
+      // /auth/me (مصدرُ صلاحيات المستخدم الحالي) وقوائمِ الإدارة —
+      // فيظهر المنحُ والسحبُ لحظتَهما بدل انتظار إعادة تشغيل.
+      ref.invalidate(currentUserProvider);
+      ref.invalidate(rolesListProvider);
+      ref.invalidate(staffUsersProvider);
   }
 }

@@ -19,6 +19,15 @@ abstract final class SyncEntityTypes {
   /// ومؤشّرُه ومسارُه غيرُ مؤشّرات هذه الأنواع.
   static const String catalog = 'catalog';
 
+  /// إعلانُ «تغيّرت الصلاحيات» — بلا فرقٍ يُسحب: لا جدولَ كاش ولا مؤشّرَ
+  /// له، ومعالجتُه إبطالُ `/auth/me` وقوائمِ الإدارة فحسب. بدونه كان المنحُ
+  /// لا يصل الواجهةَ أبداً (403 وحدها تُبطل الكاش، والمنحُ لا يولّدها).
+  static const String permissions = 'permissions';
+
+  /// أنواعُ إعلانٍ بلا فرق — تُعالَج بإبطالٍ مباشر في
+  /// `LiveSyncController._onAnnouncement` ولا تدخل طابورَ السحب.
+  static const List<String> announceOnly = [permissions];
+
   /// ترتيبُ السحب عند الفتح: ما تعتمد عليه الشاشاتُ أوّلاً.
   static const List<String> all = [
     currencies,

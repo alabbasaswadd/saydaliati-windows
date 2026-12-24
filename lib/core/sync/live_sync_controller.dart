@@ -135,6 +135,12 @@ class LiveSyncController extends _$LiveSyncController {
   }
 
   void _onAnnouncement(List<String> types) {
+    // أنواعُ إعلانٍ بلا فرق (الصلاحيات): لا مؤشّرَ لها يُسحب — إبطالٌ
+    // مباشرٌ يعيد جلبَ مصدرها (/auth/me) فيظهر الإسنادُ على الواجهة
+    // لحظةَ وقوعه بدل انتظار إعادة تشغيل.
+    for (final t in types.where(SyncEntityTypes.announceOnly.contains)) {
+      invalidateForType(ref, t);
+    }
     _queued.addAll(types.where(SyncEntityTypes.all.contains));
     if (_queued.isEmpty) return;
     _debounce?.cancel();

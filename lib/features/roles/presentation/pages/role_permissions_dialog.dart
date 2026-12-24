@@ -77,7 +77,10 @@ class _RolePermissionsDialogState extends State<_RolePermissionsDialog> {
                         padding:
                             const EdgeInsets.symmetric(vertical: AppSpacing.xs),
                         child: Text(
-                          module,
+                          // العنوان المعروض عربيٌّ (moduleAr من الخادم أو
+                          // خريطة الاحتياط) — المفتاحُ الخام «Sales» كان
+                          // يتصدّر القائمة في تطبيقٍ عربيٍّ بالكامل.
+                          byModule[module]!.first.displayModule,
                           style: theme.textTheme.labelLarge
                               ?.copyWith(fontWeight: FontWeight.w700),
                         ),

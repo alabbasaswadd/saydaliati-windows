@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
+import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/debts/debt_providers.dart';
 import 'package:saydaliati/features/roles/roles_providers.dart';
@@ -30,6 +31,10 @@ class AutoRefreshService extends _$AutoRefreshService {
   }
 
   void _refresh() {
+    // صلاحياتُ المستخدم الحالي (/auth/me): كانت خارج الدورة فلا يصل المنحُ
+    // أبداً إلا بإعادة تشغيل (403 وحدها تُبطل الكاش، والمنحُ لا يولّدها) —
+    // هذه شبكةُ الأمان، والانتشارُ الفوري عبر إعلان «permissions» الحيّ.
+    ref.invalidate(currentUserProvider);
     ref.invalidate(currenciesProvider);
     ref.invalidate(accountsListProvider);
     ref.invalidate(accountStatementProvider);

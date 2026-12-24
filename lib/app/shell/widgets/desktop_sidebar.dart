@@ -72,6 +72,7 @@ const _homeItem = _NavItem(
 const _analyticsItem = _NavItem(
   index: 29,
   label: 'التحليلات',
+  requiredPermission: PermissionCodes.reportsView,
   icon: Icons.analytics_outlined,
   selectedIcon: Icons.analytics,
 );
@@ -83,6 +84,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 30,
       label: 'نقطة البيع',
+      requiredPermission: PermissionCodes.posUse,
       icon: Icons.storefront_outlined,
       selectedIcon: Icons.storefront,
       route: AppRoutes.pos,
@@ -90,18 +92,21 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 0,
       label: 'المبيعات',
+      requiredPermission: PermissionCodes.salesCreate,
       icon: Icons.point_of_sale_outlined,
       selectedIcon: Icons.point_of_sale,
     ),
     _NavItem(
       index: 6,
       label: 'المشتريات',
+      requiredPermission: PermissionCodes.purchasesCreate,
       icon: Icons.local_shipping_outlined,
       selectedIcon: Icons.local_shipping,
     ),
     _NavItem(
       index: 22,
       label: 'فواتير المبيعات',
+      requiredPermission: PermissionCodes.salesView,
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
       route: AppRoutes.salesInvoices,
@@ -109,6 +114,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 23,
       label: 'فواتير المشتريات',
+      requiredPermission: PermissionCodes.purchasesView,
       icon: Icons.receipt_outlined,
       selectedIcon: Icons.receipt,
       route: AppRoutes.purchaseInvoices,
@@ -116,6 +122,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 32,
       label: 'الجرد',
+      requiredPermission: PermissionCodes.inventoryAdjust,
       icon: Icons.fact_check_outlined,
       selectedIcon: Icons.fact_check,
       route: AppRoutes.stocktake,
@@ -123,6 +130,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 27,
       label: 'أول المدة',
+      requiredPermission: PermissionCodes.purchasesView,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
       route: AppRoutes.openingBalanceInvoices,
@@ -130,6 +138,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 28,
       label: 'بضاعة تالفة',
+      requiredPermission: PermissionCodes.inventoryAdjust,
       icon: Icons.broken_image_outlined,
       selectedIcon: Icons.broken_image,
       route: AppRoutes.damagedGoods,
@@ -137,6 +146,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 7,
       label: 'مرتجع مبيعات',
+      requiredPermission: PermissionCodes.salesReturn,
       icon: Icons.assignment_return_outlined,
       selectedIcon: Icons.assignment_return,
       route: AppRoutes.salesReturns,
@@ -144,6 +154,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 7,
       label: 'مرتجع مشتريات',
+      requiredPermission: PermissionCodes.purchasesReturn,
       icon: Icons.assignment_return_outlined,
       selectedIcon: Icons.assignment_return,
       route: AppRoutes.purchaseReturns,
@@ -154,18 +165,21 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 1,
       label: 'الأدوية',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.medication_outlined,
       selectedIcon: Icons.medication,
     ),
     _NavItem(
       index: 2,
       label: 'الكتالوغ',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.menu_book_outlined,
       selectedIcon: Icons.menu_book,
     ),
     _NavItem(
       index: 33,
       label: 'تغيّرات الأسعار',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.price_change_outlined,
       selectedIcon: Icons.price_change,
       route: AppRoutes.priceChanges,
@@ -173,24 +187,28 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 5,
       label: 'حركات المخزون',
+      requiredPermission: PermissionCodes.inventoryView,
       icon: Icons.swap_vert_outlined,
       selectedIcon: Icons.swap_vert,
     ),
     _NavItem(
       index: 10,
       label: 'الأصناف',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.category_outlined,
       selectedIcon: Icons.category,
     ),
     _NavItem(
       index: 11,
       label: 'الشركات المصنعة',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.factory_outlined,
       selectedIcon: Icons.factory,
     ),
     _NavItem(
       index: 12,
       label: 'الوحدات',
+      requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.straighten_outlined,
       selectedIcon: Icons.straighten,
     ),
@@ -199,18 +217,21 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 8,
       label: 'الموردون',
+      requiredPermission: PermissionCodes.partiesView,
       icon: Icons.store_outlined,
       selectedIcon: Icons.store,
     ),
     _NavItem(
       index: 9,
       label: 'الزبائن',
+      requiredPermission: PermissionCodes.partiesView,
       icon: Icons.people_outline,
       selectedIcon: Icons.people,
     ),
     _NavItem(
       index: 13,
       label: 'العملات',
+      requiredPermission: PermissionCodes.accountingManage,
       icon: Icons.currency_exchange_outlined,
       selectedIcon: Icons.currency_exchange,
     ),
@@ -221,6 +242,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المبيعات',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.point_of_sale_outlined,
       selectedIcon: Icons.point_of_sale,
       route: AppRoutes.salesReport,
@@ -228,6 +250,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الأرباح والخسائر',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.trending_up_outlined,
       selectedIcon: Icons.trending_up,
       route: AppRoutes.profitReport,
@@ -235,6 +258,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المشتريات',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.shopping_cart_outlined,
       selectedIcon: Icons.shopping_cart,
       route: AppRoutes.purchasesReport,
@@ -242,6 +266,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير المخزون',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.inventory_outlined,
       selectedIcon: Icons.inventory,
       route: AppRoutes.inventoryReport,
@@ -249,6 +274,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الصلاحية',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.event_busy_outlined,
       selectedIcon: Icons.event_busy,
       route: AppRoutes.expiryReport,
@@ -256,6 +282,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'تقرير الوصفات',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.medical_services_outlined,
       selectedIcon: Icons.medical_services,
       route: AppRoutes.prescriptionsReport,
@@ -263,6 +290,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'كشف حساب',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
       route: AppRoutes.accountReport,
@@ -270,6 +298,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'الميزانية العمومية',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.account_balance_outlined,
       selectedIcon: Icons.account_balance,
       route: AppRoutes.balanceSheetReport,
@@ -277,6 +306,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 31,
       label: 'تقرير AI',
+      requiredPermission: PermissionCodes.reportsView,
       icon: Icons.smart_toy_outlined,
       selectedIcon: Icons.smart_toy,
       route: AppRoutes.aiReport,
@@ -290,6 +320,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 24,
       label: 'ديون العملاء',
+      requiredPermission: PermissionCodes.partiesView,
       icon: Icons.person_outline,
       selectedIcon: Icons.person,
       route: AppRoutes.debtsCustomers,
@@ -297,6 +328,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 24,
       label: 'ديون الموردين',
+      requiredPermission: PermissionCodes.partiesView,
       icon: Icons.local_shipping_outlined,
       selectedIcon: Icons.local_shipping,
       route: AppRoutes.debtsSuppliers,
@@ -307,6 +339,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 16,
       label: 'دليل الحسابات',
+      requiredPermission: PermissionCodes.accountingView,
       icon: Icons.account_balance_outlined,
       selectedIcon: Icons.account_balance,
       route: AppRoutes.accounts,
@@ -314,6 +347,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 16,
       label: 'السندات',
+      requiredPermission: PermissionCodes.accountingView,
       icon: Icons.description_outlined,
       selectedIcon: Icons.description,
       route: AppRoutes.vouchers,
@@ -321,6 +355,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 15,
       label: 'تصنيفات المصاريف',
+      requiredPermission: PermissionCodes.expensesView,
       icon: Icons.category_outlined,
       selectedIcon: Icons.category,
       route: AppRoutes.expenseCategories,
@@ -328,6 +363,7 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 15,
       label: 'المصاريف',
+      requiredPermission: PermissionCodes.expensesView,
       icon: Icons.receipt_long_outlined,
       selectedIcon: Icons.receipt_long,
       route: AppRoutes.expenses,
@@ -356,6 +392,7 @@ const _bottomItems = <_NavItem>[
   _NavItem(
     index: 19,
     label: 'الإعدادات',
+    requiredPermission: PermissionCodes.settingsManage,
     icon: Icons.settings_outlined,
     selectedIcon: Icons.settings,
   ),
@@ -490,13 +527,18 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                         badgeCount: 0,
                         onTap: () => _onTap(_homeItem),
                       ),
-                      _NavItemTile(
-                        item: _analyticsItem,
-                        isSelected: _isSelected(_analyticsItem),
-                        showLabels: showLabels,
-                        badgeCount: 0,
-                        onTap: () => _onTap(_analyticsItem),
-                      ),
+                      // التحليلات خلف reports.view — الرئيسية بلا بوابة
+                      // عمداً: هي مهبطُ الراوتر عند منع مسارٍ ما، وإخفاؤها
+                      // يترك المستخدمَ المقيَّد بلا أرضٍ يقف عليها.
+                      if (_analyticsItem.requiredPermission == null ||
+                          perms.has(_analyticsItem.requiredPermission!))
+                        _NavItemTile(
+                          item: _analyticsItem,
+                          isSelected: _isSelected(_analyticsItem),
+                          showLabels: showLabels,
+                          badgeCount: 0,
+                          onTap: () => _onTap(_analyticsItem),
+                        ),
                     ],
                   ),
                 ),
