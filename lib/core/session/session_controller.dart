@@ -16,6 +16,13 @@ part 'session_controller.g.dart';
 /// storage, so the splash doesn't wait on the slow first secure-storage read.
 const String _kHasSessionPref = 'has_session';
 
+/// مرآة سريعة وغير حسّاسة لهويّة الجلسة (معرّفان لا سرّان): يقرأهما المسار
+/// السريع فتُبنى المزوّدات بمفتاح المستأجر الحقيقي من اللحظة الأولى — بلا
+/// هذين كانت السلسلة تُبنى على 'default' وتجلب، ثم تصل الهوية من التخزين
+/// الآمن فتُهدم كلها وتجلب ثانيةً، مع كتابة كاش يتيمة تحت 'default'.
+const String _kUserIdPref = 'session_user_id';
+const String _kTenantIdPref = 'session_tenant_id';
+
 /// Owns the auth session: on startup it decides authenticated-or-not *fast*
 /// (from [_kHasSessionPref]), then loads the real bearer token from secure
 /// storage in the BACKGROUND. The network interceptor awaits [awaitToken] so
@@ -59,11 +66,17 @@ class SessionController extends _$SessionController {
 
     // Fast path: a session exists — proceed immediately. Load the real token in
     // the background; it's exposed via [awaitToken] and folded into state once
-    // ready so [currentToken] becomes accurate.
+    // ready so [currentToken] becomes accurate. الهوية من المرآة السريعة
+    // فمفتاح المستأجر صحيح من أول إطار (جلسة أقدم من المرآة: null مرةً
+    // واحدة، و[_hydrateIdentity] يزرعها للإقلاعات التالية).
     _tokenLoad = store.read(StorageKeys.accessToken);
     // ignore: unawaited_futures
     _hydrateIdentity(store, null);
-    return const SessionState.authenticated(token: '');
+    return SessionState.authenticated(
+      token: '',
+      userId: prefs.getString(_kUserIdPref),
+      tenantId: prefs.getString(_kTenantIdPref),
+    );
   }
 
   /// Loads the real token (+ ids) off the critical path and updates the state.
@@ -72,10 +85,25 @@ class SessionController extends _$SessionController {
     if (token == null || token.isEmpty) return;
     final userId = await store.read(StorageKeys.userId);
     final tenantId = await store.read(StorageKeys.tenantId);
+    // زرع المرآة السريعة إن كانت فارغة/مختلفة (جلسات أقدم من الميزة).
+    final prefs = await SharedPreferences.getInstance();
+    if (userId != null && prefs.getString(_kUserIdPref) != userId) {
+      await prefs.setString(_kUserIdPref, userId);
+    }
+    if (tenantId != null && prefs.getString(_kTenantIdPref) != tenantId) {
+      await prefs.setString(_kTenantIdPref, tenantId);
+    }
     // Only update if still authenticated (avoid clobbering a concurrent logout).
-    if (state.value is Authenticated) {
+    final current = state.value;
+    if (current is Authenticated) {
+      // تُعاد نفس مثيلات السلاسل حين تتساوى القيم: مزوّد مفتاح المستأجر
+      // يقارن بـ identical، ومثيلٌ جديد بقيمة قديمة كان يُنبّه السلسلة
+      // كلها فتجلب ثانيةً — وهو عين ما جئنا نطفئه.
       state = AsyncData(SessionState.authenticated(
-          token: token, userId: userId, tenantId: tenantId));
+        token: token,
+        userId: current.userId == userId ? current.userId : userId,
+        tenantId: current.tenantId == tenantId ? current.tenantId : tenantId,
+      ));
     }
   }
 
@@ -105,6 +133,8 @@ class SessionController extends _$SessionController {
     if (tenantId != null) await store.write(StorageKeys.tenantId, tenantId);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHasSessionPref, true);
+    if (userId != null) await prefs.setString(_kUserIdPref, userId);
+    if (tenantId != null) await prefs.setString(_kTenantIdPref, tenantId);
     _tokenLoad = Future.value(token);
     state = AsyncData(
       SessionState.authenticated(token: token, userId: userId, tenantId: tenantId),
@@ -122,6 +152,8 @@ class SessionController extends _$SessionController {
     await store.delete(StorageKeys.tenantId);
     final prefs = await SharedPreferences.getInstance();
     await prefs.setBool(_kHasSessionPref, false);
+    await prefs.remove(_kUserIdPref);
+    await prefs.remove(_kTenantIdPref);
     // علم المخزون يخصّ المستأجر الحالي — حساب آخر يبدأ على الافتراض (مفعّل).
     await prefs.remove(kStockEnabledPref);
     _tokenLoad = Future.value(null);
