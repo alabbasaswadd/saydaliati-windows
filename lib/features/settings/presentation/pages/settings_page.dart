@@ -15,6 +15,7 @@ import 'package:saydaliati/core/update/update_dialog.dart';
 import 'package:saydaliati/features/auth/presentation/pages/account_page.dart';
 import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
 import 'package:saydaliati/features/settings/presentation/widgets/restore_data_dialog.dart';
+import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
@@ -248,8 +249,116 @@ class _SalesGroup extends StatelessWidget {
   Widget build(BuildContext context) => const SettingsGroup(
     icon: Icons.point_of_sale_outlined,
     title: 'البيع والمخزون',
-    rows: [_AllowNegativeSaleRow()],
+    rows: [
+      _AllowNegativeSaleRow(),
+      _AssistantSalesAlertsRow(),
+      _LowStockThresholdRow(),
+    ],
   );
+}
+
+/// تنبيهات مبيعات مساعد الصيدلي — إعدادٌ للصيدلية كلّها: مَن يُطفئه يُطفئه
+/// عن كل الأجهزة، فالمدير لا يُلاحق جهازاً جهازاً ليسكته (منقول عن الموبايل).
+class _AssistantSalesAlertsRow extends ConsumerWidget {
+  const _AssistantSalesAlertsRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(assistantSalesAlertsProvider);
+    return SettingsRow(
+      icon: Icons.notifications_active_outlined,
+      title: 'تنبيهات مبيعات المساعد',
+      description: 'إشعارٌ للمدير عند كل بيعة يسجّلها مساعد الصيدلي',
+      trailing: Switch(
+        value: async.value ?? false,
+        onChanged: async.isLoading ? null : (v) => _set(context, ref, v),
+      ),
+    );
+  }
+
+  Future<void> _set(BuildContext context, WidgetRef ref, bool value) async {
+    final result = await ref.read(settingsRepositoryProvider).setValue(
+        AppConstants.assistantSalesAlertsKey, value ? 'true' : 'false');
+
+    // يُبطَل المزوّد في الحالتين — نفس منطق مفتاح البيع بالسالب أعلاه.
+    ref.invalidate(assistantSalesAlertsProvider);
+    if (!context.mounted) return;
+    result.fold(
+      (_) => _notify(context, saved: true),
+      (_) => _notify(context, saved: false),
+    );
+  }
+}
+
+/// حدُّ المخزون المنخفض — عنده أو دونه يُعلَّم الدواء «منخفضاً» في كروت
+/// نقطة البيع وقائمة الأدوية. كان مثبَّتاً 10 يدوياً بلا إعدادٍ يُغيَّر.
+class _LowStockThresholdRow extends ConsumerWidget {
+  const _LowStockThresholdRow();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final async = ref.watch(lowStockThresholdProvider);
+    return SettingsRow(
+      icon: Icons.inventory_2_outlined,
+      title: 'حدّ المخزون المنخفض',
+      description: 'الكمية التي عندها أو دونها يُعلَّم الدواء «منخفضاً»',
+      onTap: async.hasValue ? () => _edit(context, ref, async.value!) : null,
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SettingsValueLabel(
+            value: async.value?.toString(),
+            fallback: '—',
+            loading: async.isLoading,
+            maxWidth: 80,
+          ),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined, size: AppSizes.iconSm),
+            tooltip: AppStrings.edit,
+            visualDensity: VisualDensity.compact,
+            onPressed:
+                async.hasValue ? () => _edit(context, ref, async.value!) : null,
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _edit(BuildContext context, WidgetRef ref, int current) async {
+    final result = await showEntityFormDialog(
+      context,
+      title: 'حدّ المخزون المنخفض',
+      icon: Icons.inventory_2_outlined,
+      fields: [
+        EntityField(
+          key: 'threshold',
+          label: 'الحدّ (بالوحدة الأساسية)',
+          initial: '$current',
+          isRequired: true,
+        ),
+      ],
+    );
+    if (result == null) return;
+
+    final parsed = int.tryParse((result['threshold'] ?? '').trim());
+    if (parsed == null || parsed < 0) {
+      if (context.mounted) {
+        AppSnackbar.error(context, 'أدخل رقماً صحيحاً غير سالب');
+      }
+      return;
+    }
+
+    final saved = await ref
+        .read(settingsRepositoryProvider)
+        .setValue(AppConstants.lowStockThresholdKey, '$parsed');
+
+    ref.invalidate(lowStockThresholdProvider);
+    if (!context.mounted) return;
+    saved.fold(
+      (_) => _notify(context, saved: true),
+      (_) => _notify(context, saved: false),
+    );
+  }
 }
 
 class _AllowNegativeSaleRow extends ConsumerWidget {

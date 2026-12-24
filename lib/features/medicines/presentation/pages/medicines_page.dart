@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
@@ -14,6 +15,7 @@ import 'package:saydaliati/features/notifications/presentation/widgets/notificat
 import 'package:saydaliati/features/onboarding/onboarding_coach.dart';
 import 'package:saydaliati/features/onboarding/onboarding_controller.dart';
 import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
+import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/async_value_widget.dart';
@@ -299,9 +301,11 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
   Widget _medicinesGrid(List<Medicine> items) {
     final byId = {for (final m in items) m.id: m};
     final stocks = ref.watch(stockListProvider).value;
+    // حدّ «المنخفض» من إعداد الصيدلية — به تُلوَّن خلية الكمية برتقالياً.
+    final lowThreshold = ref.watch(lowStockThresholdProvider).value;
     _stock = stocks == null
         ? const {}
-        : MedicineStockSummary.fromStocks(stocks);
+        : MedicineStockSummary.fromStocks(stocks, lowThreshold: lowThreshold);
     return AppGrid(
       // المخزون جزءٌ من المفتاح: وصوله بعد الأدوية يُعيد بناء الشبكة بأعمدته.
       key: ValueKey(Object.hash(items.length, items.hashCode, stocks?.length,
@@ -479,13 +483,23 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       appGridNumberColumn('الكمية', _fQty, width: 100, renderer: (ctx) {
         final s = _stock[ctx.row.cells[_fId]?.value];
         final q = s?.quantity ?? 0;
+        final level = s?.level ?? StockLevel.out;
         final theme = Theme.of(context);
+        // «منخفض» برتقاليٌّ بحدّ الإعداد — كان العمود يعرف «نفد» فقط.
         return Text(
-          q <= 0 ? 'نفد' : Formatters.qty(q),
+          switch (level) {
+            StockLevel.out => 'نفد',
+            StockLevel.low => '${Formatters.qty(q)} ↓',
+            StockLevel.inStock => Formatters.qty(q),
+          },
           textAlign: TextAlign.center,
           style: TextStyle(
             fontWeight: FontWeight.w600,
-            color: q <= 0 ? theme.colorScheme.error : null,
+            color: switch (level) {
+              StockLevel.out => theme.colorScheme.error,
+              StockLevel.low => context.semantic.warning,
+              StockLevel.inStock => null,
+            },
           ),
         );
       }),

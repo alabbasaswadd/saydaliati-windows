@@ -34,6 +34,7 @@ class PosProductCard extends StatefulWidget {
     required this.onInvoiceQuantity,
     required this.onTap,
     this.onAdjust,
+    this.lowThreshold = PosStockLevel.lowThreshold,
     super.key,
   });
 
@@ -41,6 +42,10 @@ class PosProductCard extends StatefulWidget {
 
   /// المتاح في المستودع الافتراضي — مجموع دفعات الدواء.
   final double available;
+
+  /// حدُّ «المنخفض» — من إعداد الصيدلية (LowStockThreshold)، لا الرقم
+  /// المثبَّت القديم؛ يبقى الافتراضيُّ احتياطَ ما قبل وصول الإعداد.
+  final double lowThreshold;
 
   /// السعر بعملة الفاتورة المختارة (محوَّلاً، لا سعر الوحدة الخام).
   final double price;
@@ -78,7 +83,8 @@ class _PosProductCardState extends State<PosProductCard> {
     final pos = context.pos;
     final enabled = widget.onTap != null;
     final selected = widget.onInvoiceQuantity != null;
-    final level = PosStockLevel.of(widget.available);
+    final level =
+        PosStockLevel.of(widget.available, lowThreshold: widget.lowThreshold);
     final form = widget.medicine.dosageForm;
     final accent = PosCategory.colorOf(form);
     final unit =

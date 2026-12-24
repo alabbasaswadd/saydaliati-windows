@@ -536,13 +536,16 @@ enum PosStockLevel {
   low,
   out;
 
-  /// الحدّ الذي يصير دونه المخزون «منخفضاً». قيمة واحدة هنا لا رقمٌ مبثوث
-  /// في الودجات.
+  /// الحدّ الافتراضي ريثما يصل إعدادُ الصيدلية (LowStockThreshold) —
+  /// المستدعون يمرّرون قيمة الإعداد الفعلية بدل هذا الرقم المثبَّت.
   static const double lowThreshold = 10;
 
-  static PosStockLevel of(double quantity) {
+  static PosStockLevel of(
+    double quantity, {
+    double lowThreshold = PosStockLevel.lowThreshold,
+  }) {
     if (quantity <= 0) return out;
-    if (quantity < lowThreshold) return low;
+    if (quantity <= lowThreshold) return low;
     return ok;
   }
 }

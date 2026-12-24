@@ -8,6 +8,7 @@ import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
@@ -311,6 +312,10 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
         return PosProductCard(
           medicine: m,
           available: available[m.id] ?? 0,
+          // حدّ «المنخفض» من إعداد الصيدلية — كان 10 مثبَّتة في الثيم.
+          lowThreshold: (ref.watch(lowStockThresholdProvider).value ??
+                  kDefaultLowStockThreshold)
+              .toDouble(),
           price: widget.priceOf(m),
           currencyCode: widget.currencyCode,
           onInvoiceQuantity: widget.onInvoice[m.id],

@@ -33,6 +33,14 @@ abstract final class AppConstants {
   /// balance may go negative). Stored as "true"/"false". Must match the backend.
   static const String allowNegativeSaleKey = 'AllowNegativeSale';
 
+  /// مفتاح إعداد خادمي: حدُّ المخزون المنخفض — عنده أو دونه يُعلَّم الدواء
+  /// «منخفضاً». نفس مفتاح الموبايل حرفياً فالإعداد واحدٌ للصيدلية كلّها.
+  static const String lowStockThresholdKey = 'LowStockThreshold';
+
+  /// مفتاح إعداد خادمي: تنبيهات مبيعات مساعد الصيدلي (إشعارٌ للمدير عند كل
+  /// بيعة يسجّلها المساعد). نفس مفتاح الموبايل حرفياً.
+  static const String assistantSalesAlertsKey = 'AssistantSalesAlerts';
+
   /// Local flag: the first-run intro carousel has been seen.
   static const String introSeenKey = 'intro_seen';
 
