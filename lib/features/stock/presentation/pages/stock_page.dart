@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
+import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/stock/domain/entities/stock.dart';
 import 'package:saydaliati/features/stock/presentation/pages/add_stock_page.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
@@ -39,7 +40,11 @@ class _StockPageState extends ConsumerState<StockPage> {
       builder: (_) => _EditStockDialog(stock: s),
     );
     if (saved == true && mounted) {
-      ref.invalidate(stockListProvider);
+      // التعديل صار يرحّل قيد فرق قيمة على الخادم (4300/1104) — قيمةُ
+      // المخزون في الداشبورد تتغيّر معه لا الكميات وحدها.
+      ref
+        ..invalidate(stockListProvider)
+        ..invalidate(dashboardProvider);
       AppSnackbar.success(context, AppStrings.stockSavedSuccess);
     }
   }
