@@ -329,7 +329,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
         ),
         data: (rows) => rows.isEmpty
             ? const EmptyState(
-                icon: Icons.list_alt_outlined,
+                icon: Icons.fact_check_outlined,
                 message:
                     'لا نواقص مدوَّنة — دوِّنها من كرت الدواء في نقطة البيع '
                     'لحظةَ ملاحظتها',
