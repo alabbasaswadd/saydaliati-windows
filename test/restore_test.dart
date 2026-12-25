@@ -259,6 +259,10 @@ class _CursorApi implements ApiClient {
       throw UnimplementedError();
 
   @override
+  Future<dynamic> patch(String path, {Object? data}) =>
+      throw UnimplementedError();
+
+  @override
   Future<dynamic> put(String path, {Object? data}) =>
       throw UnimplementedError();
 

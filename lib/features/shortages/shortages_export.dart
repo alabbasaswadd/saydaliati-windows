@@ -37,6 +37,28 @@ Future<String?> exportShortagesExcel(List<Shortage> items) async {
   );
 }
 
+final RegExp _arabicRe = RegExp(r'[\u0600-\u06FF]');
+final RegExp _westDigitRe = RegExp(r'[0-9]');
+
+/// يلتفّ على علّة bidi في مكتبة pdf (RangeError في logicalToVisual على
+/// النصوص المختلطة عربية/أرقاماً لاتينية — قائمة حتى 3.14): حين يجتمع
+/// حرفٌ عربي ورقمٌ لاتيني في نصٍّ واحد تُوحَّد أرقامُه هنديةً (٠-٩)
+/// فيصير سطراً أحاديَّ الاتجاه لا يدخل المسارَ المعطوب أصلاً.
+String bidiSafe(String text) {
+  // الحركاتُ (التشكيل) تُفجّر bidi المكتبةَ أيضاً (ثبت بالاختبار على
+  // «أُصدرت») — تُجرَّد قبل الرسم: زينةٌ في مطبوعة موردٍ لا معنى.
+  text = text.replaceAll(RegExp(r'[ً-ٰٟ]'), '');
+  if (!_arabicRe.hasMatch(text) || !_westDigitRe.hasMatch(text)) return text;
+  const west = '0123456789';
+  const east = '٠١٢٣٤٥٦٧٨٩';
+  final b = StringBuffer();
+  for (final r in text.runes) {
+    final i = west.indexOf(String.fromCharCode(r));
+    b.write(i >= 0 ? east[i] : String.fromCharCode(r));
+  }
+  return b.toString();
+}
+
 const PdfColor _brand = PdfColor.fromInt(0xFF0E7C66); // صيدليتي teal-green
 
 /// قائمةُ نواقصَ تُرسَل للمورّد: ترويسةُ العلامة، جدولٌ واضح، وتذييلٌ
@@ -45,9 +67,31 @@ Future<String> shareShortagesPdf(
   List<Shortage> items, {
   required String pharmacyName,
 }) async {
-  // الخطُّ من أصول التطبيق لا من الشبكة: PdfGoogleFonts يحمّل كلَّ مرة
-  // من الإنترنت ويفشل بصمتٍ حين تتعثّر — وCairo مضمَّنٌ أصلاً في pubspec.
-  final fontData = await rootBundle.load('assets/fonts/Cairo-Variable.ttf');
+  final bytes = await buildShortagesPdfBytes(items, pharmacyName: pharmacyName);
+  // على ويندوز لا «مشاركة ملف» حقيقية: يُحفظ في التنزيلات ويُفتح بعارض
+  // النظام — نفسُ نمط تصدير Excel حرفاً بحرف.
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final now = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final stamp =
+      '${now.year}-${two(now.month)}-${two(now.day)}_'
+      '${two(now.hour)}${two(now.minute)}';
+  final file = File('${dir.path}${Platform.pathSeparator}shortages-$stamp.pdf');
+  await file.writeAsBytes(bytes, flush: true);
+  await launchUrl(Uri.file(file.path));
+  return file.path;
+}
+
+/// بناءُ بايتات الملف وحده — معزولاً عن القرص والإطلاق ليُختبر وحدةً.
+Future<Uint8List> buildShortagesPdfBytes(
+  List<Shortage> items, {
+  required String pharmacyName,
+}) async {
+  // الخطُّ من أصول التطبيق لا من الشبكة — و**الثابتُ لا المتغيّر**:
+  // مكتبة pdf تنكسر على جداول الخط المتغيّر (RangeError 0..22: 23) حين
+  // يكبر الجدول، وCairo-Pdf-Regular نسخةٌ ثابتة مضمَّنة لهذا الغرض.
+  final fontData = await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf');
   final regular = pw.Font.ttf(fontData);
   final bold = regular;
 
@@ -66,18 +110,37 @@ Future<String> shareShortagesPdf(
       textDirection: pw.TextDirection.rtl,
       pageFormat: PdfPageFormat.a4,
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
+      // كلُّ نصٍّ أحاديُّ الاتجاه: خلطُ عربيةٍ وأرقامٍ لاتينية في Text
+      // واحد يفجّر خوارزمية bidi في مكتبة pdf (RangeError في
+      // logicalToVisual) — فالأرقامُ في عناصرها الخاصة باتجاهٍ صريح.
       footer: (context) => pw.Padding(
         padding: const pw.EdgeInsets.only(top: 8),
         child: pw.Row(
           mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
           children: [
-            pw.Text(
-              'صفحة ${context.pageNumber} من ${context.pagesCount}',
-              style: const pw.TextStyle(fontSize: 9),
+            pw.Row(
+              children: [
+                pw.Text('صفحة ', style: const pw.TextStyle(fontSize: 9)),
+                pw.Directionality(
+                  textDirection: pw.TextDirection.ltr,
+                  child: pw.Text(
+                    '${context.pageNumber} / ${context.pagesCount}',
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
+                ),
+              ],
             ),
-            pw.Text(
-              'أُصدرت ${AppDate.ymdHm(now)}',
-              style: const pw.TextStyle(fontSize: 9),
+            pw.Row(
+              children: [
+                pw.Text('بتاريخ ', style: const pw.TextStyle(fontSize: 9)),
+                pw.Directionality(
+                  textDirection: pw.TextDirection.ltr,
+                  child: pw.Text(
+                    AppDate.ymdHm(now),
+                    style: const pw.TextStyle(fontSize: 9),
+                  ),
+                ),
+              ],
             ),
           ],
         ),
@@ -115,7 +178,7 @@ Future<String> shareShortagesPdf(
                       ),
                     ),
                     pw.Text(
-                      pharmacyName,
+                      bidiSafe(pharmacyName),
                       style: const pw.TextStyle(
                         color: PdfColors.white,
                         fontSize: 10,
@@ -124,9 +187,26 @@ Future<String> shareShortagesPdf(
                   ],
                 ),
               ),
-              pw.Text(
-                '${items.length} صنفاً',
-                style: const pw.TextStyle(color: PdfColors.white, fontSize: 11),
+              pw.Row(
+                children: [
+                  pw.Directionality(
+                    textDirection: pw.TextDirection.ltr,
+                    child: pw.Text(
+                      '${items.length}',
+                      style: const pw.TextStyle(
+                        color: PdfColors.white,
+                        fontSize: 11,
+                      ),
+                    ),
+                  ),
+                  pw.Text(
+                    ' صنف',
+                    style: const pw.TextStyle(
+                      color: PdfColors.white,
+                      fontSize: 11,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -156,9 +236,9 @@ Future<String> shareShortagesPdf(
             for (var i = 0; i < items.length; i++)
               [
                 '${i + 1}',
-                items[i].medicineName,
+                bidiSafe(items[i].medicineName),
                 Formatters.qty(items[i].quantity),
-                items[i].note,
+                bidiSafe(items[i].note),
                 AppDate.ymd(items[i].createdOn),
               ],
           ],
@@ -167,17 +247,5 @@ Future<String> shareShortagesPdf(
     ),
   );
 
-  // على ويندوز لا «مشاركة ملف» حقيقية (sharePdf يفشل بلا رسالة): يُحفظ
-  // في التنزيلات ويُفتح بعارض النظام — نفسُ نمط تصدير Excel حرفاً بحرف.
-  final Uint8List bytes = await doc.save();
-  final dir =
-      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
-  final now2 = DateTime.now();
-  String two(int v) => v.toString().padLeft(2, '0');
-  final stamp = '${now2.year}-${two(now2.month)}-${two(now2.day)}_'
-      '${two(now2.hour)}${two(now2.minute)}';
-  final file = File('${dir.path}${Platform.pathSeparator}shortages-$stamp.pdf');
-  await file.writeAsBytes(bytes, flush: true);
-  await launchUrl(Uri.file(file.path));
-  return file.path;
+  return doc.save();
 }

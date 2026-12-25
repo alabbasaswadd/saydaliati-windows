@@ -259,6 +259,10 @@ class _FakeApi implements ApiClient {
 
   @override
   Future<dynamic> put(String path, {Object? data}) => throw UnimplementedError();
+  @override
+  Future<dynamic> patch(String path, {Object? data}) =>
+      throw UnimplementedError();
+
 
   @override
   Future<dynamic> delete(String path, {Object? data}) =>

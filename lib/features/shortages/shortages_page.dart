@@ -72,9 +72,7 @@ Future<bool> showShortageQuantitiesDialog(
     for (final m in picked) m.id: TextEditingController(text: '1'),
   };
   // ملاحظةٌ لكل صنفٍ على حدة — «العبوة الكبيرة» لصنفٍ و«بديل X» لآخر.
-  final noteCtrls = {
-    for (final m in picked) m.id: TextEditingController(),
-  };
+  final noteCtrls = {for (final m in picked) m.id: TextEditingController()};
 
   final confirmed = await showDialog<bool>(
     context: context,
@@ -268,6 +266,40 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
     }
   }
 
+  /// «تمّ الكل»: وصلت الطلبيةُ كاملةً — تأكيدٌ واحد يفرّغ الدفتر.
+  Future<void> _doneAll(List<Shortage> items) async {
+    final ok = await showConfirmationDialog(
+      context,
+      title: 'تمّ تأمين الكل؟',
+      message:
+          'هل تأكدتَ أن الأصناف الـ ${items.length} وصلت كلُّها؟\n'
+          'سيُفرَّغ دفترُ النواقص بالكامل.',
+      confirmLabel: 'نعم، تمّ الكل',
+      icon: Icons.done_all,
+    );
+    if (!ok || !mounted) return;
+    final ds = ref.read(shortageRemoteDataSourceProvider);
+    var done = 0;
+    for (final s in items) {
+      try {
+        await ds.delete(s.id);
+        done++;
+      } catch (_) {
+        /* يُقال المجموع أدناه */
+      }
+    }
+    ref.invalidate(shortagesProvider);
+    if (!mounted) return;
+    if (done == items.length) {
+      AppSnackbar.success(context, 'تأمّنت القائمة كلها — فُرّغ الدفتر');
+    } else {
+      AppSnackbar.error(
+        context,
+        'حُذف $done من ${items.length} — تحقّق من الاتصال للباقي',
+      );
+    }
+  }
+
   Future<void> _exportPdf(List<Shortage> items) async {
     if (items.isEmpty) {
       AppSnackbar.info(context, 'القائمة فارغة — لا شيء يُصدَّر');
@@ -280,7 +312,9 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
       );
       if (mounted) AppSnackbar.success(context, 'حُفظ: $path');
     } catch (e) {
-      if (mounted) showFailureSnackbar(context, e);
+      // نصُّ العلّة بعينه: «حدث خطأ ما» العامّة تُعمي عن سببٍ قابلٍ للإصلاح
+      // (مجلدُ تنزيلاتٍ محجوب، عارضُ PDF غائب...).
+      if (mounted) AppSnackbar.error(context, 'تعذّر التصدير: $e');
     }
   }
 
@@ -297,6 +331,11 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
             tooltip: 'إضافة نقص (اسم حرّ)',
             icon: const Icon(Icons.playlist_add_outlined),
             onPressed: () => showAddShortageDialog(context, ref),
+          ),
+          IconButton(
+            tooltip: 'تمّ الكل — تأمّنت القائمة كلها',
+            icon: const Icon(Icons.done_all),
+            onPressed: items.isEmpty ? null : () => _doneAll(items),
           ),
           IconButton(
             tooltip: 'تصدير PDF للمورّد',
