@@ -48,7 +48,7 @@ final class MedicineCatalogProvider
   MedicineCatalog create() => MedicineCatalog();
 }
 
-String _$medicineCatalogHash() => r'60c95607a8a2727c34f25d2f367179ff7623c05d';
+String _$medicineCatalogHash() => r'00e9114730735f4be141e68c2bac4e12965488ca';
 
 /// The whole medicine catalog as an [AsyncValue] (cache-first). Shared by the
 /// medicines list screen and the POS (scanning + manual picker). Kept alive so
