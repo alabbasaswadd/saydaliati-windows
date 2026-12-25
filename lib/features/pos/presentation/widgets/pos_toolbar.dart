@@ -150,7 +150,7 @@ class PosToolbar extends ConsumerWidget {
             onPressed: ref.read(posAdjustVisibleProvider.notifier).toggle,
           ),
           IconButton(
-            icon: const Icon(Icons.playlist_add_check_outlined),
+            icon: const Icon(Icons.list_alt_outlined),
             iconSize: AppSizes.iconMd,
             color: pos.textMuted,
             tooltip: 'دفتر النواقص',

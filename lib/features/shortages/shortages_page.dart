@@ -274,10 +274,11 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
       return;
     }
     try {
-      await shareShortagesPdf(
+      final path = await shareShortagesPdf(
         items,
         pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
       );
+      if (mounted) AppSnackbar.success(context, 'حُفظ: $path');
     } catch (e) {
       if (mounted) showFailureSnackbar(context, e);
     }
@@ -328,7 +329,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
         ),
         data: (rows) => rows.isEmpty
             ? const EmptyState(
-                icon: Icons.playlist_add_check_outlined,
+                icon: Icons.list_alt_outlined,
                 message:
                     'لا نواقص مدوَّنة — دوِّنها من كرت الدواء في نقطة البيع '
                     'لحظةَ ملاحظتها',

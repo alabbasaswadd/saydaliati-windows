@@ -1,13 +1,15 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/shortages/shortages.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/xlsx_export.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 /// تصدير النواقص إلى Excel — الأعمدةُ نفسُها التي يقرؤها المورّد.
 Future<String?> exportShortagesExcel(List<Shortage> items) async {
@@ -39,12 +41,15 @@ const PdfColor _brand = PdfColor.fromInt(0xFF0E7C66); // صيدليتي teal-gre
 
 /// قائمةُ نواقصَ تُرسَل للمورّد: ترويسةُ العلامة، جدولٌ واضح، وتذييلٌ
 /// بالتاريخ والعدد — نفسُ أسلوب بقية مطبوعات التطبيق (Cairo، RTL).
-Future<void> shareShortagesPdf(
+Future<String> shareShortagesPdf(
   List<Shortage> items, {
   required String pharmacyName,
 }) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
+  // الخطُّ من أصول التطبيق لا من الشبكة: PdfGoogleFonts يحمّل كلَّ مرة
+  // من الإنترنت ويفشل بصمتٍ حين تتعثّر — وCairo مضمَّنٌ أصلاً في pubspec.
+  final fontData = await rootBundle.load('assets/fonts/Cairo-Variable.ttf');
+  final regular = pw.Font.ttf(fontData);
+  final bold = regular;
 
   pw.MemoryImage? logo;
   try {
@@ -162,6 +167,17 @@ Future<void> shareShortagesPdf(
     ),
   );
 
+  // على ويندوز لا «مشاركة ملف» حقيقية (sharePdf يفشل بلا رسالة): يُحفظ
+  // في التنزيلات ويُفتح بعارض النظام — نفسُ نمط تصدير Excel حرفاً بحرف.
   final Uint8List bytes = await doc.save();
-  await Printing.sharePdf(bytes: bytes, filename: 'shortages.pdf');
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final now2 = DateTime.now();
+  String two(int v) => v.toString().padLeft(2, '0');
+  final stamp = '${now2.year}-${two(now2.month)}-${two(now2.day)}_'
+      '${two(now2.hour)}${two(now2.minute)}';
+  final file = File('${dir.path}${Platform.pathSeparator}shortages-$stamp.pdf');
+  await file.writeAsBytes(bytes, flush: true);
+  await launchUrl(Uri.file(file.path));
+  return file.path;
 }

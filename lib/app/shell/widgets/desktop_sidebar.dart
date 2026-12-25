@@ -301,8 +301,8 @@ const _mainSections = <_NavSection>[
     _NavItem(
       index: 14,
       label: 'النواقص',
-      icon: Icons.playlist_add_check_outlined,
-      selectedIcon: Icons.playlist_add_check,
+      icon: Icons.list_alt_outlined,
+      selectedIcon: Icons.list_alt,
       route: AppRoutes.shortagesList,
     ),
     _NavItem(
