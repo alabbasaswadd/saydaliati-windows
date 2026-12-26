@@ -258,7 +258,6 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
   /// الإعدادات، و«تعذّر الجلب» يُعاد المحاولة، و«لا دفعات» يُقبل كما هو —
   /// وثلاثتها كانت رسالةً واحدة غامضة أو لا رسالة أصلاً.
   Future<void> pickBatch(PosLine line) async {
-    debugPrint('[POSDBG] pickBatch IN  batches=${line.batches.length}');
     var outcome = _BatchLoad.loaded;
     if (line.batches.isEmpty) {
       outcome = await _loadBatches(line);
@@ -273,7 +272,6 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       });
       return;
     }
-    debugPrint('[POSDBG] pickBatch -> showing picker');
     final picked = await showBatchPickerDialog(
       context,
       medicineName: line.medicine.displayName,
@@ -324,12 +322,10 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
 
   /// «خصم على السطر» من قائمة الثلاث نقاط.
   Future<void> _editLineDiscount(PosLine line) async {
-    debugPrint('[POSDBG] _editLineDiscount IN');
     final base = _base;
     final selected = _selectedCurrency(base, _currencies);
     final code = selected?.code ?? base?.code ?? '';
 
-    debugPrint('[POSDBG] discount -> showing dialog');
     final value = await showLineDiscountDialog(
       context,
       medicineName: line.medicine.displayName,

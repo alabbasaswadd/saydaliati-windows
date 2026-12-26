@@ -34,7 +34,15 @@ abstract final class AppConfig {
   static const bool demoMode = bool.fromEnvironment('DEMO_MODE');
 
   /// Demo login = the local part of the demo pharmacy's phone (dial code +963
-  /// is prepended by the phone field → full `963999000000`).
-  static const String demoPhoneLocal = '999000000';
-  static const String demoPassword = 'demo12345';
+  /// is prepended by the phone field).
+  ///
+  /// **Supplied at build time, never written in the code** — a password in
+  /// source ends up in every binary and in git history. The demo build passes:
+  /// ```
+  /// --dart-define=DEMO_MODE=true
+  /// --dart-define=DEMO_PHONE=<local part> --dart-define=DEMO_PASSWORD=<pw>
+  /// ```
+  /// Missing values simply leave the login form empty.
+  static const String demoPhoneLocal = String.fromEnvironment('DEMO_PHONE');
+  static const String demoPassword = String.fromEnvironment('DEMO_PASSWORD');
 }

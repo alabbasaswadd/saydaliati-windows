@@ -131,7 +131,6 @@ class _PharmacyGroup extends StatelessWidget {
   Widget build(BuildContext context) => const SettingsGroup(
     icon: Icons.local_pharmacy_outlined,
     title: 'الصيدلية',
-    footnote: AppStrings.changeWarehouseSoon,
     rows: [_PharmacyNameRow(), _DefaultWarehouseRow()],
   );
 }
@@ -228,7 +227,7 @@ class _DefaultWarehouseRow extends ConsumerWidget {
           ),
           AppSpacing.gapSm,
           Tooltip(
-            message: AppStrings.changeWarehouseSoon,
+            message: AppStrings.warehouseFixedHint,
             child: Icon(
               Icons.lock_outline,
               size: AppSizes.iconSm,

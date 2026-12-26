@@ -320,8 +320,8 @@ abstract final class AppStrings {
   static const String catalogOnlyModeBody =
       'المبيعات والمخزون غير مفعّلة في اشتراكك الحالي — البحث والأسعار والبدائل تعمل كالمعتاد.';
   static const String changeWarehouse = 'تغيير المستودع';
-  static const String changeWarehouseSoon =
-      'إمكانية تغيير المستودع الرئيسي ستتوفّر قريباً (ميزة قادمة).';
+  static const String warehouseFixedHint =
+      'المستودع الرئيسي يُحدَّد من الخادم لكل صيدلية';
 
   // Sales / POS
   static const String selectCurrency = 'اختر العملة';

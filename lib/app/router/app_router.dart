@@ -188,13 +188,20 @@ const _routePermissions = <String, String>{
 ///  17  /more/notifications    – Notifications
 ///  18  /more/tutorials        – Tutorials
 ///  19  /more/settings         – Settings
-///  20  /more/profile          – Account / profile
+///  20  /more/profile          – Account / profile (sidebar, no permission)
+///  21  /more/shortcuts        – Keyboard shortcuts
+///  22  /more/invoices/sales   – Sales invoices list
+///  23  /more/invoices/purchases – Purchase invoices list
+///  24  /more/debts/customers  – Debts (customers/suppliers, sibling routes)
 ///  25  /more/users            – Staff users (Admin only)
 ///  26  /more/roles            – Roles & permissions (Admin only)
+///  27  /more/invoices/opening-balance – Opening-balance invoices
 ///  28  /more/damaged-goods    – Damaged goods write-off
 ///  29  /more/analytics        – Analytics / charts
 ///  30  /more/pos              – نقطة البيع (card-based POS)
-///  31  /more/ai-report        – تقرير الذكاء الاصطناعي
+///  31  /more/ai-report        – تقرير الذكاء الاصطناعي (hidden from sidebar)
+///  32  /more/stocktake        – Stocktake (الجرد)
+///  33  /more/price-changes    – Catalog price changes
 @Riverpod(keepAlive: true)
 GoRouter goRouter(Ref ref) {
   GoRoute rootRoute(String path, Widget Function(GoRouterState) build) =>

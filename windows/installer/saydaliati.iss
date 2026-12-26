@@ -25,10 +25,13 @@
 #define MyAppId "{{A3F1C9E2-5D47-4B8A-9E6C-1F2B3C4D5E6F}"
 #define MyOutputBaseFilename "Setup"
 #endif
-; Passed by the build script from pubspec.yaml (/DMyAppVersion=...); the value
-; below is only a fallback for compiling this file by hand.
+; Passed by the build script from pubspec.yaml (/DMyAppVersion=...) - the single
+; source of the version. There is deliberately NO fallback: a hard-coded one
+; (it was "1.4.0" while the app was 1.4.1) silently ships an installer whose
+; version disagrees with the app and with latest.json. Compiling by hand:
+;   ISCC /DMyAppVersion=1.4.1 windows\installer\saydaliati.iss
 #ifndef MyAppVersion
-#define MyAppVersion "1.4.0"
+  #error MyAppVersion is not defined - build with scripts\build_windows_installer.ps1 or pass /DMyAppVersion=x.y.z
 #endif
 #define MyAppPublisher "CodeTech Syria"
 #define MyAppExeName "saydaliati.exe"
