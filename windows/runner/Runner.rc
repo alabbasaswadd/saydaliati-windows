@@ -89,13 +89,20 @@ BEGIN
     BEGIN
         BLOCK "040904e4"
         BEGIN
-            VALUE "CompanyName", "CodeTech Syria" "\0"
+            // !!! DO NOT CHANGE CompanyName OR ProductName !!!
+            // path_provider_windows and flutter_secure_storage_windows build the
+            // app's data folder from them: %APPDATA%\com.saydaliati\saydaliati
+            // (local database, unsent invoices/outbox, preferences, login token).
+            // Changing either one moves that folder, and every user would lose
+            // their local data and unsent sales after updating. The visible name
+            // lives in FileDescription (Task Manager) and the window title.
+            VALUE "CompanyName", "com.saydaliati" "\0"
             VALUE "FileDescription", "صيدليتي — Saydaliati" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
             VALUE "InternalName", "saydaliati" "\0"
             VALUE "LegalCopyright", "Copyright (C) 2026 CodeTech Syria. All rights reserved." "\0"
             VALUE "OriginalFilename", "saydaliati.exe" "\0"
-            VALUE "ProductName", "صيدليتي" "\0"
+            VALUE "ProductName", "saydaliati" "\0"
             VALUE "ProductVersion", VERSION_AS_STRING "\0"
         END
     END
