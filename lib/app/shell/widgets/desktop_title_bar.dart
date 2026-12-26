@@ -68,10 +68,14 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
         child: Row(
           children: [
             // Draggable area fills the available space (search field removed).
-            const Expanded(
+            // ليس const: مُترجِم Flutter 3.47 يرفض `const DragToMoveArea`
+            // («A const constructor can't have a body») رغم سلامة المحلّل.
+            // ignore: prefer_const_constructors
+            Expanded(
               child: kIsWeb
-                  ? SizedBox.expand()
-                  : DragToMoveArea(child: SizedBox.expand()),
+                  ? const SizedBox.expand()
+                  // ignore: prefer_const_constructors
+                  : DragToMoveArea(child: const SizedBox.expand()),
             ),
 
             const ExchangeRateHeader(),

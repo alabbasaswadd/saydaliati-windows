@@ -49,6 +49,7 @@ class AuthScaffold extends StatelessWidget {
             _CompactLayout(title: title, subtitle: subtitle, child: child),
           // شاشات الدخول بلا شريط عنوان (TitleBarStyle.hidden) — شريطٌ شفّاف
           // يُبقي النافذة قابلة للسحب.
+          // ignore: prefer_const_constructors
           Positioned(
             top: 0,
             left: 0,
@@ -56,7 +57,9 @@ class AuthScaffold extends StatelessWidget {
             height: 32,
             child: kIsWeb
                 ? const SizedBox.expand()
-                : const DragToMoveArea(child: SizedBox.expand()),
+                // ليس const: انظر desktop_title_bar.dart.
+                // ignore: prefer_const_constructors
+                : DragToMoveArea(child: const SizedBox.expand()),
           ),
           // وأزرار النافذة فوقه: بدونها لا يجد مَن يقف عند تسجيل الدخول
           // سبيلاً إلى تصغير النافذة ولا تكبيرها ولا إغلاقها إلّا بـAlt+F4.
