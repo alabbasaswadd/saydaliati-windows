@@ -1,6 +1,6 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/app/shell/app_window.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -45,25 +45,25 @@ class CurrencyFreshness extends ConsumerStatefulWidget {
   ConsumerState<CurrencyFreshness> createState() => _CurrencyFreshnessState();
 }
 
-class _CurrencyFreshnessState extends ConsumerState<CurrencyFreshness>
-    with WindowListener {
+class _CurrencyFreshnessState extends ConsumerState<CurrencyFreshness> {
+  VoidCallback _unlisten = () {};
+
   @override
   void initState() {
     super.initState();
     CurrencyFreshness._lastRefresh = DateTime.now();
-    if (!kIsWeb) windowManager.addListener(this);
+    _unlisten = listenToAppWindow((event) {
+      // عاد المستخدم لنافذة التطبيق — قد يكون عدّل السعر في مكان آخر للتوّ.
+      if (event is WindowFocusedEvent && mounted) {
+        CurrencyFreshness.refreshIfStale(ref);
+      }
+    });
   }
 
   @override
   void dispose() {
-    if (!kIsWeb) windowManager.removeListener(this);
+    _unlisten();
     super.dispose();
-  }
-
-  /// عاد المستخدم لنافذة التطبيق — قد يكون عدّل السعر في مكان آخر للتوّ.
-  @override
-  void onWindowFocus() {
-    if (mounted) CurrencyFreshness.refreshIfStale(ref);
   }
 
   @override

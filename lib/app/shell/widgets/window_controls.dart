@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:saydaliati/app/shell/app_window.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:window_manager/window_manager.dart';
@@ -35,41 +36,54 @@ class WindowControls extends StatefulWidget {
   State<WindowControls> createState() => _WindowControlsState();
 }
 
-class _WindowControlsState extends State<WindowControls> with WindowListener {
+class _WindowControlsState extends State<WindowControls> {
   bool _isMaximized = false;
+  VoidCallback _unlisten = () {};
 
   @override
   void initState() {
     super.initState();
-    // على الويب لا نافذة نظام — لا مستمع ولا مزامنة حالة.
-    if (!kIsWeb) {
-      windowManager.addListener(this);
-      _sync();
-    }
+    // على الويب أو بلا نافذة أصلية (الاختبارات) لا مستمع ولا مزامنة حالة.
+    _unlisten = listenToAppWindow(_onWindowEvent);
+    _sync();
   }
 
   @override
   void dispose() {
-    if (!kIsWeb) windowManager.removeListener(this);
+    _unlisten();
     super.dispose();
   }
 
-  @override
-  void onWindowMaximize() => setState(() => _isMaximized = true);
-
-  @override
-  void onWindowUnmaximize() => setState(() => _isMaximized = false);
-
-  Future<void> _sync() async {
-    final max = await windowManager.isMaximized();
-    if (mounted) setState(() => _isMaximized = max);
+  /// التكبير يصل حدثاً صريحاً؛ والاستعادة (`WindowRestoredEvent`) تعني
+  /// الخروج من التكبير **أو** من التصغير — فتُقرأ الحالة الفعلية بدل
+  /// افتراضها، فتبقى الأيقونة مطابقة للواقع في الحالتين.
+  void _onWindowEvent(WindowEvent event) {
+    switch (event) {
+      case WindowMaximizedEvent():
+        _set(true);
+      case WindowRestoredEvent():
+      case WindowResizedEvent():
+        _sync();
+      default:
+        break;
+    }
   }
 
-  Future<void> _toggleMaximize() async {
-    if (_isMaximized) {
-      await windowManager.unmaximize();
+  void _sync() => _set(appWindow?.isMaximized ?? false);
+
+  void _set(bool maximized) {
+    if (mounted && maximized != _isMaximized) {
+      setState(() => _isMaximized = maximized);
+    }
+  }
+
+  void _toggleMaximize() {
+    final window = appWindow;
+    if (window == null) return;
+    if (window.isMaximized) {
+      window.unmaximize();
     } else {
-      await windowManager.maximize();
+      window.maximize();
     }
   }
 
@@ -79,7 +93,7 @@ class _WindowControlsState extends State<WindowControls> with WindowListener {
       await custom();
       return;
     }
-    await windowManager.close();
+    appWindow?.close();
   }
 
   @override
@@ -97,7 +111,7 @@ class _WindowControlsState extends State<WindowControls> with WindowListener {
             tooltip: 'تصغير',
             height: widget.height,
             foreground: widget.foreground,
-            onTap: windowManager.minimize,
+            onTap: () => appWindow?.minimize(),
           ),
           _WinButton(
             icon: _isMaximized ? Icons.filter_none : Icons.crop_square,

@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/app/shell/app_window.dart';
 import 'package:saydaliati/app/shell/widgets/exchange_rate_header.dart';
 import 'package:saydaliati/app/shell/widgets/window_controls.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
@@ -42,7 +43,7 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
       icon: Icons.logout_outlined,
     );
     if (shouldExit) {
-      await windowManager.close();
+      appWindow?.close();
     }
   }
 
