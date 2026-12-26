@@ -22,17 +22,21 @@ Future<void> shareMedicineAsImage(GlobalKey boundaryKey, String name) async {
   final bytes = data.buffer.asUint8List();
   const text = 'بطاقة دواء — صيدليتي';
   if (kIsWeb) {
-    await Share.shareXFiles(
-      [XFile.fromData(bytes, name: 'medicine.png', mimeType: 'image/png')],
-      subject: name,
-      text: text,
+    await SharePlus.instance.share(
+      ShareParams(
+        files: [XFile.fromData(bytes, name: 'medicine.png', mimeType: 'image/png')],
+        subject: name,
+        text: text,
+      ),
     );
     return;
   }
   final dir = await getTemporaryDirectory();
   final file = File('${dir.path}/medicine_${DateTime.now().millisecondsSinceEpoch}.png');
   await file.writeAsBytes(bytes);
-  await Share.shareXFiles([XFile(file.path)], subject: name, text: text);
+  await SharePlus.instance.share(
+    ShareParams(files: [XFile(file.path)], subject: name, text: text),
+  );
 }
 
 /// Builds and shares a full PDF of the medicine + its alternatives (branded,
