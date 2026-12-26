@@ -1408,8 +1408,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             if (hasBonus)
               _fReceived: TrinaCell(
                   value: (double.tryParse(l.qty.text.trim()) ?? 0) + l.bonusQty),
+            // أول المدة: اليوم ظاهرٌ دائماً حتى لآخر الشهر (يوم/شهر/سنة).
             _fExpiry: TrinaCell(
-                value: l.expiry == null ? '' : ExpiryMonth.format(l.expiry!)),
+                value: l.expiry == null
+                    ? ''
+                    : widget.isOpeningBalance
+                        ? ExpiryMonth.formatFull(l.expiry!)
+                        : ExpiryMonth.format(l.expiry!)),
             if (needsBarcode)
               _fBarcode: TrinaCell(
                   value: l.medicine.barcode.isNotEmpty

@@ -76,6 +76,12 @@ abstract final class ExpiryMonth {
       ? '${date.month.toString().padLeft(2, '0')}/${date.year}'
       : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
 
+  /// يوم/شهر/سنة دائماً (`31/05/2027`) — لفاتورة أول المدة، حيث يُطلب رؤية
+  /// اليوم حتى لو كان آخر الشهر. يُقرأ بـ[parse] كما هو (صيغة الأجزاء الثلاثة).
+  static String formatFull(DateTime date) =>
+      '${date.day.toString().padLeft(2, '0')}/'
+      '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
   static String _westernDigits(String value) {
     final buffer = StringBuffer();
     for (final rune in value.runes) {

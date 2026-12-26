@@ -49,7 +49,7 @@ class _CountLine {
   }) {
     qty.text = Formatters.editable(quantity);
     this.cost.text = cost > 0 ? Formatters.editable(cost) : '';
-    this.expiry.text = expiry == null ? '' : ExpiryMonth.format(expiry);
+    this.expiry.text = expiry == null ? '' : ExpiryMonth.formatFull(expiry);
   }
 
   final Medicine medicine;
@@ -250,7 +250,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     setState(() {
       _expiryCtrl.text = pick.date == null
           ? ''
-          : ExpiryMonth.format(pick.date!);
+          : ExpiryMonth.formatFull(pick.date!);
       _expiryError = null;
     });
     _qtyFocus.requestFocus();
@@ -271,7 +271,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     setState(
       () => l.expiry.text = pick.date == null
           ? ''
-          : ExpiryMonth.format(pick.date!),
+          : ExpiryMonth.formatFull(pick.date!),
     );
     _scheduleDraftSave();
   }
@@ -334,7 +334,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       return;
     }
     if (text.isNotEmpty) {
-      _expiryCtrl.text = ExpiryMonth.format(ExpiryMonth.parse(text)!);
+      _expiryCtrl.text = ExpiryMonth.formatFull(ExpiryMonth.parse(text)!);
     }
     setState(() => _expiryError = null);
     _qtyFocus.requestFocus();

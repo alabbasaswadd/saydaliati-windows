@@ -15,7 +15,8 @@ void main() {
     WidgetTester tester, {
     DateTime? expiry,
     Future<String?> Function(List<({DateTime? expiry, double quantity})>)?
-        onCreateBatches,
+    onCreateBatches,
+    List<({DateTime? expiry, double quantity})>? batches,
   }) async {
     tester.view.physicalSize = const Size(1100, 900);
     tester.view.devicePixelRatio = 1;
@@ -52,6 +53,7 @@ void main() {
                       expiryDate: expiry,
                       currentQuantity: 5,
                       onCreateBatches: onCreateBatches,
+                      batches: batches,
                     ),
                     child: const Text('افتح'),
                   ),
@@ -140,8 +142,9 @@ void main() {
     expect(created.single.expiry, isNull);
   });
 
-  testWidgets('سطرٌ جديد بصفرٍ لا يُرسَل، والمفتوحُ بكميته لا يُرسَل',
-      (tester) async {
+  testWidgets('سطرٌ جديد بصفرٍ لا يُرسَل، والمفتوحُ بكميته لا يُرسَل', (
+    tester,
+  ) async {
     await openDialog(tester, expiry: DateTime(2027, 5));
 
     await tester.enterText(find.byType(TextField).first, '9');
@@ -177,5 +180,34 @@ void main() {
 
     expect(find.textContaining('لا شيء تغيّر'), findsOneWidget);
     expect(sent, isEmpty);
+  });
+
+  testWidgets('حذفُ دفعةٍ معروفة يضبطها إلى صفر — لا «لا شيء تغيّر»', (
+    tester,
+  ) async {
+    // الصنف بدفعتين بتاريخين، يُحذف سطرُ إحداهما.
+    await openDialog(
+      tester,
+      expiry: DateTime(2027, 5, 31),
+      batches: [
+        (expiry: DateTime(2027, 5, 31), quantity: 5),
+        (expiry: DateTime(2028, 1, 31), quantity: 3),
+      ],
+    );
+    final closeButtons = find.widgetWithIcon(IconButton, Icons.close);
+    expect(closeButtons, findsNWidgets(2));
+    await tester.tap(closeButtons.last);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('تسوية'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('لا شيء تغيّر'), findsNothing);
+    expect(find.textContaining('حذف الدفعة'), findsOneWidget);
+    await tester.tap(find.text('إصدار الفواتير'));
+    await tester.pumpAndSettle();
+
+    expect(sent, hasLength(1));
+    expect(sent.single.newQuantity, 0);
+    expect(sent.single.expiryDate, DateTime(2028, 1, 31));
   });
 }

@@ -89,7 +89,15 @@ class _AdjustStockDialog extends ConsumerStatefulWidget {
 
 /// سطرٌ في الحوار: كميةٌ وتاريخُ صلاحيتها.
 class _BatchDraft {
-  _BatchDraft({required this.quantity, this.expiry, this.known});
+  _BatchDraft({
+    required this.quantity,
+    this.expiry,
+    this.known,
+    this.removed = false,
+  });
+
+  /// سطرٌ لا يظهر في الحوار: دفعةٌ معروفة حذفها المستخدم ⇒ تُضبط إلى صفر.
+  final bool removed;
 
   // ملاحظة: [known] تُعاد تسويتها في [_pending] بمطابقة التاريخ الحالي على
   // دفعات الخادم المعروفة — فتغييرُ تاريخ سطرٍ «معروف» يحوّله تلقائياً إلى
@@ -150,9 +158,16 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
   bool _saving = false;
   String? _error;
 
+  /// دفعاتٌ معروفة حذفها المستخدم من الحوار، تُبنى عند كل إرسال — تُحرَّر
+  /// متحكّماتها هنا لا تُترك.
+  final _removalDrafts = <_BatchDraft>[];
+
   @override
   void dispose() {
     for (final b in _batches) {
+      b.dispose();
+    }
+    for (final b in _removalDrafts) {
       b.dispose();
     }
     _note.dispose();
@@ -171,15 +186,16 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       ? ''
       : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
+  /// دفعاتُ الخادم المعروفة كما فُتح عليها الحوار.
+  late final List<({DateTime? expiry, double quantity})> _knownBatches =
+      widget.batches ??
+          // فُتح الحوار على دفعةٍ بعينها من شاشة المخزون: هي وحدها المعروفة.
+          [(expiry: widget.expiryDate, quantity: widget.currentQuantity)];
+
   /// دفعاتُ الخادم المعروفة بمفاتيح تواريخها — مرجعُ التصنيف وقتَ الإرسال.
-  late final Map<String, double> _knownByKey = () {
-    final batches = widget.batches;
-    if (batches != null) {
-      return {for (final b in batches) _key(b.expiry): b.quantity};
-    }
-    // فُتح الحوار على دفعةٍ بعينها من شاشة المخزون: هي وحدها المعروفة.
-    return {_key(widget.expiryDate): widget.currentQuantity};
-  }();
+  late final Map<String, double> _knownByKey = {
+    for (final b in _knownBatches) _key(b.expiry): b.quantity,
+  };
 
   void _add() {
     setState(() {
@@ -219,6 +235,25 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       if (b.known == null && qty == 0) continue;
       if (b.known != null && qty == b.known) continue;
       pending.add(b);
+    }
+
+    // **حذفُ سطرِ دفعةٍ معروفة = ضبطُها إلى صفر.** كان الحذف يُسقطها من
+    // القائمة فلا تُعدّ تغييراً: صنفٌ بدفعتين بتاريخين، تُحذف إحداهما،
+    // فيقول الحوار «لا شيء تغيّر» — والمستخدم أراد إخراجها من المخزون.
+    for (final b in _removalDrafts) {
+      b.dispose();
+    }
+    _removalDrafts.clear();
+    for (final k in _knownBatches) {
+      if (k.quantity <= 0 || seen.contains(_key(k.expiry))) continue;
+      final removal = _BatchDraft(
+        quantity: TextEditingController(text: '0'),
+        expiry: k.expiry,
+        known: k.quantity,
+        removed: true,
+      );
+      _removalDrafts.add(removal);
+      pending.add(removal);
     }
 
     if (pending.isEmpty) {
@@ -265,6 +300,8 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
     void dropDone() {
       if (done.isEmpty) return;
       setState(() => _batches.removeWhere(done.contains));
+      // سطورُ الحذف المُنفَّذة تُحرَّر هنا — تُخرَج من قائمتها فلا تُحرَّر مرّتين.
+      _removalDrafts.removeWhere(done.contains);
       for (final b in done) {
         b.dispose();
       }
@@ -348,6 +385,10 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         : 'صلاحية ${Formatters.expiry(b.expiry!)}';
     if (b.known == null) {
       return '$date: دفعةٌ جديدة ← ${Formatters.number(qty)} (قيدُ أول مدّة)';
+    }
+    if (b.removed) {
+      return '$date: حذف الدفعة — ${Formatters.number(b.known!)} ← 0 '
+          '(−${Formatters.number(b.known!)})';
     }
     final delta = qty - b.known!;
     final sign = delta > 0 ? '+' : '−';

@@ -121,6 +121,26 @@ class GridLineFocus {
     });
   }
 
+  /// يمرّر الشبكة حتى يظهر الصفّ [index].
+  ///
+  /// **لماذا:** شبكةُ الفاتورة تُبنى من جديد مع كل سطرٍ يُضاف (مفتاحها
+  /// بصمةُ الأسطر)، فتعود إلى أعلاها. كان التحديد يُعاد إلى السطر الجديد
+  /// لكنّ `setCurrentCell` لا يُمرّر — فمن عنده عشرون صنفاً ويضيف الحادي
+  /// والعشرين يجد نفسه عند الصنف الأول ويمرّر إلى الأسفل في كل مرّة.
+  /// `moveScrollByRow(down, i - 1)` يُظهر الصفّ التالي لـ`i - 1`، أي [index]
+  /// نفسه، ولا يُحرّك شيئاً إن كان ظاهراً أصلاً.
+  static void revealRow(TrinaGridStateManager grid, int index) {
+    try {
+      if (index <= 0) {
+        grid.scroll.vertical?.jumpTo(0);
+      } else {
+        grid.moveScrollByRow(TrinaMoveDirection.down, index - 1);
+      }
+    } catch (_) {
+      // شبكةٌ لم تُرسَم صفوفها بعد (لا متحكّم تمرير مُلحَق) — التحديد يكفي.
+    }
+  }
+
   bool _focus(
     TrinaGridStateManager grid,
     String id,
@@ -138,6 +158,7 @@ class GridLineFocus {
     // فيأتي فتح التحرير بعده لا معه.
     if (startEditing) grid.setKeepFocus(true);
     grid.setCurrentCell(cell, index);
+    revealRow(grid, index);
     if (!startEditing) return true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {

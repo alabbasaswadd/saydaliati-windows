@@ -51,6 +51,13 @@ abstract final class Formatters {
         : '${value.day.toString().padLeft(2, '0')}/$my';
   }
 
+  /// تاريخ الصلاحية كاملاً دائماً — يوم/شهر/سنة (`31/05/2027`) حتى لآخر
+  /// الشهر. لفاتورة أول المدة: جردٌ يُقيَّد دفعةً دفعة، فيُرى فيه تاريخ كل
+  /// دفعةٍ كما خُزِّن بلا اختصار.
+  static String expiryFull(DateTime value) =>
+      '${value.day.toString().padLeft(2, '0')}/'
+      '${value.month.toString().padLeft(2, '0')}/${value.year}';
+
   /// رقمٌ مُعدٌّ **للتحرير** — بلا فواصل آلاف.
   ///
   /// [number] للعرض لا للكتابة: فاصلة الآلاف تجعل `1000` تُكتب `1,000`، وهي

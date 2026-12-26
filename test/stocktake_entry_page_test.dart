@@ -133,17 +133,17 @@ void main() {
 
       await _enter(tester, 2027, '05', '10');
       expect(find.text('لم يُجرَد شيء بعد'), findsNothing);
-      expect(find.widgetWithText(TextField, '05/2027'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '31/05/2027'), findsOneWidget);
       expect(find.widgetWithText(TextField, '10'), findsOneWidget);
 
       // الدفعة نفسها (صنف + وحدة + انتهاء) تُجمَع ولا تُكرَّر.
       await _enter(tester, 2027, '05', '5');
       expect(find.widgetWithText(TextField, '15'), findsOneWidget);
-      expect(find.widgetWithText(TextField, '05/2027'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '31/05/2027'), findsOneWidget);
 
       // انتهاءٌ آخر = دفعة مستقلّة.
       await _enter(tester, 2028, '11', '3');
-      expect(find.widgetWithText(TextField, '11/2028'), findsOneWidget);
+      expect(find.widgetWithText(TextField, '30/11/2028'), findsOneWidget);
       expect(find.widgetWithText(TextField, '15'), findsOneWidget);
 
       final prefs = await SharedPreferences.getInstance();

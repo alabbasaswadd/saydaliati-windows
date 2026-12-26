@@ -46,6 +46,7 @@ import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
+import 'package:saydaliati/shared/widgets/grids/grid_line_focus.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_number_field.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_toolbar_field.dart';
@@ -307,6 +308,9 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     // فتح التحرير بعده لا معه.
     if (startEditing) grid.setKeepFocus(true);
     grid.setCurrentCell(cell, index);
+    // الشبكة تُبنى من جديد مع كل سطرٍ يُضاف فتعود إلى أعلاها — يُمرَّر إلى
+    // السطر (انظر [GridLineFocus.revealRow]).
+    GridLineFocus.revealRow(grid, index);
     if (!startEditing) return true;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
