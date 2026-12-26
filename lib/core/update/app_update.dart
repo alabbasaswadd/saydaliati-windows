@@ -135,6 +135,17 @@ Future<String> downloadInstaller(
   if (info.installerUrl.isEmpty) {
     throw StateError('ملف الإصدار لا يحمل رابط المُثبِّت');
   }
+  // المُثبِّت يعمل بصلاحيات المدير على جهاز الصيدلية، فلا يُنزَّل إلا:
+  //  * عبر HTTPS — رابطٌ غير مشفَّر يُبدَّل ملفُّه في الطريق.
+  //  * ومعه بصمة SHA-256 — كان التحقّق يُتخطّى بصمتٍ إن خلا الملفُّ منها،
+  //    فبيانُ إصدارٍ ناقصٌ (أو معدَّل) كان يشغّل أيَّ ملف.
+  final uri = Uri.tryParse(info.installerUrl);
+  if (uri == null || uri.scheme != 'https') {
+    throw StateError('رابط المُثبِّت غير آمن (ليس HTTPS) — لم يُنزَّل');
+  }
+  if (!RegExp(r'^[0-9a-f]{64}$').hasMatch(info.sha256)) {
+    throw StateError('ملف الإصدار لا يحمل بصمة صالحة للمُثبِّت — لم يُنزَّل');
+  }
   final dir = await getTemporaryDirectory();
   final path =
       '${dir.path}${Platform.pathSeparator}saydaliati-setup-${info.versionCode}.exe';
@@ -145,12 +156,10 @@ Future<String> downloadInstaller(
     onReceiveProgress: onProgress,
     options: Options(receiveTimeout: const Duration(minutes: 10)),
   );
-  if (info.sha256.isNotEmpty) {
-    final digest = sha256.convert(await File(path).readAsBytes()).toString();
-    if (digest != info.sha256) {
-      await File(path).delete();
-      throw StateError('الملف المنزَّل لا يطابق بصمة الإصدار — لم يُشغَّل');
-    }
+  final digest = sha256.convert(await File(path).readAsBytes()).toString();
+  if (digest != info.sha256) {
+    await File(path).delete();
+    throw StateError('الملف المنزَّل لا يطابق بصمة الإصدار — لم يُشغَّل');
   }
   return path;
 }

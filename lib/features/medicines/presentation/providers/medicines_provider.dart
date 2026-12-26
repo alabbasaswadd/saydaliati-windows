@@ -123,7 +123,7 @@ class MedicineCatalog extends _$MedicineCatalog {
   List<Medicine> _sorted(List<Medicine> list) =>
       list..sort((a, b) => a.displayName.compareTo(b.displayName));
 
-  /// فرض جلب الكتالوغ كاملاً من الخادم الآن (لا يُرضى بالنسخة المحلية
+  /// فرض جلب الكاتلوغ كاملاً من الخادم الآن (لا يُرضى بالنسخة المحلية
   /// المخزَّنة كما يفعل [build] عادة) ثم كتابته محلياً — زرّ "تحديث" اليدوي
   /// ببوب أب اختيار الدواء، لحالات تغيّر فعلي بمكان آخر لم يصل بعد لهذا الجهاز.
   Future<List<Medicine>> forceRefresh() async {

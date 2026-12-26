@@ -172,9 +172,12 @@ class _ReportCardState extends State<ReportCard> {
                       ),
                     ),
                   ),
+                  // الشارةُ مرنةٌ كالعنوان: على بطاقةٍ ضيّقة (1366 بعمودين،
+                  // والتاريخ في الطرف) كانت بعرضها الثابت تفيض عن السطر.
+                  // الآن يتقاسمان المساحة، ويُقصّ نصّ الشارة عند الحاجة.
                   if (badge != null) ...[
                     const SizedBox(width: AppSpacing.sm),
-                    _Badge(badge: badge),
+                    Flexible(child: _Badge(badge: badge)),
                   ],
                 ],
               ),
@@ -431,6 +434,9 @@ class _Badge extends StatelessWidget {
       ),
       child: Text(
         badge.label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        softWrap: false,
         style: theme.textTheme.labelSmall?.copyWith(
           color: color,
           fontWeight: FontWeight.w600,

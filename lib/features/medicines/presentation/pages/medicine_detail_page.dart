@@ -13,6 +13,7 @@ import 'package:saydaliati/features/medicines/presentation/providers/medicines_p
 import 'package:saydaliati/features/reports/presentation/pages/medicine_report_page.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:trina_grid/trina_grid.dart';
 
@@ -192,7 +193,7 @@ class _AutoPriceSyncTileState extends ConsumerState<_AutoPriceSyncTile> {
     } catch (e) {
       if (mounted) {
         setState(() => _enabled = previous); // revert on failure
-        AppSnackbar.error(context, 'تعذّر حفظ الإعداد: $e');
+        AppSnackbar.error(context, failureWithContext('تعذّر حفظ الإعداد', e));
       }
     } finally {
       if (mounted) setState(() => _busy = false);

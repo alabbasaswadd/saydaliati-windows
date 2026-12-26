@@ -238,6 +238,8 @@ abstract final class AppStrings {
   static const String noData = 'لا توجد بيانات';
   static const String emptyDefault = 'لا توجد بيانات لعرضها';
   static const String errorDefault = 'حدث خطأ ما';
+  static const String fileAccessFailed =
+      'تعذّر الوصول إلى الملف — قد يكون مفتوحاً في برنامج آخر';
   static const String noInternet = 'لا يوجد اتصال بالإنترنت';
   static const String noInternetHint = 'تحقق من اتصالك ثم أعد المحاولة';
   static const String successDefault = 'تمت العملية بنجاح';
@@ -314,7 +316,7 @@ abstract final class AppStrings {
   static const String roleLabel = 'الدور';
   static const String permissionsLabel = 'الصلاحيات';
   static String permissionsEnabled(String count) => '$count مفعّلة';
-  static const String catalogOnlyModeTitle = 'وضع الكاتلوج فقط';
+  static const String catalogOnlyModeTitle = 'وضع الكاتلوغ فقط';
   static const String catalogOnlyModeBody =
       'المبيعات والمخزون غير مفعّلة في اشتراكك الحالي — البحث والأسعار والبدائل تعمل كالمعتاد.';
   static const String changeWarehouse = 'تغيير المستودع';
@@ -426,7 +428,7 @@ abstract final class AppStrings {
       'حدّد وحدة أساسية واحدة (معاملها = 1). تُحسب باقي الوحدات نسبةً إليها.';
   static const String selectOneBaseUnit = 'يجب تحديد وحدة أساسية واحدة';
   static const String purchaseCostLabel = 'تكلفة الشراء (للوحدة الأساسية)';
-  static const String editOnlineOnly = 'تعديل الكتالوج يتطلب اتصالاً بالإنترنت';
+  static const String editOnlineOnly = 'تعديل الكاتلوغ يتطلب اتصالاً بالإنترنت';
 
   // Stock / inventory
   static const String stockTitle = 'المخزون';
@@ -610,7 +612,7 @@ abstract final class AppStrings {
   static const String onbSalesText = 'من هنا تُنشئ فواتير البيع (نقطة البيع).';
   static const String onbProductsTitle = 'الأدوية';
   static const String onbProductsText =
-      'كتالوج الأدوية. سنبدأ بإضافة أول دواء — اضغط «الأدوية».';
+      'كاتلوغ الأدوية. سنبدأ بإضافة أول دواء — اضغط «الأدوية».';
   static const String onbReportsTitle = 'التقارير';
   static const String onbReportsText =
       'تقارير المبيعات والأرباح والمخزون، ومنها تدخل إلى المشتريات.';

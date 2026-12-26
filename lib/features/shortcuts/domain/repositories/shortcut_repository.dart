@@ -3,7 +3,7 @@ import 'package:saydaliati/features/shortcuts/domain/entities/shortcut_binding.d
 
 /// مصدر حالة الاختصارات الفعّالة.
 ///
-/// الكتالوغ والافتراضيات تعيش في الواجهة ([ShortcutAction])؛ الخادم يخزّن
+/// الكاتلوغ والافتراضيات تعيش في الواجهة ([ShortcutAction])؛ الخادم يخزّن
 /// التخصيصات فقط. المستودع هو من يدمج الاثنين فيعيد دوماً قائمة كاملة بكل
 /// الإجراءات — فلا تحتاج الشاشات أن تعرف أيّها مخصَّص وأيّها افتراضي.
 abstract interface class ShortcutRepository {

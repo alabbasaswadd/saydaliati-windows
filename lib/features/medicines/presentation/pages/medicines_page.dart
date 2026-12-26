@@ -310,7 +310,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
 
   Widget _medicinesGrid(List<Medicine> items) {
     final byId = {for (final m in items) m.id: m};
-    // وضع «الكاتلوج فقط»: لا عمودَي كمية/صلاحية ولا نداء مخزونٍ يرفضه
+    // وضع «الكاتلوغ فقط»: لا عمودَي كمية/صلاحية ولا نداء مخزونٍ يرفضه
     // الخادم بـ 403 — وإلا عُرض «نفد» على كل دواءٍ وهو ادّعاءٌ لا معلومة.
     final stockOn = ref.watch(stockFeatureEnabledProvider);
     final stocks = stockOn ? ref.watch(stockListProvider).value : null;

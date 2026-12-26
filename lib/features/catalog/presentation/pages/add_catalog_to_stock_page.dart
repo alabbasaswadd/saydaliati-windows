@@ -18,6 +18,7 @@ import 'package:saydaliati/features/suppliers/domain/entities/supplier.dart';
 import 'package:saydaliati/features/suppliers/supplier_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:trina_grid/trina_grid.dart';
 
@@ -162,7 +163,7 @@ class _AddCatalogToStockPageState extends ConsumerState<AddCatalogToStockPage> {
       Navigator.of(context).pop(true);
     } catch (e) {
       if (!mounted) return;
-      AppSnackbar.error(context, 'تعذّرت الإضافة: $e');
+      AppSnackbar.error(context, failureWithContext('تعذّرت الإضافة', e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

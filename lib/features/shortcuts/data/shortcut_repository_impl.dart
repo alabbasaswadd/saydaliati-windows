@@ -65,7 +65,7 @@ class ShortcutRepositoryImpl implements ShortcutRepository {
     }
   }
 
-  // ─── الدمج: الكتالوغ كاملاً، والمخزَّن يَجُبّ الافتراضي ───────────────────
+  // ─── الدمج: الكاتلوغ كاملاً، والمخزَّن يَجُبّ الافتراضي ───────────────────
 
   List<ShortcutBinding> _merge(List<Map<String, dynamic>> stored) {
     final byAction = <String, Map<String, dynamic>>{

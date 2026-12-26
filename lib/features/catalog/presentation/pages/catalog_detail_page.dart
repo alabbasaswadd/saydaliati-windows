@@ -8,6 +8,7 @@ import 'package:saydaliati/features/catalog/presentation/medicine_share.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/adaptive_modal.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
 
@@ -62,7 +63,7 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
         await shareMedicineAsPdf(item, alts);
       }
     } catch (e) {
-      if (mounted) AppSnackbar.error(context, 'تعذّرت المشاركة: $e');
+      if (mounted) AppSnackbar.error(context, failureWithContext('تعذّرت المشاركة', e));
     }
   }
 

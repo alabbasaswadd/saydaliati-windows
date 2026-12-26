@@ -164,7 +164,7 @@ class _BalanceSheetBody extends StatelessWidget {
           _BsSection(
             number: 'I',
             label: 'الأصول',
-            subtitle: 'Assets',
+            subtitle: 'ما تملكه الصيدلية',
             nodes: assetRoots,
             level: level,
             total: totalAssets,
@@ -177,7 +177,7 @@ class _BalanceSheetBody extends StatelessWidget {
           _BsSection(
             number: 'II',
             label: 'الالتزامات',
-            subtitle: 'Liabilities',
+            subtitle: 'ما على الصيدلية للغير',
             nodes: liabRoots,
             level: level,
             total: totalLiab,
@@ -190,7 +190,7 @@ class _BalanceSheetBody extends StatelessWidget {
           _BsSection(
             number: 'III',
             label: 'حقوق الملكية',
-            subtitle: 'Equity',
+            subtitle: 'حصّة المالك في الصيدلية',
             nodes: equityRoots,
             level: level,
             total: totalEquity,

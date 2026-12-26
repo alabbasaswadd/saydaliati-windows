@@ -22,7 +22,7 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
-/// لوحة الكتالوج — بحث، ترتيبٌ بالكمية، وشبكة كروت.
+/// لوحة الكاتلوغ — بحث، ترتيبٌ بالكمية، وشبكة كروت.
 ///
 /// البحث فوق الشبكة لا في شريط الأدوات: هو العمل نفسه لا إعدادَ عملٍ، وموضعه
 /// فوق ما يُصفّيه يجعل أثر الكتابة مرئياً في المكان الذي تنظر إليه العين.
@@ -52,7 +52,7 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
 
   /// معرّف الدواء ← كميّته على **الفاتورة المفتوحة الآن**.
   ///
-  /// بها تُرسَم حالة «مُختار» على الكرت. تأتي من اللسان النشط لا من الكتالوج:
+  /// بها تُرسَم حالة «مُختار» على الكرت. تأتي من اللسان النشط لا من الكاتلوغ:
   /// الرفّ واحدٌ والفواتير عدّة، فما هو «مُختار» يتبدّل بتبديل اللسان.
   final Map<String, double> onInvoice;
 
@@ -76,14 +76,14 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   bool _descending = true;
 
   /// نافذةُ تجميع الكتابة: الحرفُ لا يُصفّي وحدَه بل مع ما يليه — كتابةُ
-  /// «باراسيتامول» كانت 12 تصفيةً وفرزاً كاملاً للكتالوج (أ7).
+  /// «باراسيتامول» كانت 12 تصفيةً وفرزاً كاملاً للكاتلوغ (أ7).
   static const Duration _debounceWindow = Duration(milliseconds: 180);
   Timer? _searchDebounce;
 
   // ── مذكّراتُ المسار الساخن (أ7): البناء يتكرّر مع كل حرفٍ وكل تعديل
   // كمية وكل نقرة إضافة، وكانت التصفيةُ (toLowerCase لأربعة حقول × كل
   // دواء) والفرزُ الكامل يُعادان في كلٍّ منها. المفاتيحُ تُبنى مرةً لكل
-  // نسخة كتالوج، والنتيجةُ تُعاد بعينها ما لم يتغيّر مُدخلٌ من مدخلاتها.
+  // نسخة كاتلوغ، والنتيجةُ تُعاد بعينها ما لم يتغيّر مُدخلٌ من مدخلاتها.
   List<Medicine>? _keysSource;
   List<String>? _searchKeys;
   List<Stock>? _availSource;
@@ -102,7 +102,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     final pos = context.pos;
     final catalog = ref.watch(medicineCatalogProvider);
     final available = _availabilityByMedicine();
-    // تصفيةٌ واحدة لعدّاد النتائج وللشبكة معاً: الكتالوج يبلغ آلاف الأصناف،
+    // تصفيةٌ واحدة لعدّاد النتائج وللشبكة معاً: الكاتلوغ يبلغ آلاف الأصناف،
     // ومسحُه مرّتين في كل ضغطة حرفٍ يُحَسّ في سرعة الكتابة.
     final items = catalog.value;
     final filtered = items == null ? null : _filter(items, available);
@@ -119,38 +119,50 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
               AppSpacing.lg,
               AppSpacing.sm,
             ),
-            child: Row(
-              children: [
-                Expanded(
-                  // الحقل يأخذ مظهرَ الشاشة لا مظهرَ النماذج: أبيضُ على
-                  // أرضيةٍ رمادية بحدٍّ يخضرّ عند التركيز. والتجاوز بالثيم
-                  // لا بودجةٍ جديدة — فمنطق البحث والمسح يبقى في مكانٍ واحد
-                  // تشترك فيه الشاشات كلّها.
-                  child: Theme(
-                    data: Theme.of(context)
-                        .copyWith(inputDecorationTheme: pos.searchFieldTheme),
-                    child: AppSearchField(
-                      hint: 'ابحث باسم الدواء أو الباركود…',
-                      autofocus: true,
-                      onChanged: _onQueryChanged,
+            // لوحةٌ ضيّقة (نافذة 1024 بقائمةٍ جانبية موسَّعة وفاتورةٍ بأسطر)
+            // كانت تفيض: العدّادُ وزرُّ الترتيب بعرضهما الثابت لا يتّسعان
+            // بجانب الحقل. فيها يصير الترتيبُ سهماً ويُخفى العدّاد، ويبقى
+            // للبحث — أهمِّ ما في اللوحة — عرضٌ يُكتب فيه.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final narrow = constraints.maxWidth < 420;
+                return Row(
+                  children: [
+                    Expanded(
+                      // الحقل يأخذ مظهرَ الشاشة لا مظهرَ النماذج: أبيضُ على
+                      // أرضيةٍ رمادية بحدٍّ يخضرّ عند التركيز. والتجاوز بالثيم
+                      // لا بودجةٍ جديدة — فمنطق البحث والمسح يبقى في مكانٍ واحد
+                      // تشترك فيه الشاشات كلّها.
+                      child: Theme(
+                        data: Theme.of(
+                          context,
+                        ).copyWith(inputDecorationTheme: pos.searchFieldTheme),
+                        child: AppSearchField(
+                          hint: 'ابحث باسم الدواء أو الباركود…',
+                          autofocus: true,
+                          onChanged: _onQueryChanged,
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-                // الترتيب بجانب العدّاد: كلاهما يصف الشبكةَ لا يُغيّر عملاً
-                // آخر، وصفٌّ واحد يجمعهما يُبقي ارتفاع الشبكة كما هو.
-                AppSpacing.hMd,
-                _SortToggle(
-                  descending: _descending,
-                  onToggle: () => setState(() => _descending = !_descending),
-                ),
-                // عدّاد النتائج بجانب الحقل لا تحته: العرض متوفّر في لوحة
-                // الكتالوج والارتفاع ليس كذلك، وسطرٌ كامل لرقمٍ واحد كان
-                // يأكل صفّ كروتٍ من الشبكة.
-                if (filtered != null) ...[
-                  AppSpacing.hMd,
-                  _ResultCount(count: filtered.length),
-                ],
-              ],
+                    // الترتيب بجانب العدّاد: كلاهما يصف الشبكةَ لا يُغيّر عملاً
+                    // آخر، وصفٌّ واحد يجمعهما يُبقي ارتفاع الشبكة كما هو.
+                    AppSpacing.hMd,
+                    _SortToggle(
+                      descending: _descending,
+                      compact: narrow,
+                      onToggle: () =>
+                          setState(() => _descending = !_descending),
+                    ),
+                    // عدّاد النتائج بجانب الحقل لا تحته: العرض متوفّر في لوحة
+                    // الكاتلوغ والارتفاع ليس كذلك، وسطرٌ كامل لرقمٍ واحد كان
+                    // يأكل صفّ كروتٍ من الشبكة.
+                    if (filtered != null && !narrow) ...[
+                      AppSpacing.hMd,
+                      _ResultCount(count: filtered.length),
+                    ],
+                  ],
+                );
+              },
             ),
           ),
           Expanded(
@@ -229,7 +241,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   /// سبب يراه الناظر.
   List<Medicine> _filter(List<Medicine> items, Map<String, double> available) {
     // النتيجةُ بعينها ما لم يتغيّر مُدخل: نقرةُ إضافةٍ تعيد بناء اللوحة
-    // والكتالوجُ والكمياتُ والبحثُ على حالها — فلا تصفيةَ ولا فرز.
+    // والكاتلوغُ والكمياتُ والبحثُ على حالها — فلا تصفيةَ ولا فرز.
     final key = Object.hash(
       identityHashCode(items),
       identityHashCode(available),
@@ -239,7 +251,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     final cached = _resultCache;
     if (cached != null && _resultKey == key) return cached;
 
-    // مفاتيحُ بحثٍ مُسبقة — تُبنى مرةً لكل نسخة كتالوج لا مرةً لكل حرف.
+    // مفاتيحُ بحثٍ مُسبقة — تُبنى مرةً لكل نسخة كاتلوغ لا مرةً لكل حرف.
     if (!identical(items, _keysSource)) {
       _keysSource = items;
       _searchKeys = [
@@ -457,10 +469,17 @@ class _ResultCount extends StatelessWidget {
 /// صاعدٌ أو نازل يحتاج أن يُخمَّن مرجعُه — أهو ترتيب القائمة أم زرّ يرفع
 /// شيئاً. والسهم باقٍ إلى جانب النصّ لأنّه يُقرأ أسرع بعد المرّة الأولى.
 class _SortToggle extends StatefulWidget {
-  const _SortToggle({required this.descending, required this.onToggle});
+  const _SortToggle({
+    required this.descending,
+    required this.onToggle,
+    this.compact = false,
+  });
 
   final bool descending;
   final VoidCallback onToggle;
+
+  /// السهم وحده بلا نصّ — للوحةٍ ضيّقة؛ التلميحُ يبقى يقول الاتجاه.
+  final bool compact;
 
   @override
   State<_SortToggle> createState() => _SortToggleState();
@@ -501,12 +520,14 @@ class _SortToggleState extends State<_SortToggle> {
                   size: AppSizes.iconXs,
                   color: _hovered ? pos.primaryDeep : pos.textMuted,
                 ),
-                AppSpacing.gapSm,
-                Text(
-                  down ? 'الأكثر كمية' : 'الأقلّ كمية',
-                  maxLines: 1,
-                  style: pos.chipLabel(selected: false, hovered: _hovered),
-                ),
+                if (!widget.compact) ...[
+                  AppSpacing.gapSm,
+                  Text(
+                    down ? 'الأكثر كمية' : 'الأقلّ كمية',
+                    maxLines: 1,
+                    style: pos.chipLabel(selected: false, hovered: _hovered),
+                  ),
+                ],
               ],
             ),
           ),

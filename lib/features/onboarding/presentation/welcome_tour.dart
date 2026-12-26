@@ -99,7 +99,7 @@ const _features = <_Feature>[
   _Feature(
     Icons.inventory_2_outlined,
     'مخزون وصلاحيات',
-    'كتالوغ دوائي جاهز، كميات ودفعات، وتنبيه ما قارب على الانتهاء.',
+    'كاتلوغ دوائي جاهز، كميات ودفعات، وتنبيه ما قارب على الانتهاء.',
   ),
   _Feature(
     Icons.receipt_long_outlined,
@@ -204,7 +204,7 @@ class _FeatureRow extends StatelessWidget {
 class _ShortcutsDialog extends StatelessWidget {
   const _ShortcutsDialog();
 
-  /// أمثلة حيّة من الكتالوغ نفسه — فلا تتناقض مع الاختصارات الفعلية إن تغيّرت.
+  /// أمثلة حيّة من الكاتلوغ نفسه — فلا تتناقض مع الاختصارات الفعلية إن تغيّرت.
   static const _samples = <(ShortcutAction, String)>[
     (ShortcutAction.invoiceAddItem, 'يفتح منتقي الدواء مباشرة'),
     (ShortcutAction.invoiceSave, 'يحفظ الفاتورة المفتوحة'),

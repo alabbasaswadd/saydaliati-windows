@@ -44,6 +44,10 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _email = TextEditingController();
   final _userName = TextEditingController();
   final _password = TextEditingController();
+
+  /// تأكيد كلمة المرور: كلمةٌ مخفيّة تُكتب مرةً واحدة، وخطأٌ إملائيٌّ واحد
+  /// فيها عند إنشاء الحساب يقفل صاحبَ الصيدلية خارج حسابه من أول يوم.
+  final _confirmPassword = TextEditingController();
   final _city = TextEditingController();
   final _address = TextEditingController();
   final _usdRate = TextEditingController();
@@ -59,6 +63,7 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     _email.dispose();
     _userName.dispose();
     _password.dispose();
+    _confirmPassword.dispose();
     _city.dispose();
     _address.dispose();
     _usdRate.dispose();
@@ -214,8 +219,22 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
                   onPressed: () => setState(() => _obscure = !_obscure),
                 ),
               ),
+              textInputAction: TextInputAction.next,
               validator: (v) =>
-                  (v == null || v.length < 6) ? 'كلمة المرور ٦ أحرف على الأقل' : null,
+                  (v == null || v.length < 6) ? 'كلمة المرور 6 أحرف على الأقل' : null,
+            ),
+            const SizedBox(height: AppSpacing.md),
+            TextFormField(
+              controller: _confirmPassword,
+              obscureText: _obscure,
+              textInputAction: TextInputAction.done,
+              decoration: const InputDecoration(
+                labelText: 'تأكيد كلمة المرور',
+                prefixIcon: Icon(Icons.lock_reset_outlined),
+              ),
+              validator: (v) => (v ?? '') != _password.text
+                  ? 'كلمتا المرور غير متطابقتين'
+                  : null,
               onFieldSubmitted: (_) => _submit(),
             ),
             const SizedBox(height: AppSpacing.lg),

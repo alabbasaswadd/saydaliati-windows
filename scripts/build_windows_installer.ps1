@@ -114,6 +114,58 @@ function Assert-MicrosoftSigned([string]$path) {
     Write-Host "    signature: Valid, Microsoft Corporation"
 }
 
+# ---------------------------------------------------------------------------
+#  Authenticode code signing (saydaliati.exe + Setup.exe)
+#
+#  Unsigned, Windows shows "Unknown publisher" / SmartScreen on every install
+#  and every auto-update, and nothing proves the installer came from us.
+#  A certificate is bought from a CA (OV or EV code-signing); point the script
+#  at it with ONE of:
+#    SAYDALIATI_SIGN_PFX      = path to the .pfx   (+ SAYDALIATI_SIGN_PASSWORD)
+#    SAYDALIATI_SIGN_THUMBPRINT = SHA1 thumbprint of a cert in the user store
+#  Optional: SAYDALIATI_SIGN_TIMESTAMP (default DigiCert RFC-3161 server).
+#  Without them the build still succeeds, with a loud warning.
+# ---------------------------------------------------------------------------
+$signPfx = $env:SAYDALIATI_SIGN_PFX
+$signThumb = $env:SAYDALIATI_SIGN_THUMBPRINT
+$signTimestamp = if ($env:SAYDALIATI_SIGN_TIMESTAMP) { $env:SAYDALIATI_SIGN_TIMESTAMP } else { 'http://timestamp.digicert.com' }
+$canSign = [bool]($signPfx -or $signThumb)
+
+function Find-SignTool {
+    $cmd = Get-Command signtool.exe -ErrorAction SilentlyContinue
+    if ($cmd) { return $cmd.Source }
+    $kits = "${env:ProgramFiles(x86)}\Windows Kits\10\bin"
+    if (Test-Path $kits) {
+        $found = Get-ChildItem $kits -Recurse -Filter signtool.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -match '\\x64\\' } |
+            Sort-Object FullName -Descending | Select-Object -First 1
+        if ($found) { return $found.FullName }
+    }
+    return $null
+}
+
+function Invoke-CodeSign([string]$path) {
+    if (-not $canSign) {
+        Write-Warning "NOT SIGNED: $path - set SAYDALIATI_SIGN_PFX or SAYDALIATI_SIGN_THUMBPRINT. Users will see 'Unknown publisher'."
+        return
+    }
+    $signtool = Find-SignTool
+    if (-not $signtool) { throw "signtool.exe not found - install the Windows 10/11 SDK (Signing Tools)." }
+    $signArgs = @('sign', '/fd', 'SHA256', '/tr', $signTimestamp, '/td', 'SHA256')
+    if ($signPfx) {
+        $signArgs += @('/f', $signPfx)
+        if ($env:SAYDALIATI_SIGN_PASSWORD) { $signArgs += @('/p', $env:SAYDALIATI_SIGN_PASSWORD) }
+    }
+    else {
+        $signArgs += @('/sha1', $signThumb)
+    }
+    & $signtool @signArgs $path
+    if ($LASTEXITCODE -ne 0) { throw "signtool failed for $path (exit $LASTEXITCODE)" }
+    $sig = Get-AuthenticodeSignature -FilePath $path
+    if ($sig.Status -ne 'Valid') { throw "Signature not valid after signing $path ($($sig.Status))" }
+    Write-Host "    signed: $path  [$($sig.SignerCertificate.Subject)]"
+}
+
 Write-Host "==> Visual C++ redistributable"
 if (-not (Test-Path $redistDir)) { New-Item -ItemType Directory -Force $redistDir | Out-Null }
 
@@ -161,6 +213,11 @@ if (-not (Test-Path (Join-Path $releaseDir 'saydaliati.exe'))) {
     throw "Release build not found at $releaseDir - did `flutter build windows` succeed?"
 }
 
+# The app exe is signed BEFORE Inno packs it, so the installed file carries
+# the signature too (not only the installer wrapper).
+Write-Host "==> Code signing: saydaliati.exe"
+Invoke-CodeSign (Join-Path $releaseDir 'saydaliati.exe')
+
 # Locate ISCC.exe (Inno Setup compiler) - machine-wide or per-user install.
 $iscc = $null
 foreach ($p in @(
@@ -191,6 +248,10 @@ if ($LASTEXITCODE -ne 0) { throw "Inno Setup failed with exit code $LASTEXITCODE
 
 $setupName = if ($Dev) { 'Setup-dev.exe' } else { 'Setup.exe' }
 $setup = Join-Path $root "dist\$setupName"
+
+# Signed BEFORE hashing: latest.json's sha256 must describe the final bytes.
+Write-Host "==> Code signing: $setupName"
+Invoke-CodeSign $setup
 Write-Host ""
 Write-Host "==> Done. Installer at: $setup"
 Get-Item $setup | Format-List Name, Length, LastWriteTime

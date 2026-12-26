@@ -267,7 +267,7 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
                       // is the natural "start" position for the navigation panel.
                       children: [
                         // نقطة البيع — واجهة الإقلاع — تعمل بملء الشاشة:
-                        // عمودُ تنقّلٍ دائم بجانبها يقتطع من عرض الكتالوج
+                        // عمودُ تنقّلٍ دائم بجانبها يقتطع من عرض الكاتلوغ
                         // طوال اليوم بلا مقابل. وزرّ «☰» في شريط أدواتها
                         // يستدعيه عند الحاجة فلا يُحبَس فاتحُ التطبيق في
                         // شاشةٍ بلا مخرج.

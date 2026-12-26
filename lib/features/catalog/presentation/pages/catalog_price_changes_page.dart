@@ -13,6 +13,7 @@ import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_pa
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
@@ -163,7 +164,7 @@ class _CatalogPriceChangesPageState
       }
       await shareCatalogPriceChangesPdf(all, periodLabel: _period.label);
     } catch (e) {
-      if (mounted) AppSnackbar.error(context, 'تعذّر إنشاء الملف: $e');
+      if (mounted) AppSnackbar.error(context, failureWithContext('تعذّر إنشاء الملف', e));
     } finally {
       if (mounted) setState(() => _exporting = false);
     }

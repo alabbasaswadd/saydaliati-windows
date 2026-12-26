@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
@@ -203,6 +205,16 @@ class ShortagesPage extends ConsumerStatefulWidget {
 }
 
 class _ShortagesPageState extends ConsumerState<ShortagesPage> {
+  /// صلاحية إخراج الأصناف من الدفتر («تمّ» و«تمّ الكل»).
+  ///
+  /// التدوينُ والتعديل لكل مَن على الصندوق عمداً — مَن يلاحظ النقص يدوّنه.
+  /// أمّا الحذف فيعني «وصلت البضاعة»، وقرارُه لمن يستلم الطلبيات: صلاحيةُ
+  /// إنشاء فاتورة مشتريات. والخادم يفرض الشرطَ نفسه على `DELETE`.
+  static const _clearPermission = PermissionCodes.purchasesCreate;
+
+  /// يُحدَّث في كل `build` — تقرؤه خلايا الغريد عند رسمها.
+  bool _canClear = false;
+
   static const _fId = 'id';
   static const _fName = 'name';
   static const _fQty = 'qty';
@@ -314,7 +326,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
     } catch (e) {
       // نصُّ العلّة بعينه: «حدث خطأ ما» العامّة تُعمي عن سببٍ قابلٍ للإصلاح
       // (مجلدُ تنزيلاتٍ محجوب، عارضُ PDF غائب...).
-      if (mounted) AppSnackbar.error(context, 'تعذّر التصدير: $e');
+      if (mounted) AppSnackbar.error(context, failureWithContext('تعذّر التصدير', e));
     }
   }
 
@@ -322,6 +334,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
   Widget build(BuildContext context) {
     final async = ref.watch(shortagesProvider);
     final items = async.value ?? const <Shortage>[];
+    _canClear = ref.hasPermission(_clearPermission);
 
     return Scaffold(
       appBar: AppBar(
@@ -332,10 +345,16 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
             icon: const Icon(Icons.playlist_add_outlined),
             onPressed: () => showAddShortageDialog(context, ref),
           ),
+          // ظاهرٌ معطَّلٌ لا مخفيّ لمن لا يملك الصلاحية: التلميحُ يقول لماذا
+          // — زرٌّ يختفي يُفهَم عطلاً.
           IconButton(
-            tooltip: 'تمّ الكل — تأمّنت القائمة كلها',
+            tooltip: _canClear
+                ? 'تمّ الكل — تأمّنت القائمة كلها'
+                : 'تفريغ الدفتر يتطلب صلاحية إنشاء المشتريات',
             icon: const Icon(Icons.done_all),
-            onPressed: items.isEmpty ? null : () => _doneAll(items),
+            onPressed: items.isEmpty || !_canClear
+                ? null
+                : () => _doneAll(items),
           ),
           IconButton(
             tooltip: 'تصدير PDF للمورّد',
@@ -419,13 +438,14 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
               tooltip: 'تعديل',
               onPressed: () => _edit(s),
             ),
-            IconButton(
-              icon: const Icon(Icons.check_circle_outline, size: 16),
-              visualDensity: VisualDensity.compact,
-              tooltip: 'تأمّن — حذف من القائمة',
-              color: Theme.of(context).colorScheme.error,
-              onPressed: () => _delete(s),
-            ),
+            if (_canClear)
+              IconButton(
+                icon: const Icon(Icons.check_circle_outline, size: 16),
+                visualDensity: VisualDensity.compact,
+                tooltip: 'تأمّن — حذف من القائمة',
+                color: Theme.of(context).colorScheme.error,
+                onPressed: () => _delete(s),
+              ),
           ],
         );
       },

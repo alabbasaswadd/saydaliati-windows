@@ -39,7 +39,7 @@ class _NavItem {
   /// permission code (see [CurrentUserPermissions]).
   final String? requiredPermission;
 
-  /// عنصرٌ مالي/مخزوني يُخفى في وضع «الكاتلوج فقط» (stockEnabled == false)
+  /// عنصرٌ مالي/مخزوني يُخفى في وضع «الكاتلوغ فقط» (stockEnabled == false)
   /// — الخادم يرفض وجهتَه بـ 403 أصلاً، فالإبقاء عليه إبقاءٌ على شاشة أخطاء.
   final bool stockOnly;
 }
@@ -191,7 +191,7 @@ const _mainSections = <_NavSection>[
     ),
     _NavItem(
       index: 2,
-      label: 'الكتالوغ',
+      label: 'الكاتلوغ',
       requiredPermission: PermissionCodes.medicinesView,
       icon: Icons.menu_book_outlined,
       selectedIcon: Icons.menu_book,
@@ -350,15 +350,10 @@ const _mainSections = <_NavSection>[
       selectedIcon: Icons.account_balance,
       route: AppRoutes.balanceSheetReport,
     ),
-    _NavItem(
-      index: 31,
-      label: 'تقرير AI',
-      stockOnly: true,
-      requiredPermission: PermissionCodes.reportsView,
-      icon: Icons.smart_toy_outlined,
-      selectedIcon: Icons.smart_toy,
-      route: AppRoutes.aiReport,
-    ),
+    // «تقرير AI» (الفرع 31) مخفيٌّ من القائمة حتى يكتمل: صفحته الحالية
+    // تعرض تحليلاً شكلياً من خمس خطوات ثم «قريباً»، فيُفهم عطلاً أو
+    // تضليلاً. مسارُه وفرعُه باقيان في الموجّه (أرقامُ الفروع متسلسلة) —
+    // إعادته سطرُ `_NavItem(index: 31, route: AppRoutes.aiReport, …)` هنا.
   ]),
   // الحسابات والسندات والمصاريف: كلها قيود/تدفقات مالية — مسارات متداخلة
   // داخل فرعين (index 15 للمصاريف، 16 للحسابات) — نفس أسلوب المرتجعات/التقارير.
@@ -440,9 +435,19 @@ const _mainSections = <_NavSection>[
 
 // عناصر النظام السفلية — قسمان منفصلان بحدّ بينهما: البقية أولاً، ثم مفتاح
 // وضع الاتصال وحده في القسم الأخير (الإشعارات انتقلت لشريط العنوان العلوي).
-// الشروحات والحساب الشخصي والاختصارات انتقلت إلى داخل الإعدادات — قائمة
-// جانبية أقصر وأوضح بدل أربعة عناصر سفلية متفرّقة.
+// الشروحات والاختصارات انتقلت إلى داخل الإعدادات — قائمة جانبية أقصر.
+//
+// **الحساب الشخصي هنا لا داخل الإعدادات وحدها، وبلا شرط صلاحية.** فيه وحده
+// تسجيل الخروج، والإعدادات تتطلّب `settingsManage`: فكان الكاشير بلا هذه
+// الصلاحية لا يصل إلى حسابه أصلاً، ولا يستطيع تسجيل الخروج على جهاز
+// الصيدلية المشترك ولا تسليم الصندوق لزميله.
 const _bottomItems = <_NavItem>[
+  _NavItem(
+    index: 20,
+    label: 'الحساب الشخصي',
+    icon: Icons.account_circle_outlined,
+    selectedIcon: Icons.account_circle,
+  ),
   _NavItem(
     index: 19,
     label: 'الإعدادات',
@@ -579,7 +584,7 @@ class _DesktopSidebarState extends ConsumerState<DesktopSidebar> {
                     children: [
                       // الرئيسية بلا بوابة صلاحيات عمداً: هي مهبطُ الراوتر
                       // عند منع مسارٍ ما — لكنها داشبورد مالي، فوضع
-                      // «الكاتلوج فقط» يحجبها والمهبطُ حينها «الأدوية».
+                      // «الكاتلوغ فقط» يحجبها والمهبطُ حينها «الأدوية».
                       if (stockOn)
                         _NavItemTile(
                           item: _homeItem,

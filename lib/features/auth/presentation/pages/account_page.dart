@@ -671,7 +671,7 @@ class _StatusDot extends StatelessWidget {
   );
 }
 
-/// لافتة وضع «الكاتلوج فقط»: معلومة عن الاشتراك بنبرة info — ليست خطأً ولا
+/// لافتة وضع «الكاتلوغ فقط»: معلومة عن الاشتراك بنبرة info — ليست خطأً ولا
 /// تحذيراً، فالتطبيق يعمل كما بيع — ولا عنصر تفاعلي فيها.
 class _CatalogOnlyBanner extends StatelessWidget {
   const _CatalogOnlyBanner();

@@ -1,4 +1,4 @@
-/// عنصر من كتالوج الصلاحيات الثابت على مستوى النظام (`GET /Permissions`).
+/// عنصر من كاتلوغ الصلاحيات الثابت على مستوى النظام (`GET /Permissions`).
 class PermissionItem {
   const PermissionItem({
     required this.id,

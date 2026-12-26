@@ -29,6 +29,10 @@ class InvoiceTotalBadge extends StatelessWidget {
     final sameCurrency =
         selected != null && base != null && selected!.id == base!.id;
     final hasEquivalent = base != null && !sameCurrency;
+    // لونُ النصّ من الثيم لا أسودَ ثابتاً: الخلفيةُ هنا شبهُ شفافة فوق
+    // السطح، والأسودُ عليها في الوضع الداكن كان يُخفي الإجمالي — أهمَّ رقمٍ
+    // في شاشتَي البيع والشراء.
+    final onSurface = theme.colorScheme.onSurface;
 
     return Container(
       constraints: const BoxConstraints(minHeight: 56),
@@ -52,11 +56,11 @@ class InvoiceTotalBadge extends StatelessWidget {
             children: [
               Text(AppStrings.total,
                   style: theme.textTheme.labelSmall
-                      ?.copyWith(color: Colors.black)),
+                      ?.copyWith(color: onSurface)),
               Text(
                 Formatters.money(total, code),
                 style: theme.textTheme.titleLarge
-                    ?.copyWith(fontWeight: FontWeight.bold, color: Colors.black, height: 1.1),
+                    ?.copyWith(fontWeight: FontWeight.bold, color: onSurface, height: 1.1),
               ),
             ],
           ),
@@ -68,7 +72,7 @@ class InvoiceTotalBadge extends StatelessWidget {
             Text(
               '≈ ${Formatters.money(convertToBase(total, base, selected), base!.code)}',
               style: theme.textTheme.bodyMedium
-                  ?.copyWith(color: Colors.black, fontWeight: FontWeight.w600),
+                  ?.copyWith(color: onSurface, fontWeight: FontWeight.w600),
             ),
           ],
         ],

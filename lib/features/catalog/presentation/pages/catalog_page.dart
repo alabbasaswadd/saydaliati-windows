@@ -17,6 +17,7 @@ import 'package:saydaliati/features/medicines/presentation/providers/medicines_p
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
@@ -106,7 +107,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
 
   @override
   Widget build(BuildContext context) {
-    // شركات الكتالوغ انتقلت إلى شاشة «الشركات المصنعة» (تبويب شركات الكتالوغ).
+    // شركات الكاتلوغ انتقلت إلى شاشة «الشركات المصنعة» (تبويب شركات الكاتلوغ).
     return BarcodeScannerListener(
       onScan: _handleScan,
       child: Scaffold(
@@ -188,9 +189,9 @@ class _SearchTab extends ConsumerWidget {
   }
 }
 
-/// «١١٠ مضاف من أصل ٢٢٬٥٠٠» — كم من الكتالوغ العام صار عندي بأدويتي، مطابقةً
+/// «١١٠ مضاف من أصل ٢٢٬٥٠٠» — كم من الكاتلوغ العام صار عندي بأدويتي، مطابقةً
 /// بالباركود مع النسخة المحلية الكاملة. لا تظهر إن لم تُزامَن النسخة المحلية
-/// بعد (لا معنى لنسبة من كتالوغ فارغ).
+/// بعد (لا معنى لنسبة من كاتلوغ فارغ).
 class _AddedProgressBar extends ConsumerWidget {
   const _AddedProgressBar();
 
@@ -294,7 +295,7 @@ class _BrowseAllListState extends ConsumerState<_BrowseAllList> {
   }
 }
 
-/// قالب غريد الكتالوغ — جاهز لإعادة الاستخدام في أي شاشة تعرض أدوية الكتالوغ:
+/// قالب غريد الكاتلوغ — جاهز لإعادة الاستخدام في أي شاشة تعرض أدوية الكاتلوغ:
 /// أعمدة بفلترة «يحتوي»، إظهار/إخفاء أعمدة، نقرة مزدوجة للتفاصيل، وعمود
 /// إجراءات (تفاصيل / إضافة للمخزون).
 class CatalogGrid extends ConsumerStatefulWidget {
@@ -436,7 +437,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
           'أُضيف «${item.displayName}» إلى أدويتك بلا مخزون — زوّده بكمية من «استلام مخزون» حين تصل');
     } catch (e) {
       if (!mounted) return;
-      AppSnackbar.error(context, 'تعذّرت الإضافة: $e');
+      AppSnackbar.error(context, failureWithContext('تعذّرت الإضافة', e));
     } finally {
       if (mounted) setState(() => _quickAdding.remove(item.id));
     }
@@ -664,7 +665,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   }
 }
 
-/// شركات الكتالوغ العام: بحث عن شركة ← قائمة شركات بعدد أدويتها ← أدوية
+/// شركات الكاتلوغ العام: بحث عن شركة ← قائمة شركات بعدد أدويتها ← أدوية
 /// الشركة كغريد. تُعرض كتبويب داخل شاشة «الشركات المصنعة».
 class CatalogCompaniesTab extends ConsumerStatefulWidget {
   const CatalogCompaniesTab({super.key});

@@ -90,7 +90,7 @@ class ManufacturersPage extends ConsumerWidget {
             ),
           ],
           bottom: const TabBar(
-            tabs: [Tab(text: 'شركاتي'), Tab(text: 'شركات الكتالوغ')],
+            tabs: [Tab(text: 'شركاتي'), Tab(text: 'شركات الكاتلوغ')],
           ),
         ),
         body: TabBarView(
@@ -116,7 +116,7 @@ class ManufacturersPage extends ConsumerWidget {
                       onDelete: (m) => _delete(context, ref, m),
                     ),
             ),
-            // شركات الكاتلوغ العام (انتقلت من شاشة الكتالوغ).
+            // شركات الكاتلوغ العام (انتقلت من شاشة الكاتلوغ).
             const CatalogCompaniesTab(),
           ],
         ),

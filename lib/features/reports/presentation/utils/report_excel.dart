@@ -4,6 +4,7 @@ import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/xlsx_export.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 
 /// زرّ «Excel» في شريط التقرير: يصدّر ويفتح الملف، ويُعلِم بمكانه.
 class ExcelExportButton extends StatefulWidget {
@@ -30,7 +31,7 @@ class _ExcelExportButtonState extends State<ExcelExportButton> {
         AppSnackbar.success(context, 'حُفظ الملف: $path');
       }
     } catch (e) {
-      if (mounted) AppSnackbar.error(context, 'تعذّر التصدير: $e');
+      if (mounted) AppSnackbar.error(context, failureWithContext('تعذّر التصدير', e));
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -122,7 +122,7 @@ class RolesPage extends ConsumerWidget {
                   SimpleEntityColumn(
                       'رئيسي', (r) => r.isSystem ? 'نعم' : 'لا',
                       width: 80),
-                  // Admin النظامي لا صفوفَ صلاحياتٍ له — يأخذ كتالوجَ
+                  // Admin النظامي لا صفوفَ صلاحياتٍ له — يأخذ كاتلوغَ
                   // الرموز كلَّه ضمنياً على الخادم، فعرضُ «0» له تضليل.
                   SimpleEntityColumn('عدد الصلاحيات',
                       (r) => r.isSystem ? 'الكل' : '${r.permissionCodes.length}',

@@ -76,7 +76,7 @@ class _MedicinePickerDialogState extends ConsumerState<_MedicinePickerDialog> {
   late List<Medicine> _medicines = widget.medicines;
   bool _refreshing = false;
 
-  /// جلب الكتالوغ كاملاً من الخادم الآن (تخطّياً للنسخة المحلية المخزَّنة)
+  /// جلب الكاتلوغ كاملاً من الخادم الآن (تخطّياً للنسخة المحلية المخزَّنة)
   /// وتحديث القائمة المعروضة فوراً — لحالة إضافة/تعديل دواء من جهاز آخر لم
   /// يصل بعد لهذا الجهاز.
   Future<void> _refresh() async {

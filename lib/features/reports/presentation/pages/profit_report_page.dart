@@ -212,7 +212,7 @@ class _PlStatement extends StatelessWidget {
             const _SectionHeader(
               number: 'I',
               label: 'الإيرادات',
-              subtitle: 'Ricavi delle vendite',
+              subtitle: 'مبيعات الفترة',
             ),
             _LineRow(
               label: 'إيرادات المبيعات',
@@ -232,7 +232,7 @@ class _PlStatement extends StatelessWidget {
             const _SectionHeader(
               number: 'II',
               label: 'تكلفة البضاعة المباعة',
-              subtitle: 'Costo del venduto — COGS',
+              subtitle: 'كلفة شراء الأدوية التي بيعت',
             ),
             _LineRow(
               label: 'تكلفة الأدوية المباعة',
@@ -252,7 +252,7 @@ class _PlStatement extends StatelessWidget {
             // ── مجمل الربح التجاري ────────────────────────────────────────
             _IntermediateResult(
               label: 'مجمل الربح التجاري  (I − II)',
-              subtitle: 'Margine lordo / Gross Profit',
+              subtitle: 'الإيرادات ناقص كلفة البضاعة المباعة',
               value: grossProfit,
               code: code,
               extraLine: 'هامش الربح الإجمالي: '
@@ -264,7 +264,7 @@ class _PlStatement extends StatelessWidget {
             const _SectionHeader(
               number: 'III',
               label: 'المصاريف التشغيلية',
-              subtitle: 'Costi operativi',
+              subtitle: 'مصاريف تشغيل الصيدلية خلال الفترة',
             ),
             ..._expenseRows(expensesByCategory, expenses, conv, code),
             _SubtotalRow(

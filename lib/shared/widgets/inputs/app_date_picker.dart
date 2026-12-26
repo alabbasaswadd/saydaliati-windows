@@ -70,6 +70,23 @@ Future<DateTimeRange?> showAppDateRangePicker(
 
 DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// اليومُ الذي اختاره المستخدم **بساعة [timeSource]** (أو بساعة الآن إن لم
+/// تُعطَ).
+///
+/// منتقي التاريخ يُرجع منتصفَ ليل اليوم المختار، فكانت كلُّ فاتورةٍ أو
+/// مرتجعٍ أو مصروفٍ غُيِّر تاريخه — ولو أُعيد اختيارُ اليوم نفسه — يُحفظ
+/// في الساعة 00:00، فيختلط ترتيبُ الحركات في الكشوف والتقارير. والساعةُ
+/// على اليوم الحالي لا تتجاوز الآن: لا حركةَ بوقتٍ لم يأتِ بعد.
+DateTime withTimeOf(DateTime day, DateTime? timeSource) {
+  final now = DateTime.now();
+  final t = timeSource ?? now;
+  final combined =
+      DateTime(day.year, day.month, day.day, t.hour, t.minute, t.second);
+  return combined.isAfter(now) && _dateOnly(day) == _dateOnly(now)
+      ? now
+      : combined;
+}
+
 /// A date field that opens the unified date picker ([showAppDatePicker]).
 /// Read-only text showing the selected date; tapping picks a new one.
 ///
@@ -139,7 +156,8 @@ class AppDatePicker extends StatelessWidget {
       lastDate: lastDate,
       helpText: label,
     );
-    if (picked != null) onChanged(picked);
+    // تُحفظ ساعةُ القيمة السابقة (أو الآن) — انظر [withTimeOf].
+    if (picked != null) onChanged(withTimeOf(picked, value));
   }
 
   @override

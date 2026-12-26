@@ -4,7 +4,7 @@ import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 
-/// كرت دواء في كتالوج نقطة البيع.
+/// كرت دواء في كاتلوغ نقطة البيع.
 ///
 /// **لا صورة ولا حاجة إليها.** صورةُ علبةٍ لا تُفرّق دواءً عن دواء في
 /// صيدلية — العلب كلّها مستطيلاتٌ بيضاء — وما يُفرّق فعلاً هو الشكل

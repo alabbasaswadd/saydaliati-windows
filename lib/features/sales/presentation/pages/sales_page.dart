@@ -1635,8 +1635,14 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
           context,
           initial: _saleDate,
           helpText: AppStrings.dateLabel,
+          firstDate: DateTime(2020),
+          // لا مبيعَ بتاريخٍ مستقبليّ — كالمشتريات وتسديد الديون: يُفسد
+          // ترتيب الكشوف ويُدخل ربحَ يومٍ لم يأتِ في التقارير.
+          lastDate: DateTime.now(),
         );
-        if (picked != null) setState(() => _saleDate = picked);
+        if (picked == null || !mounted) return;
+        // ساعةُ الفاتورة تبقى، يتغيّر اليوم وحده — انظر [withTimeOf].
+        setState(() => _saleDate = withTimeOf(picked, _saleDate));
       },
     );
   }

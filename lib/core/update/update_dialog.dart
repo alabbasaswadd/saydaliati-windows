@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/config/app_version.dart';
 import 'package:saydaliati/core/update/app_update.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 
 /// نافذة التحديث — كما في الموبايل: تُنزِّل المُثبِّت بشريط تقدّم، ثم تُشغّله
 /// وتُغلق التطبيق ليُستبدَل ويُعاد فتحه.
@@ -73,7 +74,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       }
       setState(() {
         _phase = _Phase.error;
-        _error = e is StateError ? e.message : 'تعذّر تنزيل التحديث: $e';
+        _error = e is StateError ? e.message : failureWithContext('تعذّر تنزيل التحديث', e);
       });
     }
   }

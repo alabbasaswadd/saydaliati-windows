@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
 /// Shared «مزامنة أسعار الأدوية» flow — used from both أدويتي and الكاتلوغ:
@@ -30,7 +31,7 @@ Future<void> runMedicinePriceSync(BuildContext context, WidgetRef ref) async {
     summary = await ref.read(medicineRemoteDataSourceProvider).syncPrices();
     // Backend updated → refresh the local cache from the server so offline matches.
     final fresh = await ref.read(medicineRemoteDataSourceProvider).list();
-    // ردٌّ ناجح بقائمة فارغة غالباً عطل مؤقت لا كتالوغاً فُرِّغ فعلاً — هذا
+    // ردٌّ ناجح بقائمة فارغة غالباً عطل مؤقت لا كاتلوغاً فُرِّغ فعلاً — هذا
     // المسار يكتب مباشرة لمصدر البيانات المحلي متجاوزاً حماية
     // MedicineRepositoryImpl.getCatalog، فيحتاج نفس الحماية هنا.
     final local = ref.read(medicineLocalDataSourceProvider);
@@ -40,7 +41,7 @@ Future<void> runMedicinePriceSync(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pop(); // close overlay
-      AppSnackbar.error(context, 'تعذّرت مزامنة الأسعار: $e');
+      AppSnackbar.error(context, failureWithContext('تعذّرت مزامنة الأسعار', e));
     }
     return;
   }
