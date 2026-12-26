@@ -8,6 +8,7 @@ import 'package:saydaliati/app/shell/widgets/desktop_sidebar.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/permissions/current_user_permissions.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
+import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/theme/app_theme.dart';
 
 /// لقطةٌ مرجعية للشريط الجانبيّ: لوحٌ أبيض، وسُلَّمُ خطٍّ متدرّج، وحدودٌ شعرة.
@@ -42,11 +43,17 @@ void main() {
               roleId: 'r',
               roleName: 'Admin',
               codes: {},
+              // مديرٌ كامل الصلاحيات: القائمةُ كلّها ظاهرة. كانت القائمة فارغةً
+              // معلومةً (known) فتُخفي كلَّ مقيَّد بعد إصلاح «لا حجب قبل وصول
+              // الصلاحيات» — فتفشل اللقطة على حالٍ لا تخصّ التصميم.
+              known: false,
             ),
           ),
           // حالةُ الاتصال تُقرأ من تخزينٍ آمنٍ لا وجود له في الاختبار — تُعطى
           // هنا جاهزةً، فاللقطةُ عن الشكل لا عن الشبكة.
           effectiveOnlineProvider.overrideWithValue(true),
+          // نوع الاشتراك يُقرأ من /Auth/me عبر الشبكة — يُعطى جاهزاً.
+          stockFeatureEnabledProvider.overrideWithValue(true),
         ],
         child: MaterialApp(
           theme: theme,

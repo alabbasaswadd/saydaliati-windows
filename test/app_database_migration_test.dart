@@ -35,15 +35,23 @@ void main() {
   }
 
   Future<bool> hasCursorId(AppDatabase db) async {
-    final rows =
-        await db.customSelect("PRAGMA table_info('sync_meta_entries')").get();
+    final rows = await db
+        .customSelect("PRAGMA table_info('sync_meta_entries')")
+        .get();
     return rows.any((r) => r.read<String>('name') == 'cursor_id');
   }
 
   /// يُرجع الملفَّ إلى حالِ جهازٍ على الإصدار ١: بلا فهارس، وبلا عمود كاسر
   /// التعادل، ورقمُ المخطّط ١.
   Future<void> downgradeToV1(AppDatabase db) async {
-    for (final i in ['cache_scope', 'cache_parent', 'cache_code']) {
+    // `cache_search` أُضيف لاحقاً — يُحذف أيضاً ليرجع الملفّ فعلاً إلى حال
+    // الإصدار ١ (كان يبقى فتفشل التهيئة قبل أن تُختبر الترقية).
+    for (final i in [
+      'cache_scope',
+      'cache_parent',
+      'cache_code',
+      'cache_search',
+    ]) {
       await db.customStatement('DROP INDEX IF EXISTS $i');
     }
     await db.customStatement(
@@ -71,7 +79,15 @@ void main() {
     addTearDown(db.close);
     final indexes = await indexesOf(db);
 
-    expect(indexes, containsAll(['cache_scope', 'cache_parent', 'cache_code']));
+    expect(
+      indexes,
+      containsAll([
+        'cache_scope',
+        'cache_parent',
+        'cache_code',
+        'cache_search',
+      ]),
+    );
     expect(await hasCursorId(db), isTrue);
 
     final rows = await db

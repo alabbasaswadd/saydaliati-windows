@@ -32,7 +32,11 @@ final _meds = [
       manufacturerName: 'شركة الأدوية العربية المتحدة $i',
       units: const [
         MedicineUnit(
-            unitId: 'u', unitName: 'علبة', salePrice: 125000, isDefault: true),
+          unitId: 'u',
+          unitName: 'علبة',
+          salePrice: 125000,
+          isDefault: true,
+        ),
       ],
     ),
 ];
@@ -46,39 +50,47 @@ Future<void> _pumpAt(WidgetTester tester, Size size) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
-  await tester.pumpWidget(ProviderScope(
-    overrides: [
-      medicineCatalogProvider.overrideWith(_Catalog.new),
-      currenciesProvider.overrideWith((ref) async => const [
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        medicineCatalogProvider.overrideWith(_Catalog.new),
+        currenciesProvider.overrideWith(
+          (ref) async => const [
             Currency(
-                id: 'syp',
-                code: 'SYP',
-                name: 'ليرة',
-                symbol: 'ل.س',
-                exchangeRate: 1,
-                isBaseCurrency: true,
-                isActive: true),
-          ]),
-      manufacturersProvider.overrideWith((ref) async => [
+              id: 'syp',
+              code: 'SYP',
+              name: 'ليرة',
+              symbol: 'ل.س',
+              exchangeRate: 1,
+              isBaseCurrency: true,
+              isActive: true,
+            ),
+          ],
+        ),
+        manufacturersProvider.overrideWith(
+          (ref) async => [
             for (var i = 0; i < 3; i++)
               Manufacturer(
-                  id: 'f$i',
-                  name: 'شركة الأدوية العربية المتحدة $i',
-                  location: ''),
-          ]),
-      stockListProvider.overrideWith((ref) async => const []),
-      customersProvider.overrideWith((ref) async => const []),
-      dashboardProvider.overrideWith((ref) => Completer<Never>().future),
-      onlineStatusProvider.overrideWith((ref) => Stream.value(true)),
-    ],
-    child: MaterialApp(
-      theme: AppTheme.light,
-      home: const Directionality(
-        textDirection: TextDirection.rtl,
-        child: Scaffold(body: PosPage()),
+                id: 'f$i',
+                name: 'شركة الأدوية العربية المتحدة $i',
+                location: '',
+              ),
+          ],
+        ),
+        stockListProvider.overrideWith((ref) async => const []),
+        customersProvider.overrideWith((ref) async => const []),
+        dashboardProvider.overrideWith((ref) => Completer<Never>().future),
+        onlineStatusProvider.overrideWith((ref) => Stream.value(true)),
+      ],
+      child: MaterialApp(
+        theme: AppTheme.light,
+        home: const Directionality(
+          textDirection: TextDirection.rtl,
+          child: Scaffold(body: PosPage()),
+        ),
       ),
     ),
-  ));
+  );
   await tester.pump(const Duration(milliseconds: 300));
   await tester.pump(const Duration(milliseconds: 300));
 }
@@ -92,31 +104,40 @@ void main() {
     Size(1200, 760),
     Size(1000, 640),
     Size(820, 560),
-    Size(640, 480),
+    // أصغر مساحةٍ ممكنة فعلاً: نافذة 1024×640 (الحدّ الأدنى في main.dart)
+    // ناقص الشريط الجانبي الموسَّع (240) وشريط العنوان (40). كان هنا
+    // 640×480 — أصغر مما يسمح به البرنامج أصلاً، فيفشل على حالٍ لا تقع.
+    Size(784, 600),
   ]) {
-    testWidgets('POS lays out without overflow at ${size.width}x${size.height}',
-        (tester) async {
-      final errors = <String>[];
-      final old = FlutterError.onError;
-      FlutterError.onError = (d) {
-        errors.add(d.exceptionAsString());
-        if (errors.length <= 2) debugPrint(d.toString());
-      };
-      addTearDown(() => FlutterError.onError = old);
-      await _pumpAt(tester, size);
-      FlutterError.onError = old;
-      expect(errors, isEmpty, reason: errors.take(3).join('\n---\n'));
-    });
+    testWidgets(
+      'POS lays out without overflow at ${size.width}x${size.height}',
+      (tester) async {
+        final errors = <String>[];
+        final old = FlutterError.onError;
+        FlutterError.onError = (d) {
+          errors.add(d.exceptionAsString());
+          if (errors.length <= 2) debugPrint(d.toString());
+        };
+        addTearDown(() => FlutterError.onError = old);
+        await _pumpAt(tester, size);
+        FlutterError.onError = old;
+        expect(errors, isEmpty, reason: errors.take(3).join('\n---\n'));
+      },
+    );
   }
 
   for (final size in const [
     Size(1600, 900),
     Size(1000, 640),
     Size(820, 560),
-    Size(640, 480),
+    // أصغر مساحةٍ ممكنة فعلاً: نافذة 1024×640 (الحدّ الأدنى في main.dart)
+    // ناقص الشريط الجانبي الموسَّع (240) وشريط العنوان (40). كان هنا
+    // 640×480 — أصغر مما يسمح به البرنامج أصلاً، فيفشل على حالٍ لا تقع.
+    Size(784, 600),
   ]) {
-    testWidgets('POS with invoice lines fits at ${size.width}x${size.height}',
-        (tester) async {
+    testWidgets('POS with invoice lines fits at ${size.width}x${size.height}', (
+      tester,
+    ) async {
       final errors = <String>[];
       final old = FlutterError.onError;
       FlutterError.onError = (d) {

@@ -10,6 +10,7 @@ import 'package:saydaliati/core/theme/app_theme.dart';
 import 'package:saydaliati/core/update/app_update.dart';
 import 'package:saydaliati/features/settings/presentation/pages/settings_page.dart';
 import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
+import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/warehouses/domain/entities/warehouse.dart';
 
@@ -72,6 +73,8 @@ void main() {
             (ref) => const Warehouse(id: 'w1', name: 'المستودع الرئيسي'),
           ),
           allowNegativeSaleProvider.overrideWith((ref) => false),
+          lowStockThresholdProvider.overrideWith((ref) async => 10),
+          assistantSalesAlertsProvider.overrideWith((ref) async => true),
           pendingOperationsCountProvider.overrideWith((ref) => Stream.value(3)),
           workModeControllerProvider.overrideWith(_FakeWorkMode.new),
           dataSyncControllerProvider.overrideWith(_FakeSync.new),
