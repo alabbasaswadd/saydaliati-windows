@@ -68,4 +68,4 @@ final class CurrentUserPermissionsProvider
 }
 
 String _$currentUserPermissionsHash() =>
-    r'c09275d41e998655072af4d0afee08e0dca5879e';
+    r'07203a30b511abc2d73c0e1b99998223c590815e';
