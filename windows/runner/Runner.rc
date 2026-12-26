@@ -92,10 +92,12 @@ BEGIN
             // !!! DO NOT CHANGE CompanyName OR ProductName !!!
             // path_provider_windows and flutter_secure_storage_windows build the
             // app's data folder from them: %APPDATA%\com.saydaliati\saydaliati
-            // (local database, unsent invoices/outbox, preferences, login token).
-            // Changing either one moves that folder, and every user would lose
-            // their local data and unsent sales after updating. The visible name
-            // lives in FileDescription (Task Manager) and the window title.
+            // (shared_preferences.json: settings + the "has session" flag, and
+            // flutter_secure_storage.dat: the login token). Changing either one
+            // moves that folder: every user would be logged out and lose their
+            // settings after updating. (The offline database itself lives in
+            // Documents\saydaliati_offline.sqlite.) The visible name lives in
+            // FileDescription (Task Manager) and the window title.
             VALUE "CompanyName", "com.saydaliati" "\0"
             VALUE "FileDescription", "صيدليتي — Saydaliati" "\0"
             VALUE "FileVersion", VERSION_AS_STRING "\0"
