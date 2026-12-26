@@ -11,7 +11,7 @@ namespace {
 // \u لا بالعربية مباشرةً: لا يتوقّف صوابُه على ترميز حفظ الملف ولا على
 // خيار /utf-8 في المترجم.
 constexpr const wchar_t kWindowTitle[] =
-    L"صيدليتي";
+    L"\u0635\u064A\u062F\u0644\u064A\u062A\u064A";  // صيدليتي
 
 // اسم القفل الذي يمنع تشغيل نسختين. `Local\` = جلسة المستخدم الحالي.
 constexpr const wchar_t kSingleInstanceMutex[] =

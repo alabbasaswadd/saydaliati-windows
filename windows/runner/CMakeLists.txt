@@ -30,6 +30,12 @@ target_compile_definitions(${BINARY_NAME} PRIVATE "FLUTTER_VERSION_BUILD=${FLUTT
 # Disable Windows macros that collide with C++ standard library functions.
 target_compile_definitions(${BINARY_NAME} PRIVATE "NOMINMAX")
 
+# Read the runner's sources as UTF-8 on every build machine. Without this MSVC
+# decodes a BOM-less file in the machine's ANSI code page, so the Arabic window
+# title came out as mojibake (UTF-8 bytes shown as Windows-1256) in the taskbar,
+# and would break differently on a machine with another system locale.
+target_compile_options(${BINARY_NAME} PRIVATE /utf-8)
+
 # Add dependency libraries and include directories. Add any application-specific
 # dependencies here.
 target_link_libraries(${BINARY_NAME} PRIVATE flutter flutter_wrapper_app)
