@@ -14,6 +14,7 @@ import 'package:saydaliati/features/debts/domain/party_debt.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_text_field.dart';
 
 /// حوار تسديد دين طرف — كلّه أو قسماً منه.
@@ -448,9 +449,9 @@ class _DateTimeField extends StatelessWidget {
   final ValueChanged<DateTime> onPick;
 
   Future<void> _pick(BuildContext context) async {
-    final day = await showDatePicker(
-      context: context,
-      initialDate: value,
+    final day = await showAppDatePicker(
+      context,
+      initial: value,
       firstDate: DateTime(2020),
       // لا تاريخ مستقبلي: يُفسد ترتيب الكشف والرصيد المتراكم، والخادم
       // يرفضه أيضاً.
@@ -458,14 +459,10 @@ class _DateTimeField extends StatelessWidget {
     );
     if (day == null || !context.mounted) return;
 
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(value),
-    );
-    // إلغاء اختيار الوقت لا يُلغي اختيار اليوم: يُحتفَظ بالوقت القديم.
-    final t = time ?? TimeOfDay.fromDateTime(value);
-
-    var picked = DateTime(day.year, day.month, day.day, t.hour, t.minute);
+    // منتقي اليوم وحده كبقية البرنامج — لا مِزولة ساعةٍ بعده: يُحتفَظ
+    // بساعة القيمة السابقة على اليوم الجديد.
+    var picked =
+        DateTime(day.year, day.month, day.day, value.hour, value.minute);
     // ساعةٌ لم تأتِ بعد من يومنا هذا تُردّ إلى الآن بدل أن تُرفَض بعد الحفظ.
     final now = DateTime.now();
     if (picked.isAfter(now)) picked = now;

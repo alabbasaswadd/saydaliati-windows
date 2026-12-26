@@ -241,8 +241,9 @@ abstract final class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         shape: const RoundedRectangleBorder(borderRadius: AppRadius.brMd),
-        // لونُ التنويه لا الرماديّ الداكن الافتراضي — نفس أزرق `AppSnackbar.info`،
-        // فأيّ SnackBar متبقٍّ (كـ«تراجع» بزرّه) يطابق بقية الإشعارات.
+        // لا يُستعمل SnackBar في البرنامج — كلُّ الإشعارات عبر `AppSnackbar`
+        // (أعلى النافذة). هذا احتياطٌ فقط: لو تسلّل SnackBar من حزمةٍ خارجية
+        // ظهر بأزرق الخبر لا بالرماديّ الداكن الافتراضي.
         backgroundColor: AppColors.info,
         actionTextColor: Colors.white,
         contentTextStyle: textTheme.bodyMedium

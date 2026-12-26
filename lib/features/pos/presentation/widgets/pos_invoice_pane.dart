@@ -285,7 +285,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     // تنويهٌ عند اختيار دفعةٍ منتهية بيد الكاشير — الاختلاطُ وحده لا يُنبَّه
     // عليه، فالافتراضيةُ أقربُ الصالحات.
     if (_isExpiredBatch(picked)) {
-      AppSnackbar.error(context,
+      AppSnackbar.warning(context,
           'انتبه: اخترت دفعةً منتهية الصلاحية (${picked.expiryLabel}) لـ «${line.medicine.displayName}»');
     }
   }

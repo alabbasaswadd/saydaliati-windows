@@ -197,18 +197,13 @@ class _TutorialHelpButtonState extends ConsumerState<TutorialHelpButton> {
     await kv.write(key, '1');
     if (!mounted) return;
     final t = tutorialFor(widget.topic);
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        duration: const Duration(seconds: 7),
-        backgroundColor: AppColors.primaryDark,
-        behavior: SnackBarBehavior.floating,
-        content: Text('💡 يوجد شرح مصوّر لهذه الصفحة: ${t.title}'),
-        action: SnackBarAction(
-          label: 'مشاهدة',
-          textColor: Colors.white,
-          onPressed: () => openTutorial(context, t),
-        ),
-      ),
+    AppSnackbar.withAction(
+      context,
+      'يوجد شرح مصوّر لهذه الصفحة: ${t.title}',
+      actionLabel: 'مشاهدة',
+      onAction: () {
+        if (mounted) openTutorial(context, t);
+      },
     );
   }
 

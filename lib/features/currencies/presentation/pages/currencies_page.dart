@@ -435,7 +435,7 @@ class _CurrencyFormDialogState extends State<_CurrencyFormDialog> {
   void _submit() {
     if (!(_formKey.currentState?.validate() ?? false)) return;
     if (!_isBase && (_rate == null || _rate! <= 0)) {
-      AppSnackbar.info(context, AppStrings.rateEnterPositive);
+      AppSnackbar.error(context, AppStrings.rateEnterPositive);
       return;
     }
     Navigator.of(context).pop(_CurrencyDraft(

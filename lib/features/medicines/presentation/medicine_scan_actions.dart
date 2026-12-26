@@ -34,9 +34,9 @@ Future<void> handleScannedBarcode({
       await onCatalogItem(item, code);
       return;
     }
-    AppSnackbar.info(
+    AppSnackbar.warning(
         context, 'الباركود $code غير موجود في أدويتك ولا في الكاتلوغ');
     return;
   }
-  AppSnackbar.info(context, 'الباركود $code غير مسجَّل في أدويتك');
+  AppSnackbar.warning(context, 'الباركود $code غير مسجَّل في أدويتك');
 }

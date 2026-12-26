@@ -108,7 +108,7 @@ class PosToolbar extends ConsumerWidget {
               onPressed: () async {
                 final ids = ref.read(posShortageSelectionProvider);
                 if (ids.isEmpty) {
-                  AppSnackbar.info(context, 'انقر الكروت لتحديد الأصناف أولاً');
+                  AppSnackbar.warning(context, 'انقر الكروت لتحديد الأصناف أولاً');
                   return;
                 }
                 final all = ref.read(medicineCatalogProvider).value ?? const [];

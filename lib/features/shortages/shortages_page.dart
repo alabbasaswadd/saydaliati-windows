@@ -302,7 +302,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
 
   Future<void> _exportPdf(List<Shortage> items) async {
     if (items.isEmpty) {
-      AppSnackbar.info(context, 'القائمة فارغة — لا شيء يُصدَّر');
+      AppSnackbar.warning(context, 'القائمة فارغة — لا شيء يُصدَّر');
       return;
     }
     try {
@@ -349,7 +349,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
               final path = await exportShortagesExcel(items);
               if (!context.mounted) return;
               if (path == null) {
-                AppSnackbar.info(context, 'القائمة فارغة — لا شيء يُصدَّر');
+                AppSnackbar.warning(context, 'القائمة فارغة — لا شيء يُصدَّر');
               } else {
                 AppSnackbar.success(context, 'حُفظ: $path');
               }

@@ -72,7 +72,7 @@ class _CatalogPageState extends ConsumerState<CatalogPage> {
     }
     if (!mounted) return;
     if (!outcome.didChange) {
-      AppSnackbar.info(context, 'الكاتلوغ محدَّث أصلاً');
+      AppSnackbar.success(context, 'الكاتلوغ محدَّث أصلاً');
       return;
     }
     ref.invalidate(catalogSearchProvider);

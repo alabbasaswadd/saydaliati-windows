@@ -17,6 +17,7 @@ import 'package:saydaliati/shared/widgets/filters/filter_side_sheet.dart';
 import 'package:saydaliati/shared/widgets/filters/period_filter_list.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
+import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
 /// Read-only stock movement audit log (newest first). Filters (دواء / صنف /
@@ -118,7 +119,7 @@ class _StockMovementsPageState extends ConsumerState<StockMovementsPage> {
       // الغريد المعتمد: إدخال (سهم أخضر هابط) / إخراج (سهم أحمر صاعد) مع
       // تلوين خفيف لكامل السطر بلون الحركة.
       body: async.when(
-        loading: () => const Center(child: CircularProgressIndicator()),
+        loading: () => const LoadingState(),
         error: (e, _) => Center(child: Text(e.toString())),
         data: (movements) {
           if (movements.isEmpty) {

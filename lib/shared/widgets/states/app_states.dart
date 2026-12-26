@@ -4,11 +4,27 @@ import 'package:saydaliati/core/errors/failure.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 
-/// Centered loading indicator with an optional message. One loading look app-wide.
+/// **مؤشّر التحميل الوحيد في البرنامج**: شعار صيدليتي يتنفّس وتحته «جارٍ
+/// التحميل…». لا `CircularProgressIndicator` في منتصف صفحة أو نافذة — الدائرة
+/// الدوّارة تبقى فقط داخل الأزرار الصغيرة (مكان الأيقونة) حيث لا يتّسع شعار.
+///
+/// - الافتراضي: لتحميل صفحة أو قسم أو نافذة كاملة.
+/// - [LoadingState.compact]: شعار صغير بجانبه النص — لذيل قائمة تُحمّل
+///   المزيد، أو مساحة ضيّقة.
 class LoadingState extends StatefulWidget {
-  const LoadingState({this.message, super.key});
+  const LoadingState({this.message, this.delayed = true, super.key})
+      : compact = false;
+
+  /// نسخة مصغّرة على سطر واحد (ذيل القوائم).
+  const LoadingState.compact({this.message, this.delayed = true, super.key})
+      : compact = true;
 
   final String? message;
+  final bool compact;
+
+  /// تأخير الظهور قليلاً حتى لا يومض لقراءةٍ تعود من الكاش فوراً. يُعطَّل
+  /// حيث الانتظار مؤكَّد (نافذة مزامنة، شاشة البدء).
+  final bool delayed;
 
   @override
   State<LoadingState> createState() => _LoadingStateState();
@@ -16,14 +32,11 @@ class LoadingState extends StatefulWidget {
 
 class _LoadingStateState extends State<LoadingState>
     with SingleTickerProviderStateMixin {
-  /// تأخير قصير قبل الظهور.
-  ///
   /// أكثر القراءات تعود من الكاش في أجزاء من الثانية، وإظهار مؤشّر لها
-  /// يُنتج وميضاً يجعل الشاشة تبدو مضطربة. فما يسبق هذا التأخير لا يُرى
-  /// أصلاً، وما يتجاوزه يظهر مرّةً واحدة بهدوء.
+  /// يُنتج وميضاً يجعل الشاشة تبدو مضطربة.
   static const _delay = Duration(milliseconds: 180);
 
-  bool _visible = false;
+  late bool _visible = !widget.delayed;
   late final AnimationController _c;
 
   @override
@@ -34,9 +47,11 @@ class _LoadingStateState extends State<LoadingState>
       duration: const Duration(milliseconds: 1200),
     )..repeat();
 
-    Future<void>.delayed(_delay, () {
-      if (mounted) setState(() => _visible = true);
-    });
+    if (widget.delayed) {
+      Future<void>.delayed(_delay, () {
+        if (mounted) setState(() => _visible = true);
+      });
+    }
   }
 
   @override
@@ -49,54 +64,71 @@ class _LoadingStateState extends State<LoadingState>
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final primary = theme.colorScheme.primary;
+    final compact = widget.compact;
+
+    // الشعار يتنفّس برفق (تكبير طفيف) بدل أن يدور — فالدوران يُلحّ على
+    // العين والتنفّس يُطمئن، والشعار يقول **أين** أنت أثناء الانتظار.
+    final logo = ScaleTransition(
+      scale: Tween<double>(begin: 0.94, end: 1.04).animate(
+        CurvedAnimation(parent: _c, curve: Curves.easeInOut),
+      ),
+      child: AppLogo(size: compact ? 28 : 84),
+    );
+
+    final label = Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          widget.message ?? AppStrings.loading,
+          style: (compact ? theme.textTheme.bodySmall : theme.textTheme.bodyMedium)
+              ?.copyWith(color: theme.hintColor),
+        ),
+        const SizedBox(width: 6),
+        // ثلاث نقاط تتعاقب — تُظهر أن العمل جارٍ بلا ضجيج بصري.
+        _Dots(controller: _c, color: primary),
+      ],
+    );
 
     return AnimatedOpacity(
       opacity: _visible ? 1 : 0,
       duration: const Duration(milliseconds: 220),
       curve: Curves.easeOut,
       child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // أيقونة الصيدلية لا دائرة دوّارة: الدائرة عامّة تُستعمل في كل
-            // تطبيق، والأيقونة تقول **أين** أنت أثناء الانتظار. وتتنفّس
-            // برفق (تكبير طفيف) بدل أن تدور — فالدوران يُلحّ على العين
-            // والتنفّس يُطمئن.
-            ScaleTransition(
-              scale: Tween<double>(begin: 0.92, end: 1.06).animate(
-                CurvedAnimation(
-                  parent: _c,
-                  curve: Curves.easeInOut,
-                  reverseCurve: Curves.easeInOut,
-                ),
+        child: compact
+            ? Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [logo, const SizedBox(width: AppSpacing.sm), label],
+              )
+            : Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [logo, const SizedBox(height: AppSpacing.md), label],
               ),
-              child: Container(
-                width: 62,
-                height: 62,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: primary.withValues(alpha: 0.09),
-                ),
-                child: Icon(Icons.local_pharmacy_rounded,
-                    size: 28, color: primary),
-              ),
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  widget.message ?? AppStrings.loading,
-                  style: theme.textTheme.bodySmall
-                      ?.copyWith(color: theme.hintColor),
-                ),
-                const SizedBox(width: 6),
-                // ثلاث نقاط تتعاقب — تُظهر أن العمل جارٍ بلا ضجيج بصري.
-                _Dots(controller: _c, color: primary),
-              ],
-            ),
-          ],
+      ),
+    );
+  }
+}
+
+/// شعار صيدليتي (صورة التطبيق) بحجمٍ مربّع، مع بديلٍ أيقونيّ لو تعذّر
+/// تحميل الصورة.
+class AppLogo extends StatelessWidget {
+  const AppLogo({this.size = 84, super.key});
+
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(size * 0.22),
+      child: Image.asset(
+        'assets/icon/app_icon.png',
+        width: size,
+        height: size,
+        fit: BoxFit.cover,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (_, _, _) => Icon(
+          Icons.local_pharmacy_rounded,
+          size: size * 0.6,
+          color: Theme.of(context).colorScheme.primary,
         ),
       ),
     );

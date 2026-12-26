@@ -1,10 +1,77 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 
-/// A date field that opens the Material date picker (localized Arabic via the
-/// app locale). Read-only text showing the selected date; tapping picks a new one.
+/// **منتقي التاريخ الوحيد في البرنامج** — لا `showDatePicker` مباشرةً في أيّ
+/// شاشة.
+///
+/// تقويم ماتيريال الافتراضي: يفتح على [initial] — أو **اليوم** إن لم يُعطَ —
+/// واليومُ الحالي مُعلَّم دائماً، ومنه يُختار اليوم، والشهر بالسهمين، والسنة
+/// بالضغط على عنوان «الشهر السنة» أعلاه. يُقصّ [initial] إلى المدى المسموح
+/// فلا ينهار المنتقي بقيمة قديمة خارجه.
+Future<DateTime?> showAppDatePicker(
+  BuildContext context, {
+  DateTime? initial,
+  DateTime? firstDate,
+  DateTime? lastDate,
+  String? helpText,
+}) {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  final first = _dateOnly(firstDate ?? DateTime(2000));
+  final last = _dateOnly(lastDate ?? DateTime(now.year + 15, 12, 31));
+  var start = _dateOnly(initial ?? today);
+  if (start.isBefore(first)) start = first;
+  if (start.isAfter(last)) start = last;
+  return showDatePicker(
+    context: context,
+    initialDate: start,
+    firstDate: first,
+    lastDate: last,
+    currentDate: today,
+    initialEntryMode: DatePickerEntryMode.calendar,
+    initialDatePickerMode: DatePickerMode.day,
+    helpText: helpText ?? 'اختر التاريخ',
+    cancelText: 'إلغاء',
+    confirmText: 'موافق',
+  );
+}
+
+/// فترة «من — إلى» بمنتقيين متتاليين من [showAppDatePicker] نفسه — لا منتقي
+/// المدى الخاصّ (يملأ الشاشة، ولا اختيارَ سنةٍ فيه إلا بالتمرير شهراً شهراً).
+/// «إلى» لا يسبق «من». الإلغاء في أيّ خطوة يُلغي الكلّ.
+Future<DateTimeRange?> showAppDateRangePicker(
+  BuildContext context, {
+  DateTimeRange? initial,
+  DateTime? firstDate,
+  DateTime? lastDate,
+}) async {
+  final from = await showAppDatePicker(
+    context,
+    initial: initial?.start,
+    firstDate: firstDate,
+    lastDate: lastDate,
+    helpText: 'من تاريخ',
+  );
+  if (from == null || !context.mounted) return null;
+  final prevEnd = initial?.end;
+  final to = await showAppDatePicker(
+    context,
+    initial: prevEnd != null && !prevEnd.isBefore(from) ? prevEnd : from,
+    firstDate: from,
+    lastDate: lastDate,
+    helpText: 'إلى تاريخ',
+  );
+  if (to == null) return null;
+  return DateTimeRange(start: from, end: to);
+}
+
+DateTime _dateOnly(DateTime d) => DateTime(d.year, d.month, d.day);
+
+/// A date field that opens the unified date picker ([showAppDatePicker]).
+/// Read-only text showing the selected date; tapping picks a new one.
 ///
 /// [monthYear] = حقل **صلاحية**: يفتح منتقي الشهر/السنة (كالجرد) ويعرض
 /// `MM/yyyy` — فالصلاحية في كل البرنامج شهرٌ وسنة كما على العلبة. و«بلا
@@ -65,12 +132,12 @@ class AppDatePicker extends StatelessWidget {
       }
       return;
     }
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: value ?? now,
-      firstDate: firstDate ?? DateTime(now.year - 5),
-      lastDate: lastDate ?? DateTime(now.year + 5),
+    final picked = await showAppDatePicker(
+      context,
+      initial: value,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: label,
     );
     if (picked != null) onChanged(picked);
   }
@@ -82,7 +149,7 @@ class AppDatePicker extends StatelessWidget {
         ? (hint ?? '')
         : monthYear
             ? Formatters.expiry(value!)
-            : '${value!.year}-${value!.month.toString().padLeft(2, '0')}-${value!.day.toString().padLeft(2, '0')}';
+            : AppDate.ymd(value!);
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,

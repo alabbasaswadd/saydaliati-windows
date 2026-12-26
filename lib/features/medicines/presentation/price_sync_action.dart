@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/states/app_states.dart';
 
 /// Shared «مزامنة أسعار الأدوية» flow — used from both أدويتي and الكاتلوغ:
 ///  1. a confirmation popup explaining what will happen (and how to opt a drug out),
@@ -39,7 +40,7 @@ Future<void> runMedicinePriceSync(BuildContext context, WidgetRef ref) async {
   } catch (e) {
     if (context.mounted) {
       Navigator.of(context, rootNavigator: true).pop(); // close overlay
-      AppSnackbar.info(context, 'تعذّرت مزامنة الأسعار: $e');
+      AppSnackbar.error(context, 'تعذّرت مزامنة الأسعار: $e');
     }
     return;
   }
@@ -50,7 +51,7 @@ Future<void> runMedicinePriceSync(BuildContext context, WidgetRef ref) async {
 
   final updated = (summary['updated'] as num?)?.toInt() ?? 0;
   final skipped = (summary['skippedDisabled'] as num?)?.toInt() ?? 0;
-  AppSnackbar.info(context, 'تمت مزامنة الأسعار — حُدِّث $updated دواء'
+  AppSnackbar.success(context, 'تمت مزامنة الأسعار — حُدِّث $updated دواء'
         '${skipped > 0 ? ' · مستثنى $skipped' : ''}',);
 }
 
@@ -167,18 +168,9 @@ class _SyncingDialog extends StatelessWidget {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              SizedBox(
-                width: 54,
-                height: 54,
-                child: CircularProgressIndicator(
-                  strokeWidth: 4,
-                  color: theme.colorScheme.primary,
-                ),
-              ),
-              const SizedBox(height: 20),
-              Text('جارٍ مزامنة الأسعار…',
-                  style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold)),
-              const SizedBox(height: 6),
+              const LoadingState(
+                  message: 'جارٍ مزامنة الأسعار', delayed: false),
+              const SizedBox(height: 10),
               Text('نحدّث أسعار أدويتك من الكاتلوغ، يرجى الانتظار قليلاً',
                   textAlign: TextAlign.center,
                   style: theme.textTheme.bodySmall

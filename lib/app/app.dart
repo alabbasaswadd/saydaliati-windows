@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/app/router/app_router.dart';
 import 'package:saydaliati/app/sync/data_sync_controller.dart';
 import 'package:saydaliati/core/constants/app_constants.dart';
+import 'package:saydaliati/core/localization/app_material_localizations.dart';
 import 'package:saydaliati/core/refresh/auto_refresh_service.dart';
 import 'package:saydaliati/core/sync/live_sync_controller.dart';
 import 'package:saydaliati/core/theme/app_theme.dart';
@@ -69,6 +70,8 @@ class _SaydaliatiAppState extends ConsumerState<SaydaliatiApp> {
       locale: const Locale('ar'),
       supportedLocales: const [Locale('ar')],
       localizationsDelegates: const [
+        // قبل المندوب الأصلي: الشهر رقمٌ في كل منتقيات التاريخ (11 لا نوفمبر).
+        AppMaterialLocalizationsDelegate(),
         GlobalMaterialLocalizations.delegate,
         GlobalWidgetsLocalizations.delegate,
         GlobalCupertinoLocalizations.delegate,

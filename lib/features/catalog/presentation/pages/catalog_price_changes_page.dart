@@ -134,7 +134,7 @@ class _CatalogPriceChangesPageState
           .byId(change.catalogItemId);
       if (!mounted) return;
       if (item == null) {
-        AppSnackbar.info(context, 'هذا الدواء لم يعد في الكاتلوغ');
+        AppSnackbar.warning(context, 'هذا الدواء لم يعد في الكاتلوغ');
         return;
       }
       await Navigator.of(context).push(MaterialPageRoute<void>(
@@ -158,7 +158,7 @@ class _CatalogPriceChangesPageState
         all.addAll(page.items);
       }
       if (all.isEmpty) {
-        if (mounted) AppSnackbar.info(context, 'لا تغيّرات لتصديرها');
+        if (mounted) AppSnackbar.warning(context, 'لا تغيّرات لتصديرها');
         return;
       }
       await shareCatalogPriceChangesPdf(all, periodLabel: _period.label);
@@ -442,7 +442,7 @@ class _CatalogPriceChangesPageState
     }
     return const Padding(
       padding: EdgeInsets.all(AppSpacing.md),
-      child: Center(child: CircularProgressIndicator()),
+      child: LoadingState.compact(),
     );
   }
 }

@@ -286,13 +286,7 @@ class _CatalogPaneState extends ConsumerState<_CatalogPane> {
         if (i >= _items.length) {
           return const Padding(
             padding: EdgeInsets.all(AppSpacing.md),
-            child: Center(
-              child: SizedBox(
-                width: 20,
-                height: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+            child: LoadingState.compact(),
           );
         }
         final item = _items[i];

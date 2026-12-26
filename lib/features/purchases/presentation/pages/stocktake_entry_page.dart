@@ -31,6 +31,7 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:uuid/uuid.dart';
 
@@ -182,7 +183,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       }
       if (restored.isEmpty) return;
       setState(() => _lines.addAll(restored));
-      AppSnackbar.info(
+      AppSnackbar.success(
         context,
         'استُعيدت مسودة جرد غير محفوظة (${restored.length} سطر)',
       );
@@ -436,9 +437,10 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
   }
 
   Future<void> _pickDate() async {
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _date,
+    final day = await showAppDatePicker(
+      context,
+      initial: _date,
+      helpText: 'تاريخ الجرد',
       firstDate: DateTime(2020),
       lastDate: DateTime.now(),
     );

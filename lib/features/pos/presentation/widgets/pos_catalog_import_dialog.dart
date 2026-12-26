@@ -270,13 +270,7 @@ class _CatalogImportDialogState extends ConsumerState<_CatalogImportDialog> {
         if (i >= _items.length) {
           return const Padding(
             padding: EdgeInsets.all(AppSpacing.md),
-            child: Center(
-              child: SizedBox(
-                width: AppSizes.iconMd,
-                height: AppSizes.iconMd,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
+            child: LoadingState.compact(),
           );
         }
         final item = _items[i];

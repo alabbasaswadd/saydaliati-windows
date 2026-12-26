@@ -192,7 +192,7 @@ class _AutoPriceSyncTileState extends ConsumerState<_AutoPriceSyncTile> {
     } catch (e) {
       if (mounted) {
         setState(() => _enabled = previous); // revert on failure
-        AppSnackbar.info(context, 'تعذّر حفظ الإعداد: $e');
+        AppSnackbar.error(context, 'تعذّر حفظ الإعداد: $e');
       }
     } finally {
       if (mounted) setState(() => _busy = false);

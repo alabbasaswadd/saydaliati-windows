@@ -115,10 +115,11 @@ class _Stack extends StatelessWidget {
 /// يُعلِم المستخدم بنتيجة الحفظ — نفس الرسالة في كل إعداد.
 void _notify(BuildContext context, {required bool saved}) {
   if (!context.mounted) return;
-  AppSnackbar.info(
-    context,
-    saved ? AppStrings.settingsSaved : AppStrings.saveFailed,
-  );
+  if (saved) {
+    AppSnackbar.success(context, AppStrings.settingsSaved);
+  } else {
+    AppSnackbar.error(context, AppStrings.saveFailed);
+  }
 }
 
 // ═══════════════════════ الصيدلية ═══════════════════════
@@ -471,10 +472,11 @@ class _SyncDataRow extends ConsumerWidget {
     await ref.read(dataSyncControllerProvider.notifier).syncAll();
     if (!context.mounted) return;
     final st = ref.read(dataSyncControllerProvider);
-    AppSnackbar.info(
-      context,
-      st.offline ? AppStrings.noInternetToRefresh : AppStrings.syncDone,
-    );
+    if (st.offline) {
+      AppSnackbar.error(context, AppStrings.noInternetToRefresh);
+    } else {
+      AppSnackbar.success(context, AppStrings.syncDone);
+    }
   }
 
   static String _fmtTime(DateTime t) =>

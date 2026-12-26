@@ -50,6 +50,7 @@ import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/header_fields.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/grids/grid_line_focus.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_number_field.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_toolbar_field.dart';
@@ -595,22 +596,20 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
 
   /// يختار تاريخ الفاتورة ووقتها — اليومُ والساعة افتراضاً.
   Future<void> _pickPurchaseDate() async {
-    final day = await showDatePicker(
-      context: context,
-      initialDate: _purchaseDate,
+    final day = await showAppDatePicker(
+      context,
+      initial: _purchaseDate,
+      helpText: 'تاريخ الفاتورة',
       firstDate: DateTime(2020),
       // لا فاتورة بتاريخ مستقبليّ: تُفسد الترتيب ويرفضها الخادم.
       lastDate: DateTime.now(),
     );
     if (day == null || !mounted) return;
 
-    final time = await showTimePicker(
-      context: context,
-      initialTime: TimeOfDay.fromDateTime(_purchaseDate),
-    );
-    final t = time ?? TimeOfDay.fromDateTime(_purchaseDate);
-
-    var picked = DateTime(day.year, day.month, day.day, t.hour, t.minute);
+    // منتقي اليوم وحده كفاتورة المبيع — لا مِزولة ساعةٍ بعده: يُحتفَظ
+    // بساعة الفاتورة الحالية على اليوم الجديد.
+    var picked = DateTime(day.year, day.month, day.day,
+        _purchaseDate.hour, _purchaseDate.minute);
     final now = DateTime.now();
     if (picked.isAfter(now)) picked = now;
     setState(() => _purchaseDate = picked);
@@ -978,7 +977,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// ينقل التحرير إلى خلية **سعر** السطر النشِط.
   void _editCurrentPrice() {
     if (_lines.isEmpty) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     _focus.focusField(_fCost, startEditing: true);
@@ -987,7 +986,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// ينقل التحرير إلى خلية الكمية في السطر النشِط.
   void _editCurrentQuantity() {
     if (_lines.isEmpty) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     _focus.focusQty(startEditing: true);
@@ -996,7 +995,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   void _deleteCurrentLine() {
     final line = _currentLine;
     if (line == null) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     final before = [for (final l in _lines) _lineId(l)];

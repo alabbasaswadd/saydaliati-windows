@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 
 /// Period choices for a [FilterSideSheet]: كل الفترات / اليوم / الأسبوع / الشهر /
 /// السنة / مخصّص. A null [period] means "all periods" (no date filter). Selecting
@@ -60,11 +61,11 @@ class PeriodFilterList extends StatelessWidget {
       subtitle: selected ? Text(period!.label) : null,
       onTap: () async {
         final now = DateTime.now();
-        final result = await showDateRangePicker(
-          context: context,
+        final result = await showAppDateRangePicker(
+          context,
           firstDate: DateTime(now.year - 3),
           lastDate: DateTime(now.year + 1, 12, 31),
-          initialDateRange: period != null
+          initial: period != null
               ? DateTimeRange(
                   start: period!.start,
                   end: period!.end.subtract(const Duration(days: 1)),

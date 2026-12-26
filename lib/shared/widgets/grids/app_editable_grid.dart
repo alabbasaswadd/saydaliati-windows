@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
+import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 
 /// الغريد الموحّد للمشروع — THE single editable grid for the whole project.
 ///
@@ -535,17 +537,10 @@ class AppGridDateCell extends StatelessWidget {
   final ValueChanged<DateTime?> onChanged;
   final String? hint;
 
-  static String _ymd(DateTime d) =>
-      '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
+  static String _ymd(DateTime d) => AppDate.ymd(d);
 
   Future<void> _pick(BuildContext context) async {
-    final now = DateTime.now();
-    final picked = await showDatePicker(
-      context: context,
-      initialDate: value ?? now,
-      firstDate: DateTime(now.year - 5),
-      lastDate: DateTime(now.year + 15),
-    );
+    final picked = await showAppDatePicker(context, initial: value);
     if (picked != null) onChanged(picked);
   }
 

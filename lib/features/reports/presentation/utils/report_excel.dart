@@ -25,7 +25,7 @@ class _ExcelExportButtonState extends State<ExcelExportButton> {
       final path = await widget.onExport();
       if (!mounted) return;
       if (path == null) {
-        AppSnackbar.info(context, 'لا بيانات لتصديرها بعد');
+        AppSnackbar.warning(context, 'لا بيانات لتصديرها بعد');
       } else {
         AppSnackbar.success(context, 'حُفظ الملف: $path');
       }

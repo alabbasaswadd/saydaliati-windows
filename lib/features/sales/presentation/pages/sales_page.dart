@@ -319,7 +319,7 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
   void _deleteCurrentLine() {
     final line = _currentLine;
     if (line == null) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     // التحديد ينتقل للسطر السابق (أو التالي) حتى يبقى الحذف المتتابع ممكناً.
@@ -336,7 +336,7 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     final grid = _grid;
     final line = _currentLine;
     if (grid == null || line == null) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     _focusCell(grid, _lineId(line), _fPrice, startEditing: true);
@@ -347,7 +347,7 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     final grid = _grid;
     final line = _currentLine;
     if (grid == null || line == null) {
-      AppSnackbar.info(context, 'لا توجد أسطر في الفاتورة');
+      AppSnackbar.error(context, 'لا توجد أسطر في الفاتورة');
       return;
     }
     _focusQuantityCell(grid, _lineId(line), startEditing: true);
@@ -442,23 +442,22 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         _unitCostInBase(line) - 0.005;
   }
 
-  /// Removes a line and shows a 2-second SnackBar with an undo action that
+  /// Removes a line and shows the unified top toast with an undo action that
   /// restores it to its original position.
   void _removeWithUndo(_PosLine line) {
     final index = _lines.indexOf(line);
     if (index < 0) return;
     setState(() => _lines.removeAt(index));
-    final messenger = ScaffoldMessenger.of(context);
-    messenger.clearSnackBars();
-    messenger.showSnackBar(SnackBar(
-      content: const Text(AppStrings.lineDeleted),
-      duration: const Duration(seconds: 2),
-      action: SnackBarAction(
-        label: AppStrings.undo,
-        onPressed: () =>
-            setState(() => _lines.insert(index.clamp(0, _lines.length), line)),
-      ),
-    ));
+    AppSnackbar.withAction(
+      context,
+      AppStrings.lineDeleted,
+      success: true,
+      actionLabel: AppStrings.undo,
+      onAction: () {
+        if (!mounted) return;
+        setState(() => _lines.insert(index.clamp(0, _lines.length), line));
+      },
+    );
   }
 
   /// Re-prices every line from its base salePrice into the selected currency
@@ -1632,11 +1631,10 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
       label: AppStrings.dateLabel,
       value: AppDate.ymd(_saleDate),
       onTap: () async {
-        final picked = await showDatePicker(
-          context: context,
-          initialDate: _saleDate,
-          firstDate: DateTime(_saleDate.year - 5),
-          lastDate: DateTime(_saleDate.year + 5),
+        final picked = await showAppDatePicker(
+          context,
+          initial: _saleDate,
+          helpText: AppStrings.dateLabel,
         );
         if (picked != null) setState(() => _saleDate = picked);
       },

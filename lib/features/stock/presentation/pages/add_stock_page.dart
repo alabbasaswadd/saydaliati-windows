@@ -108,7 +108,7 @@ class _AddStockPageState extends ConsumerState<AddStockPage> {
       if (!mounted) return;
       r.fold(
         (updated) => ref.read(medicineCatalogProvider.notifier).upsert(updated),
-        (f) => AppSnackbar.error(
+        (f) => AppSnackbar.warning(
             context, 'تم حفظ المخزون، لكن تعذّر حفظ الباركود: ${_msg(f)}'),
       );
     }

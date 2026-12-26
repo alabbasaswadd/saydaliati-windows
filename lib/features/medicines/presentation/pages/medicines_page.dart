@@ -124,7 +124,7 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
       if (!mounted) return;
       setState(() => _online = res);
       if (res.isEmpty) {
-        AppSnackbar.info(context, 'لا توجد نتائج على الإنترنت لـ «$q»');
+        AppSnackbar.warning(context, 'لا توجد نتائج على الإنترنت لـ «$q»');
       }
     } catch (_) {
       if (mounted) AppSnackbar.error(context, 'تعذّر البحث عبر الإنترنت');
