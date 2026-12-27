@@ -27,6 +27,7 @@ import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_side_sheet.dart';
+import 'package:saydaliati/shared/widgets/filters/invoice_sort.dart';
 import 'package:saydaliati/shared/widgets/filters/period_filter_list.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_dropdown.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -50,6 +51,9 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
 
   ReportPeriod? _period;
   String? _customerId;
+
+  /// فرزُ القائمة — بالتاريخ افتراضاً كما يرتّب الخادم. راجع [InvoiceSort].
+  InvoiceSort _sort = InvoiceSort.date;
 
   /// يمنع جدولةَ تطبيقٍ ثانٍ قبل أن يُنفَّذ الأول.
   bool _applyingPendingFilter = false;
@@ -190,6 +194,7 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
                 ? Icons.visibility_off_outlined
                 : Icons.visibility_outlined),
           ),
+          _sortButton(() => _sort, (v) => setState(() => _sort = v)),
           IconButton(
             tooltip: AppStrings.filters,
             onPressed: () => _scaffoldKey.currentState?.openEndDrawer(),
@@ -224,11 +229,14 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
               icon: Icons.receipt_long_outlined,
             );
           }
+          final items = [...sales];
+          _applySort(items, (s) => s.saleDate, (s) => s.invoiceNumber,
+              sort: _sort);
           return RefreshIndicator(
             onRefresh: () async => ref.invalidate(provider),
             child: InvoiceCardsGrid(
               children: [
-                for (final sale in sales) _card(sale, codeFor, customerName),
+                for (final sale in items) _card(sale, codeFor, customerName),
               ],
             ),
           );
@@ -384,3 +392,37 @@ class _FilterDrawer extends ConsumerWidget {
   }
 }
 
+/// يفرز قائمةَ فواتير في مكانها حسب [sort].
+///
+/// **تنازليٌّ دائماً** في الحالتين: الأحدث/الأعلى أوّلاً، كما يفعل الخادم.
+/// والرقمُ فاصلٌ ثانٍ عند الفرز بالتاريخ — فواتيرُ اليوم الواحد قد تتساوى
+/// تواريخُها (التاريخ يأتي من المستخدم) فيبقى ترتيبها ثابتاً بين بناءٍ وآخر
+/// بدل أن يتبدّل تحت العين.
+void _applySort<T>(
+  List<T> items,
+  DateTime Function(T) dateOf,
+  int Function(T) numberOf, {
+  required InvoiceSort sort,
+}) {
+  items.sort((a, b) => switch (sort) {
+        InvoiceSort.date => dateOf(b).compareTo(dateOf(a)) != 0
+            ? dateOf(b).compareTo(dateOf(a))
+            : numberOf(b).compareTo(numberOf(a)),
+        InvoiceSort.number => numberOf(b).compareTo(numberOf(a)),
+      });
+}
+
+/// زرُّ تبديل الفرز في شريط الصفحة.
+Widget _sortButton(InvoiceSort Function() get, ValueChanged<InvoiceSort> set) {
+  final current = get();
+  return PopupMenuButton<InvoiceSort>(
+    tooltip: AppStrings.sortLabel,
+    icon: const Icon(Icons.sort),
+    initialValue: current,
+    onSelected: set,
+    itemBuilder: (_) => [
+      for (final s in InvoiceSort.values)
+        PopupMenuItem(value: s, child: Text(s.label)),
+    ],
+  );
+}

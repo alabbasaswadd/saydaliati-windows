@@ -99,6 +99,15 @@ class _PurLine {
 
   final barcodeCtrl = TextEditingController();
 
+  /// سعر البيع للعموم لوحدة هذا السطر.
+  ///
+  /// يُهيّأ من سعر الدواء الحالي ويُرسَل مع الفاتورة — الخادم يكتبه على
+  /// `MedicineUnitPrice.SalePrice` إن تغيّر (راجع `ApplySalePricesAsync`).
+  /// فالاستلام والتسعير فعلٌ واحد بدل رحلةٍ ثانية إلى شاشة الأدوية.
+  final salePrice = TextEditingController();
+
+  double get salePriceAmt => double.tryParse(salePrice.text.trim()) ?? 0;
+
   double get discountAmt => double.tryParse(discount.text.trim()) ?? 0;
 
   double get lineTotal =>
@@ -122,6 +131,7 @@ class _PurLine {
     bonus.dispose();
     discount.dispose();
     barcodeCtrl.dispose();
+    salePrice.dispose();
   }
 }
 
@@ -170,6 +180,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   double _costPercent = _defaultCostPercent;
   static const double _defaultCostPercent = 82;
 
+  /// سعرُ بيع الوحدة (العموم) نصّاً، محوَّلاً إلى عملة الفاتورة. فارغٌ إن
+  /// لم يُسعَّر بعد — فلا يُكتب صفرٌ يبدو سعراً.
+  String _salePriceText(MedicineUnit unit, Currency? base, Currency? selected) {
+    if (unit.salePrice <= 0) return '';
+    return _plainNum(convertFromBase(unit.salePrice, base, selected));
+  }
+
   /// التكلفة المقترَحة لوحدة بعملة الفاتورة = سعر مبيعها × النسبة.
   double _suggestedCost(MedicineUnit unit, Currency? base, Currency? selected) =>
       convertFromBase(unit.salePrice * _costPercent / 100, base, selected);
@@ -205,6 +222,14 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         // لأن فرع الكلفة المقترَحة يقطع الحلقة بـ continue فكان الحسم
         // يبقى برقمه: حسمُ ألفَي ليرةٍ يصير ألفَي دولارٍ يقلب السطر سالباً
         // ويُفسد توزيعَ الحسم على كلفة الدفعات.
+        // سعرُ العموم مبلغٌ بعملة الفاتورة فيُحوَّل معها — وإلا صار سعرُ
+        // بيعٍ بالليرة معروضاً كأنّه بالدولار عند التبديل.
+        final typedSale = double.tryParse(line.salePrice.text.trim());
+        if (typedSale != null && typedSale != 0) {
+          line.salePrice.text = _plainNum(
+              convertFromBase(convertToBase(typedSale, base, from), base, to));
+        }
+
         final typedDisc = double.tryParse(line.discount.text.trim());
         if (typedDisc != null && typedDisc != 0) {
           final convertedDisc =
@@ -389,6 +414,11 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       if (it.bonusQuantity > 0) line.bonus.text = _plainNum(it.bonusQuantity);
       if (it.discount > 0) line.discount.text = _plainNum(it.discount);
       line.expiry = it.expiryDate;
+      // سعرُ العموم من الدواء نفسه لا من الفاتورة: الفاتورة تسجّل الكلفة،
+      // والسعر صفةٌ حاليّةٌ للدواء يراها المستخدم ليقرّر تعديلها.
+      // والمحرّر يعمل بالأساسية (العملة مُقفَلة في التعديل).
+      final u = med.units.where((x) => x.unitId == unitId).firstOrNull;
+      if (u != null) line.salePrice.text = _plainNum(u.salePrice);
       _lines.add(line);
     }
   }
@@ -483,9 +513,17 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     }
 
     final line = _PurLine(medicine: m, unitId: unit.unitId, unitPrice: cost);
+    // سعرُ العموم الحالي للوحدة، بعملة الفاتورة كالكلفة تماماً — فالعمودان
+    // متجاوران ولا يصحّ أن يُقرأ أحدهما بالدولار والآخر بالليرة.
+    line.salePrice.text = _salePriceText(unit, base, selected);
     setState(() => _lines.add(line));
-    // السطر الجديد يصبح النشِط فوراً، فلا نقرة قبل اختصار الكمية.
-    _focus.select(_lineId(line));
+    // السطر الجديد يصبح النشِط فوراً، وخليّةُ الكمية تُفتَح للكتابة: مَن اختار
+    // مادةً قصد أن يكتب كميتَها، فلا نقرةَ بينهما.
+    //
+    // إلا في المسح: خدمةُ الماسح لا تبتلع ضغطاتِ المفاتيح (راجع
+    // `BarcodeScannerService._onKey`)، فخليّةٌ مفتوحةٌ للكتابة تلتقط أرقامَ
+    // الباركود التالي كمّيةً — فيُكتفى بتحديد السطر.
+    _focus.select(_lineId(line), editField: fromScanner ? null : _fQty);
   }
 
   Future<void> _save(String? warehouseId, Currency? base) async {
@@ -587,6 +625,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             discount: serverConverts ? l.discountAmt : toBase(l.discountAmt),
             expiryDate: l.expiry,
             scannedBarcode: l.scannedBarcode,
+            // ترتيبُ السطر كما يراه المستخدم — يُحفَظ على الخادم فتعود
+            // الأسطر بالترتيب نفسه في كل فتحة (PurchaseItem.SortOrder).
+            sortOrder: _lines.indexOf(l),
+            // سعرُ العموم بالأساسية دائماً: سعرُ الدواء صفةٌ في دفتر
+            // الصيدلية لا رقمٌ في هذه الفاتورة، فلا يتبع علمَ
+            // amountsInOriginalCurrency. فارغٌ ⇒ null ⇒ لا مساس بالتسعير.
+            salePrice: l.salePriceAmt > 0 ? toBase(l.salePriceAmt) : null,
           ),
       ],
     );
@@ -1015,14 +1060,17 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     final line = _PurLine(medicine: m, unitId: unit.unitId);
     line.qty.text = '0';
     setState(() => _lines.add(line));
-    _focus.select(_lineId(line));
-    AppSnackbar.info(context, 'أدخل كمية البونص في عمود «بونص»');
+    // قلمُ بونصٍ خالص: كميتُه صفرٌ قصداً، فالخليّةُ المقصودة «بونص» لا
+    // «الكمية» — تُفتَح هي للكتابة بدل أن يُقال للمستخدم أين يذهب.
+    _focus.select(_lineId(line), editField: _fBonus);
   }
 
   // ─── جدول الفاتورة: غريد Trina حقيقي (نفس أسلوب فاتورة المبيعات) ──────────
 
   static const _fId = 'id';
+  static const _fNo = 'no';
   static const _fMed = 'med';
+  static const _fSale = 'sale';
   static const _fUnit = 'unit';
   static const _fCost = 'cost';
   static const _fQty = 'qty';
@@ -1179,6 +1227,36 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       onLoaded: _focus.attach,
       showColumnFilter: false,
       columns: [
+        // رقمُ السطر — أوّلُ عمود، قبل الأصناف.
+        //
+        // ترتيبُه محفوظٌ على الخادم (`PurchaseItem.SortOrder`) فلا يتبدّل بين
+        // فتحةٍ وأخرى: كانت الأسطر تعود من قاعدة البيانات بلا ترتيبٍ مضمون،
+        // فرقمُ السطر الذي يقرؤه الصيدليّ ويُحيل إليه يتغيّر تحت يده.
+        //
+        // وهو **موضعُ السطر لا معرّفُه**: يُحسَب عند الرسم من ترتيب العرض،
+        // فحذفُ سطرٍ من الوسط يُعيد ترقيم ما بعده فوراً بلا فجوات.
+        TrinaColumn(
+          title: '#',
+          field: _fNo,
+          type: TrinaColumnType.text(),
+          width: 52,
+          textAlign: TrinaColumnTextAlign.center,
+          enableEditingMode: false,
+          enableSorting: false,
+          enableColumnDrag: false,
+          renderer: (ctx) {
+            if (isNewRow(ctx.row)) return const SizedBox.shrink();
+            final i = ctx.stateManager.refRows.indexOf(ctx.row);
+            return Text(
+              '${i + 1}',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: Theme.of(context).hintColor,
+                fontFeatures: const [FontFeature.tabularFigures()],
+              ),
+            );
+          },
+        ),
         TrinaColumn(
           title: AppStrings.medicineName,
           field: _fMed,
@@ -1282,6 +1360,22 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         TrinaColumn(
           title: AppStrings.unitCost,
           field: _fCost,
+          type: TrinaColumnType.number(
+              format: '#,##0.##', locale: 'en', applyFormatOnInit: false),
+          width: 110,
+          textAlign: TrinaColumnTextAlign.center,
+          enableEditingMode: true,
+          checkReadOnly: (row, cell) => isNewRow(row),
+        ),
+        // سعرُ العموم — سعرُ بيع وحدةِ السطر، قابلٌ للتعديل من هنا.
+        //
+        // الفاتورةُ مناسبةُ التسعير الطبيعية: البضاعة تُستلَم ويُقرَّر سعرُ
+        // بيعها في النَّفَس نفسه، بدل رحلةٍ ثانية إلى شاشة الأدوية صنفاً صنفاً.
+        // وما يُكتب هنا يُرسَل مع الفاتورة فيُحدّث سعرَ الدواء على الخادم —
+        // تركُه كما هو لا يمسّ التسعير.
+        TrinaColumn(
+          title: 'سعر العموم',
+          field: _fSale,
           type: TrinaColumnType.number(
               format: '#,##0.##', locale: 'en', applyFormatOnInit: false),
           width: 110,
@@ -1458,6 +1552,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         for (final l in _lines)
           TrinaRow(cells: {
             _fId: TrinaCell(value: _lineId(l)),
+            // القيمة شكليّة: العمود يرسم موضعَ الصفّ لا هذه الخليّة.
+            _fNo: TrinaCell(value: ''),
             _fMed: TrinaCell(value: l.medicine.displayName),
             _fUnit: TrinaCell(
                 value: l.medicine.units
@@ -1467,6 +1563,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                     ''),
             _fCost: TrinaCell(
                 value: double.tryParse(l.price.text.trim()) ?? ''),
+            _fSale: TrinaCell(
+                value: double.tryParse(l.salePrice.text.trim()) ?? ''),
             _fQty: TrinaCell(value: double.tryParse(l.qty.text.trim()) ?? ''),
             _fBonus:
                 TrinaCell(value: double.tryParse(l.bonus.text.trim()) ?? ''),
@@ -1495,9 +1593,11 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         // صف الإضافة الدائم.
         TrinaRow(cells: {
           _fId: TrinaCell(value: _newRowId),
+          _fNo: TrinaCell(value: ''),
           _fMed: TrinaCell(value: ''),
           _fUnit: TrinaCell(value: ''),
           _fCost: TrinaCell(value: ''),
+          _fSale: TrinaCell(value: ''),
           _fQty: TrinaCell(value: ''),
           _fBonus: TrinaCell(value: ''),
           _fDiscount: TrinaCell(value: 0),
@@ -1526,6 +1626,13 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                   ? (e.value as num).toDouble()
                   : double.tryParse(e.value?.toString() ?? '');
               if (v != null && v >= 0) l.price.text = _plainNum(v);
+            case _fSale:
+              // سعرُ العموم مسموحٌ على قلم البونص أيضاً، بخلاف الكلفة:
+              // البونص بضاعةٌ تُباع وإن دخلت بكلفة صفر.
+              final v = e.value is num
+                  ? (e.value as num).toDouble()
+                  : double.tryParse(e.value?.toString() ?? '');
+              if (v != null && v >= 0) l.salePrice.text = _plainNum(v);
             case _fQty:
               final v = e.value is num
                   ? (e.value as num).toDouble()

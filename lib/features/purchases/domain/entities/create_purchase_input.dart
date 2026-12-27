@@ -113,6 +113,8 @@ class CreatePurchaseInput {
               'discount': l.discount,
               'note': l.note ?? '',
               'expiryDate': l.expiryDate?.toIso8601String(),
+              'sortOrder': l.sortOrder,
+              'salePrice': l.salePrice,
             },
         ],
       };
@@ -129,6 +131,8 @@ class CreatePurchaseLineInput {
     this.expiryDate,
     this.note,
     this.scannedBarcode,
+    this.sortOrder = 0,
+    this.salePrice,
   });
 
   final String medicineId;
@@ -152,6 +156,13 @@ class CreatePurchaseLineInput {
   /// fills the medicine's barcode (only if currently empty) when saving.
   final String? scannedBarcode;
 
+  /// ترتيبُ السطر في الفاتورة — يُحفَظ على الخادم فتعود الأسطر بترتيبها.
+  final int sortOrder;
+
+  /// سعرُ بيع الوحدة (العموم) **بالعملة الأساسية**، أو `null` لعدم المساس
+  /// بتسعير الدواء. راجع `ApplySalePricesAsync` على الخادم.
+  final double? salePrice;
+
   Map<String, dynamic> toJson(String warehouseId) => {
         'bonusQuantity': bonusQuantity,
         'discount': discount,
@@ -163,5 +174,7 @@ class CreatePurchaseLineInput {
         'note': note ?? '',
         'expiryDate': expiryDate?.toIso8601String(),
         'scannedBarcode': scannedBarcode,
+        'sortOrder': sortOrder,
+        'salePrice': salePrice,
       };
 }

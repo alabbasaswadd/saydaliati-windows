@@ -275,7 +275,20 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
 
   /// يجعل [line] هو السطر المحدَّد — يُستدعى بعد اختيار مادة فيصبح السطر
   /// الجديد جاهزاً لاختصارات الكمية والحذف بلا نقرة إضافية.
-  void _selectLine(_PosLine line) => _currentLineId = _lineId(line);
+  /// يجعل [line] هو السطر النشِط.
+  ///
+  /// [editField] يفتح تلك الخليّة **للكتابة** بعد إعادة بناء الشبكة — نظيرُ
+  /// [GridLineFocus.select] في شاشة الشراء. التركيز لا يُطبَّق الآن لأنّ
+  /// مفتاحَ الشبكة بصمةُ الأسطر: إضافةُ سطرٍ تُعيد بناءها وتُنشئ مديراً
+  /// جديداً، فأيُّ خليّةٍ تُحدَّد قبل ذلك تضيع.
+  void _selectLine(_PosLine line, {String? editField}) {
+    _currentLineId = _lineId(line);
+    if (editField != null) _pendingEditField = editField;
+  }
+
+  /// حقلٌ يُفتَح للتحرير مرّةً واحدة بعد إعادة البناء القادمة — يُستهلَك في
+  /// [_restoreSelection] فلا تخطف إعادةُ بناءٍ لاحقةٌ التحريرَ إلى الكمية.
+  String? _pendingEditField;
 
   /// يربط مدير الشبكة الجديد (كل إعادة بناء تعطي مديراً جديداً) ويعيد التحديد.
   void _attachGrid(TrinaGridStateManager manager) {
@@ -298,10 +311,14 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     final grid = _grid;
     if (id == null || grid == null) return;
 
+    // تُستهلَك هنا: النيّة تخصّ إعادةَ البناء التي تلت الإضافة وحدَها.
+    final editField = _pendingEditField;
+    _pendingEditField = null;
+
     // بعد اكتمال الإطار: الصفوف لم تُركَّب بعد أثناء onLoaded.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !identical(_grid, grid)) return;
-      _focusQuantityCell(grid, id, startEditing: false);
+      _focusCell(grid, id, editField ?? _fQty, startEditing: editField != null);
     });
   }
 
@@ -611,8 +628,13 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
 
     final line = _PosLine(medicine: med, unit: unit, unitPrice: price);
     setState(() => _lines.add(line));
-    // السطر المضاف يصير المحدَّد فوراً — فاختصار تعديل الكمية يعمل عليه مباشرة.
-    _selectLine(line);
+    // السطر المضاف يصير المحدَّد فوراً، وخليّةُ الكمية تُفتَح للكتابة: مَن
+    // اختار مادةً قصد أن يكتب كميتَها، فلا نقرةَ بينهما.
+    //
+    // إلا في المسح: خدمةُ الماسح لا تبتلع ضغطاتِ المفاتيح (راجع
+    // `BarcodeScannerService._onKey`)، فخليّةٌ مفتوحةٌ للكتابة تلتقط أرقامَ
+    // الباركود التالي كمّيةً — فيُكتفى بتحديد السطر.
+    _selectLine(line, editField: fromScanner ? null : _fQty);
     _loadBatches(line); // fetch expiry batches; default to nearest
   }
 

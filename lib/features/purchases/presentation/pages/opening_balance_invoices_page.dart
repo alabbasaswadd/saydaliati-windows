@@ -121,7 +121,15 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
           onRetry: () => ref.invalidate(openingBalancesListProvider),
         ),
         data: (purchases) {
-          final items = purchases;
+          // ترتيبٌ ثابت: الأحدث تاريخاً، والرقم فاصلٌ ثانٍ عند تساوي
+          // التواريخ. الصفحةُ عديمةُ الحالة (ConsumerWidget) فلا مفتاحَ فرزٍ
+          // هنا — عددُ فواتير أول المدة قليلٌ أصلاً، والترتيب المحاسبي يكفي.
+          final items = [...purchases]..sort((a, b) {
+              final byDate = b.purchaseDate.compareTo(a.purchaseDate);
+              return byDate != 0
+                  ? byDate
+                  : b.invoiceNumber.compareTo(a.invoiceNumber);
+            });
           if (items.isEmpty) {
             return const EmptyState(
               message: 'لا توجد فواتير أول مدة بعد',

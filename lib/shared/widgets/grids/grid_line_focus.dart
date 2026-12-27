@@ -45,6 +45,16 @@ class GridLineFocus {
   TrinaGridStateManager? _grid;
   String? _savedId;
 
+  /// حقلٌ يُفتَح للتحرير **مرّةً واحدة** بعد إعادة بناء الشبكة القادمة.
+  ///
+  /// التركيز لا يمكن تطبيقه لحظةَ إضافة السطر: مفتاحُ الشبكة بصمةُ الأسطر،
+  /// فإضافةُ سطرٍ تُعيد بناءها كاملةً وتُنشئ مديراً جديداً — وأيُّ خليّة
+  /// تُحدَّد قبل ذلك تضيع. فتُسجَّل النيّة هنا وتُستهلَك في [_restore].
+  ///
+  /// و«مرّةً واحدة» قصداً: إعادةُ بناءٍ لاحقةٍ لسببٍ آخر (تبديل عملة، تحرير
+  /// خليّة) لا تخطف التحرير إلى الكمية من تحت يد المستخدم.
+  String? _pendingEditField;
+
   TrinaGridStateManager? get grid => _grid;
 
   /// مُعرّف السطر الذي تعمل عليه الاختصارات.
@@ -59,7 +69,14 @@ class GridLineFocus {
 
   /// يجعل [id] هو السطر النشِط — يُستدعى بعد إضافة مادة فيصبح السطر الجديد
   /// جاهزاً للاختصارات بلا نقرة.
-  void select(String id) => _savedId = id;
+  ///
+  /// [editField] يفتح تلك الخليّة **للكتابة** بعد إعادة البناء (عادةً
+  /// [qtyField]): مَن اختار مادةً قصد أن يكتب كميتَها، فلا تُطلَب منه نقرةٌ
+  /// بينهما. ويبقى `null` عند الإضافة بالماسح — راجع [_pendingEditField].
+  void select(String id, {String? editField}) {
+    _savedId = id;
+    if (editField != null) _pendingEditField = editField;
+  }
 
   /// يُربَط بـ`AppGrid.onLoaded`: يُسجّل المدير الجديد ويعيد التحديد.
   void attach(TrinaGridStateManager manager) {
@@ -115,9 +132,14 @@ class GridLineFocus {
     final grid = _grid;
     if (id == null || grid == null) return;
 
+    // تُستهلَك هنا لا في الاستدعاء التالي — فنيّةُ «افتح الكمية للكتابة»
+    // تخصّ إعادةَ البناء التي تلت الإضافة وحدَها.
+    final editField = _pendingEditField;
+    _pendingEditField = null;
+
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!isMounted() || !identical(_grid, grid)) return;
-      _focus(grid, id, qtyField, startEditing: false);
+      _focus(grid, id, editField ?? qtyField, startEditing: editField != null);
     });
   }
 

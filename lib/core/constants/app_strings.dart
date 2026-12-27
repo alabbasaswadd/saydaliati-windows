@@ -373,6 +373,28 @@ abstract final class AppStrings {
       'الفاتورة. وتغييرُ تاريخ الصلاحية يُعيد ترتيبَ خروج الدفعات (FEFO) في '
       'كلّ بيعةٍ قادمة.';
 
+  /// حذفُ الدواء تعطيلٌ لا إزالة — راجع `Medicine.IsActive` على الخادم.
+  static const String deleteMedicineTitle = 'إخفاء دواء';
+  static const String deleteMedicineBody =
+      'يختفي الدواء من قائمتك ومن نقطة البيع، وتبقى فواتيره وحركاته وتقاريره كما هي — فلا تتغيّر أرقام الماضي. وإعادةُ إضافته لاحقاً (بالباركود أو بالاسم نفسه، يدوياً أو من الكاتلوغ) تُعيده بمخزونه وتاريخه، لا نسخةً جديدة فارغة.';
+  static const String deleteMedicineConfirm = 'إخفاء';
+  static const String medicineHidden = 'أُخفي الدواء — إعادة إضافته تُعيده';
+
+  /// سعر النت — سعر السوق المرجعي من النشرة، غير كلفة الشراء المحسوبة.
+  static const String netPriceLabel = 'سعر النت';
+
+  /// فرزُ قوائم الفواتير. الافتراضي بالتاريخ — وهو الأصحّ محاسبياً: ترتيبُ
+  /// الأحداث لا ترتيبُ الإدخال. والأرقام قد لا تُسايره لأنها تُمنح لحظةَ
+  /// الإنشاء بينما التاريخ يختاره المستخدم، فيُتاح الفرزُ بالرقم لمن أراده.
+  static const String sortByDate = 'الأحدث تاريخاً';
+  static const String sortByNumber = 'الأعلى رقماً';
+  static const String sortLabel = 'الفرز';
+
+  /// شكل جرعة خارج القائمة المغلقة.
+  static const String customDosageFormToggle = 'شكل جرعة غير موجود بالقائمة';
+  static const String customDosageFormLabel = 'شكل الجرعة المخصّص';
+  static const String customDosageFormHint = 'مثال: لصاقة، رذاذ أنفي، فوّار';
+
   static const String editExpiryTitle = 'تصحيح تاريخ صلاحية';
   static const String editExpiryBody =
       'تاريخُ الصلاحية مفتاحُ ترتيب خروج الدفعات (FEFO): تغييرُه يُقدّم هذه '

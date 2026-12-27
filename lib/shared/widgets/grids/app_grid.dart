@@ -15,6 +15,18 @@ TrinaGridConfiguration appGridConfiguration(BuildContext context) {
   final scheme = theme.colorScheme;
   final border = context.semantic.border;
   return TrinaGridConfiguration(
+    // **الأسهم تنتقل بين الخلايا حتى والخليّة مفتوحةٌ للكتابة.**
+    //
+    // الافتراضي `false`: يمين/يسار يحرّكان مؤشّرَ النصّ داخل الحقل ولا
+    // يغادران الخليّة (راجع `TrinaGridActionMoveCellFocus` و
+    // `moveCurrentCell(force:)`). وفاتورةٌ تُملأ بلوحة المفاتيح تُدخَل خليّةً
+    // خليّة — كمية ثمّ سعر ثمّ صلاحية — فاشتراطُ Escape أو نقرةٍ بين كلّ
+    // حقلين يكسر الإيقاع، ويزداد وضوحاً بعد أن صارت خليّةُ الكمية تُفتَح
+    // للكتابة فور إضافة الصنف.
+    //
+    // والعموديُّ (أعلى/أسفل) غير مشمول قصداً: هو لا يُحجَب أصلاً أثناء
+    // التحرير — الشرط في المكتبة على الأفقيّ وحده.
+    enableMoveHorizontalInEditing: true,
     // تمدد تلقائي: الأعمدة تتوزّع على كامل عرض الشبكة بنسبة عرضها المحدد،
     // وتعديل عرض عمود يدوياً يدفع/يسحب جيرانه فيبقى الجدول مالئاً للشاشة.
     columnSize: const TrinaGridColumnSizeConfig(
