@@ -18,6 +18,7 @@ class CreateSaleInput {
     this.isPrescription = false,
     this.paymentAccountId,
     this.discountAmount = 0,
+    this.clientRequestId,
   });
 
   final String currencyId;
@@ -52,7 +53,16 @@ class CreateSaleInput {
   /// حسم على مستوى الفاتورة (قيمة بالعملة الأساسية).
   final double discountAmount;
 
+  /// مفتاح تكرار يولَّد مرة واحدة لكل فاتورة تُؤلَّف على الشاشة — نظيرُ
+  /// [CreatePurchaseInput.clientRequestId].
+  ///
+  /// `createSale` يضع مفتاحَ الطابور مكانَه (انظر هناك)؛ وقيمتُه هنا تلزم
+  /// **التحديث**: عمليتُه «عكسٌ ثمّ إعادةُ تطبيق»، فمهلةُ شبكةٍ انتهت بعد
+  /// نجاح الخادم ثمّ ضغطةُ «حفظ» ثانية كانت تُعيد الدورةَ كلَّها.
+  final String? clientRequestId;
+
   Map<String, dynamic> toJson() => {
+        'clientRequestId': clientRequestId,
         'customerId': customerId,
         'userId': null,
         'currencyId': currencyId,

@@ -12,6 +12,7 @@ extension PurchaseDtoMapper on PurchaseDto {
         totalAmount: (totalAmount ?? 0).toDouble(),
         discountAmount: (discountAmount ?? 0).toDouble(),
         paymentAccountId: paymentAccountId ?? '',
+        warehouseId: warehouseId ?? '',
         items: (items ?? const []).map((i) => i.toEntity()).toList(),
         isOpeningBalance: isOpeningBalance ?? false,
       );

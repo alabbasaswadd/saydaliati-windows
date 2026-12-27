@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
@@ -91,15 +94,52 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
         _currencyId = null;
       });
 
-  Future<void> _edit(Sale sale) {
-    return Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => SalesPage(saleToEdit: sale)),
+  /// التعديل يحتاج أسطرَ الفاتورة كاملةً، فتُجلَب بالمعرّف إن كان صفُّ القائمة
+  /// بلا أسطر — كما يفعل `PurchaseCreatePage._ensurePrefill`. صفُّ القائمة
+  /// يحملها اليوم، لكنّ خادماً يُقلّمها يوماً لتخفيف الحمل كان سيفتح المحرّر
+  /// فارغاً وحفظُه يمحو الفاتورة.
+  Future<void> _edit(Sale sale) async {
+    if (!ref.read(effectiveOnlineProvider)) {
+      AppSnackbar.error(context, AppStrings.editNeedsOnline);
+      return;
+    }
+    var full = sale;
+    if (sale.items.isEmpty) {
+      final r = await ref.read(saleRepositoryProvider).getSale(sale.id);
+      if (!mounted) return;
+      // الجلبُ إن فشل يُبلَّغ ويُوقِف الفتح: محرّرٌ يُفتح بلا أسطر وحفظُه
+      // يمحو الفاتورة — وهو أسوأ من ألّا يُفتح.
+      final failure = r.fold((s) {
+        full = s;
+        return null;
+      }, (f) => f);
+      if (failure != null) {
+        showFailureSnackbar(context, failure);
+        return;
+      }
+    }
+    if (!mounted) return;
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(builder: (_) => SalesPage(saleToEdit: full)),
     );
   }
 
   Future<void> _delete(Sale sale) async {
-    final ok = await showDeleteConfirmationDialog(context,
-        itemName: '${AppStrings.invoiceLabel} #${sale.invoiceNumber}');
+    if (!ref.read(effectiveOnlineProvider)) {
+      AppSnackbar.error(context, AppStrings.deleteNeedsOnline);
+      return;
+    }
+    // تأكيدٌ يقول ما سيحدث — لا «هل أنت متأكد؟» الجافّة. حذفُ فاتورةٍ عمليةٌ
+    // محاسبية ومخزنية معاً، وبعضُها يرفضه الخادم (مرتجعٌ أو دفعةٌ مستهلَكة)،
+    // فالأجدر أن يُقال ذلك قبل الضغط لا بعد رفضٍ مُبهَم.
+    final ok = await showConfirmationDialog(
+      context,
+      title: '${AppStrings.delete} ${AppStrings.invoiceLabel} #${sale.invoiceNumber}',
+      message: AppStrings.deleteSaleBody,
+      confirmLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      destructive: true,
+    );
     if (!ok || !context.mounted) return;
     final result = await ref.read(saleRepositoryProvider).deleteSale(sale.id);
     if (!context.mounted) return;
@@ -239,8 +279,15 @@ class _SalesListPageState extends ConsumerState<SalesListPage> {
       onTap: () => Navigator.of(context).push(
         MaterialPageRoute<void>(builder: (_) => SaleDetailPage(sale: sale)),
       ),
-      onEdit: () => _edit(sale),
-      onDelete: () => _delete(sale),
+      // زرٌّ لا يملك المستخدم صلاحيتَه لا يُعرَض أصلاً (كلتا المعاملتين
+      // قابلتان للعدم). والخادم يفرض الصلاحية على كل حال — الإخفاء هنا
+      // تجربةُ استخدام: لا يُعرَض فعلٌ يردّه الخادم بـ403.
+      onEdit: ref.hasPermission(PermissionCodes.salesUpdate)
+          ? () => _edit(sale)
+          : null,
+      onDelete: ref.hasPermission(PermissionCodes.salesDelete)
+          ? () => _delete(sale)
+          : null,
     );
   }
 

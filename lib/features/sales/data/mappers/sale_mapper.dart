@@ -16,6 +16,7 @@ extension SaleDtoMapper on SaleDto {
         exchangeRate: (exchangeRate ?? 1).toDouble(),
         isPrescription: isPrescription ?? false,
         paymentAccountId: paymentAccountId ?? '',
+        warehouseId: warehouseId ?? '',
         items: (items ?? const []).map((i) => i.toEntity()).toList(),
       );
 }
@@ -28,6 +29,7 @@ extension SaleItemDtoMapper on SaleItemDto {
     return SaleLine(
       medicineId: medicineId ?? '',
       unitId: unitId ?? '',
+      stockId: stockId ?? '',
       medicineName: medicine?.brandName ?? medicine?.genericName ?? '',
       unitName: unit?.name ?? '',
       individual: price,

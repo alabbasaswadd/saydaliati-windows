@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/app/sync/data_sync_controller.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/features/sales/domain/entities/pending_sale.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sales_page.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
@@ -101,23 +103,27 @@ class _PendingCard extends ConsumerWidget {
         trailing: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            IconButton(
-              tooltip: AppStrings.edit,
-              icon: const Icon(Icons.edit_outlined),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => SalesPage(
-                    queuedId: sale.id,
-                    queuedPayload: sale.payload,
+            // فاتورةٌ في الطابور تبقى فاتورة — تتبع صلاحيتَي تعديل البيع
+            // وحذفه كأختها المُزامَنة. (وهي محليّة بحتة فلا تحتاج اتصالاً.)
+            if (ref.hasPermission(PermissionCodes.salesUpdate))
+              IconButton(
+                tooltip: AppStrings.edit,
+                icon: const Icon(Icons.edit_outlined),
+                onPressed: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => SalesPage(
+                      queuedId: sale.id,
+                      queuedPayload: sale.payload,
+                    ),
                   ),
                 ),
               ),
-            ),
-            IconButton(
-              tooltip: AppStrings.delete,
-              icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
-              onPressed: () => _confirmDelete(context, ref),
-            ),
+            if (ref.hasPermission(PermissionCodes.salesDelete))
+              IconButton(
+                tooltip: AppStrings.delete,
+                icon: Icon(Icons.delete_outline, color: theme.colorScheme.error),
+                onPressed: () => _confirmDelete(context, ref),
+              ),
           ],
         ),
       ),

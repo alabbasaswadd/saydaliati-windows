@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
@@ -32,13 +34,29 @@ class _StockPageState extends ConsumerState<StockPage> {
   TrinaGridStateManager? _gridManager;
   String _query = '';
 
+  /// صلاحيةُ تسوية المخزون — تُقرأ في `build` (الأعمدة تُبنى خارج `ref`).
+  bool _canAdjust = true;
+
   /// تعديل دفعة مخزون موجودة — بوب أب بأسلوب سطح المكتب (لا صفحة كاملة)، لأن
   /// الحقول قليلة (الكمية/سعر الشراء/الصلاحية) والدواء نفسه ثابت.
   Future<void> _editStock(Stock s) async {
+    // تأكيدٌ يسبق الحوار، كما يسبق الحذفَ تأكيدُه أدناه. وتعديلُ الدفعة ليس
+    // أهونَ من حذفها: يُرحّل قيدَ فرق قيمة (4300/1104)، ويُغيّر كلفةَ ما
+    // سجّلته فاتورةُ الشراء وتاريخَ صلاحيته بلا أن تُمَسّ الفاتورة ولا يبقى
+    // ما يربط التغييرَ بها — وكان يحفظ بلا كلمةٍ واحدة.
+    final go = await showConfirmationDialog(
+      context,
+      title: AppStrings.editStockTitle,
+      message: '${s.medicineName}\n\n${AppStrings.editStockBody}',
+      confirmLabel: AppStrings.continueLabel,
+      icon: Icons.inventory_2_outlined,
+    );
+    if (!go || !mounted) return;
     final saved = await showDialog<bool>(
       context: context,
       builder: (_) => _EditStockDialog(stock: s),
     );
+    if (!mounted) return;
     if (saved == true && mounted) {
       // التعديل صار يرحّل قيد فرق قيمة على الخادم (4300/1104) — قيمةُ
       // المخزون في الداشبورد تتغيّر معه لا الكميات وحدها.
@@ -85,6 +103,7 @@ class _StockPageState extends ConsumerState<StockPage> {
   @override
   Widget build(BuildContext context) {
     final async = ref.watch(stockListProvider);
+    _canAdjust = ref.hasPermission(PermissionCodes.inventoryAdjust);
     return Scaffold(
       appBar: AppBar(
         title: const Text(AppStrings.stockTitle),
@@ -159,7 +178,8 @@ class _StockPageState extends ConsumerState<StockPage> {
       onLoaded: (m) => _gridManager = m,
       onRowDoubleTap: (e) {
         final s = byId[e.row.cells[_fId]?.value];
-        if (s != null) _editStock(s);
+        // النقرة المزدوجة بابٌ ثانٍ إلى التعديل — تتبع الصلاحية نفسها.
+        if (s != null && _canAdjust) _editStock(s);
       },
       // دفعة منتهية الصلاحية أو نفدت كميتها → تظليل تحذيري لكامل السطر.
       rowColorCallback: (ctx) {
@@ -203,19 +223,23 @@ class _StockPageState extends ConsumerState<StockPage> {
           return Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              IconButton(
-                icon: const Icon(Icons.edit_outlined, size: 16),
-                visualDensity: VisualDensity.compact,
-                tooltip: AppStrings.edit,
-                onPressed: () => _editStock(s),
-              ),
-              IconButton(
-                icon: Icon(Icons.delete_outline,
-                    size: 16, color: Theme.of(context).colorScheme.error),
-                visualDensity: VisualDensity.compact,
-                tooltip: AppStrings.delete,
-                onPressed: () => _delete(s),
-              ),
+              // تعديلُ دفعةٍ أو حذفُها تسويةُ مخزونٍ محاسبية — نفس صلاحية
+              // «تسوية» في تقرير المخزون (inventory.adjust)، لا أقلّ.
+              if (_canAdjust) ...[
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppStrings.edit,
+                  onPressed: () => _editStock(s),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline,
+                      size: 16, color: Theme.of(context).colorScheme.error),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppStrings.delete,
+                  onPressed: () => _delete(s),
+                ),
+              ],
             ],
           );
         },

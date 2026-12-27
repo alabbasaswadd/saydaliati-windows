@@ -17,6 +17,11 @@ abstract class Purchase with _$Purchase {
     @Default(0) double discountAmount,
     @Default(0) int invoiceNumber,
     @Default('') String paymentAccountId,
+
+    /// مستودعُ الفاتورة — يُعيد التعديلُ أثرَها إليه لا إلى مستودع الجهاز.
+    /// فارغٌ إن لم يُعِده الخادم.
+    @Default('') String warehouseId,
+
     @Default(<PurchaseLine>[]) List<PurchaseLine> items,
 
     /// فاتورة أول المدة — مخزون افتتاحي بلا مورّد، مقيَّدة مقابل رأس المال.

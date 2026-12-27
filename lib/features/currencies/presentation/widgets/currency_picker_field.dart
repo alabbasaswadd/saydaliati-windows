@@ -16,6 +16,8 @@ class CurrencyPickerField extends StatelessWidget {
     this.label,
     this.hint,
     this.compact = false,
+    this.enabled = true,
+    this.disabledReason,
     super.key,
   });
 
@@ -24,6 +26,14 @@ class CurrencyPickerField extends StatelessWidget {
   final ValueChanged<Currency> onSelected;
   final String? label;
   final String? hint;
+
+  /// هل العملة قابلة للتبديل؟ `false` يُجمّد الحقل على قيمته ويُبدّل أيقونة
+  /// البحث بقفل — تعديلُ فاتورةٍ محفوظة لا يُبدّل عملتَها (مبالغها مخزَّنة
+  /// بالأساسية وجسمُ التحديث لا يحمل عملةً أصلية يُحوَّل عنها).
+  final bool enabled;
+
+  /// سببُ التجميد — يظهر تلميحاً عند التمرير، فلا يبقى الحقلُ جامداً بلا تفسير.
+  final String? disabledReason;
 
   /// نسخة شريط أدوات الفاتورة: نفس الحقل بارتفاع وحدّ وأيقونات موحّدة مع بقية
   /// عناصر الشريط ([AppToolbarField]). الافتراضي `false` فلا تتغيّر الشاشات
@@ -48,21 +58,24 @@ class CurrencyPickerField extends StatelessWidget {
         label: label,
         value: text,
         placeholder: hint ?? 'اختر عملة',
-        trailing: toolbarTrailingIcon(context, Icons.search),
-        onTap: pick,
+        trailing: toolbarTrailingIcon(
+            context, enabled ? Icons.search : Icons.lock_outline),
+        onTap: enabled ? pick : null,
+        tooltip: enabled ? null : disabledReason,
       );
     }
 
-    return InkWell(
+    final field = InkWell(
       borderRadius: AppRadius.brMd,
-      onTap: pick,
+      onTap: enabled ? pick : null,
       child: InputDecorator(
         decoration: InputDecoration(
           labelText: label,
+          enabled: enabled,
           prefixIcon: const Icon(Icons.payments_outlined),
-          suffixIcon: const Padding(
-            padding: EdgeInsets.only(right: AppSpacing.sm),
-            child: Icon(Icons.search),
+          suffixIcon: Padding(
+            padding: const EdgeInsets.only(right: AppSpacing.sm),
+            child: Icon(enabled ? Icons.search : Icons.lock_outline),
           ),
         ),
         child: Text(
@@ -74,6 +87,9 @@ class CurrencyPickerField extends StatelessWidget {
         ),
       ),
     );
+
+    if (enabled || disabledReason == null) return field;
+    return Tooltip(message: disabledReason!, child: field);
   }
 }
 

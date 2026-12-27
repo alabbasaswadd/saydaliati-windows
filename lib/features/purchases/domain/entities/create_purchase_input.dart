@@ -76,17 +76,29 @@ class CreatePurchaseInput {
 
   /// Body for `PUT pharmacy-api/Purchase/{id}` (UpdatePurchaseRequest). The
   /// backend keeps the original currency/payment method; amounts are already
-  /// in base. paymentAccountId CAN change (kept as-is on the server if null).
+  /// in base (حقلُ العملة مُقفَل في وضع التعديل فلا تصل أرقامٌ أجنبية).
+  /// paymentAccountId CAN change (kept as-is on the server if null).
   Map<String, dynamic> toUpdateJson(String id) => {
+        // مفتاحُ التكرار كما في الإنشاء. والتحديثُ أحوجُ إليه: عمليتُه «عكسٌ
+        // ثمّ إعادةُ تطبيق»، فمهلةُ شبكةٍ انتهت بعد نجاح الخادم ثمّ ضغطةُ
+        // «حفظ» ثانية كانت تُعيد الدورةَ كلَّها على فاتورةٍ عُدِّلت فعلاً.
+        'clientRequestId': clientRequestId,
         'supplierId': supplierId,
         'userId': null,
         'purchaseDate': purchaseDate.toUtc().toIso8601String(),
         'totalAmount': totalAmount,
         'discountAmount': discountAmount,
         'paymentAccountId': paymentAccountId,
+        'note': note,
+        // طبيعةُ الفاتورة تُعاد كما هي: فاتورةُ أوّل مدةٍ مقيَّدةٌ مقابل رأس
+        // المال لا كشراءٍ من مورّد، وغيابُ الحقل يتركها لافتراض الخادم.
+        'isOpeningBalance': isOpeningBalance,
         'items': [
           for (final l in lines)
             {
+              // معرّفٌ صفريّ = «سطرٌ جديد» عند الخادم. يبقى كذلك لأنّ
+              // `PurchaseItemDto` لا يُعيد معرّفَ السطر أصلاً، فلا هويّةَ
+              // لنُعيدها. ومتى أعادها الخادمُ تُقرأ هنا بدل الصفر.
               'id': '00000000-0000-0000-0000-000000000000',
               'purchaseId': id,
               'warehouseId': warehouseId,

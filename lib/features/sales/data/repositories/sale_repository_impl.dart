@@ -114,6 +114,9 @@ class SaleRepositoryImpl implements SaleRepository {
     try {
       final body = <String, dynamic>{
         'id': id,
+        // مفتاحُ التكرار — التحديثُ «عكسٌ ثمّ إعادةُ تطبيق»، فإعادةُ إرساله
+        // بعد مهلةٍ انتهت وقد نجح الخادمُ فعلاً كانت تُعيد الدورةَ كلَّها.
+        'clientRequestId': input.clientRequestId,
         'customerId': input.customerId,
         'currencyId': input.currencyId,
         'userId': null,
@@ -122,7 +125,14 @@ class SaleRepositoryImpl implements SaleRepository {
         'discountAmount': input.discountAmount,
         'paymentMethod': input.paymentMethod.wire,
         'paymentAccountId': input.paymentAccountId,
+        'isPrescription': input.isPrescription,
         'amountsInOriginalCurrency': input.amountsInOriginalCurrency,
+        // عملةُ الإصدار الأصلية وسعرُ صرفها يُعادان كما كانا، لا يُحذفان.
+        // كان الجسمُ يحمل علمَ «المبالغ بالعملة الأصلية» ويُسقط العملةَ
+        // نفسها — علمٌ يقول «حوِّلْ» بلا ما يُحوَّل منه — فتفقد فاتورةُ
+        // الدولار أثرَها الأصليّ بمجرّد فتحها وحفظها.
+        'originalCurrencyId': input.originalCurrencyId,
+        'exchangeRate': input.exchangeRate,
         'saleItems': input.lines
             .map((l) => l.toJson(input.currencyId, input.warehouseId))
             .toList(),

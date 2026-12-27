@@ -16,6 +16,7 @@ class PurchaseDto {
     this.isOpeningBalance,
     this.supplierId,
     this.paymentMethod,
+    this.warehouseId,
   });
 
   final String? id;
@@ -31,6 +32,9 @@ class PurchaseDto {
   /// يلزم شاشة التعديل لتعرض المورّد وطريقة الدفع الأصليّين.
   final String? supplierId;
   final int? paymentMethod;
+
+  /// مستودعُ الفاتورة — انظر [SaleDto.warehouseId].
+  final String? warehouseId;
 
   factory PurchaseDto.fromJson(Map<String, dynamic> json) =>
       _$PurchaseDtoFromJson(json);

@@ -18,7 +18,6 @@ import 'package:saydaliati/features/currencies/presentation/widgets/currency_pic
 import 'package:saydaliati/features/customers/customer_providers.dart';
 import 'package:saydaliati/features/customers/domain/entities/customer.dart';
 import 'package:saydaliati/features/customers/presentation/widgets/customer_picker_field.dart';
-import 'package:saydaliati/features/suppliers/supplier_providers.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
@@ -37,6 +36,7 @@ import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/shortcut_hints_bar.dart';
+import 'package:saydaliati/features/suppliers/supplier_providers.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
@@ -52,6 +52,7 @@ import 'package:saydaliati/shared/widgets/inputs/app_number_field.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_toolbar_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
+import 'package:uuid/uuid.dart';
 
 /// One receipt line held in memory (there is no cart on the backend).
 class _PosLine {
@@ -66,6 +67,17 @@ class _PosLine {
   // Available expiry batches + the chosen one (default: nearest expiry).
   List<MedicineBatch> batches = const [];
   MedicineBatch? selectedBatch;
+
+  /// دفعةُ هذا السطر كما كانت في الفاتورة المفتوحة للتعديل.
+  ///
+  /// حقلٌ مستقلّ عن [batches] و[selectedBatch] قصداً: الدفعةُ المستعادة
+  /// **هويّةٌ** لا قراءةُ مخزون. وحشرُها في [batches] كان يُفسد أمرين —
+  /// فحصُ السالب يقارن الكمية بالوحدة الأساسية بكميةٍ بوحدة البيع فيُنذر
+  /// كاذباً (علبةٌ من عشرين تُقرأ واحدة)، ومنتقي الصلاحية يعرض خياراً
+  /// وحيداً بلا تاريخٍ يُعرَف به.
+  ///
+  /// يُرسَل عند الحفظ ما لم يختر المستخدم دفعةً صراحةً — انظر `_submit`.
+  String? pinnedStockId;
 
   double get total => unitPrice * quantity - discount;
 }
@@ -170,6 +182,18 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
   bool _isPrescription = false;
   bool _submitting = false;
   bool _prefilled = false;
+
+  /// أقلامٌ في الفاتورة المفتوحة للتعديل لم يُعثَر على أدويتها في الكاتلوغ،
+  /// فلم تُعرَض. كانت تُتخطّى بـ`continue` صامت ثمّ يُعيد الحفظُ بناءَ الحمولة
+  /// من الأسطر الباقية فيُسقطها من الفاتورة نهائياً. تُسمّى الآن في شريطٍ فوق
+  /// الفاتورة، ويُستأذَن عليها صراحةً قبل الحفظ.
+  final List<String> _droppedLines = [];
+
+  /// مفتاحُ التكرار لهذه الفاتورة — يولَّد مرّةً عند فتح المحرّر ويبقى عبر
+  /// كلّ محاولات الحفظ، فإعادةُ إرسالٍ بعد مهلةٍ انتهت لا تُنشئ فاتورةً
+  /// ثانية ولا تُعيد دورةَ «عكسٍ وإعادةِ تطبيق» على فاتورةٍ عُدِّلت فعلاً.
+  String _clientRequestId = const Uuid().v4();
+
   double _discountAmount = 0;
   late final _discountAmountCtrl = TextEditingController();
 
@@ -360,6 +384,13 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
   /// تغيير عملة الفاتورة من الاختصار — نفس قائمة حقل العملة في الشريط
   /// (الأساسية + كل عملة لها سعر صرف موجب)، ثم يُعاد تسعير الأسطر.
   Future<void> _pickCurrencyByShortcut() async {
+    // الاختصار بابٌ ثالث إلى العملة — بعد حقل الشريط ومنتقي حساب الدفع —
+    // فيُقفَل في التعديل مثلهما، وإلا التفّ على الحقل المُقفَل وأعاد تسعير
+    // أسطر فاتورةٍ محفوظة بأسعار اليوم.
+    if (_isEdit) {
+      AppSnackbar.error(context, AppStrings.currencyLockedOnEdit);
+      return;
+    }
     final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
     final selectable = currencies
         .where((c) => c.isBaseCurrency || c.exchangeRate > 0)
@@ -660,6 +691,22 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     // بمفتاحَين مختلفين. finally يخفضه على كل مسارات الخروج.
     setState(() => _submitting = true);
     try {
+    // أقلامٌ لم تُحمَّل: يُستأذَن عليها بالاسم قبل أن يمحوها الحفظ. ولا يُمنَع
+    // الحفظُ منعاً باتّاً — دواءٌ حُذف من الكاتلوغ فعلاً كان سيُجمّد فاتورتَه
+    // إلى الأبد.
+    if (_droppedLines.isNotEmpty) {
+      final ok = await showConfirmationDialog(
+        context,
+        title: AppStrings.missingLinesTitle,
+        message: '${AppStrings.missingLinesBody}\n'
+            '${_droppedLines.map((n) => '• $n').join('\n')}',
+        confirmLabel: AppStrings.saveAnyway,
+        icon: Icons.report_problem_outlined,
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
+
     // تحذير/منع البيع في السالب حسب الإعداد العام (معلومات الدفعات المحمّلة فقط).
     final negativeMeds = _negativeStockMedicines();
     if (negativeMeds.isNotEmpty) {
@@ -718,19 +765,37 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     final serverConverts =
         isForeign && ref.read(serverCapabilitiesProvider).value
                 ?.amountsInOriginalCurrency == true;
+    // تعديلُ فاتورةٍ محفوظة: عملتُها الأصلية وسعرُ صرفها يُعادان كما كانا.
+    // الحقلُ مُقفَل في التعديل فـ`isForeign` فيه `false` دائماً، ولولا هذا
+    // الاستثناء لسافر `null` و`1` إلى الخادم فمَحَيا أثرَ فاتورةِ الدولار.
+    final edited = widget.saleToEdit;
+    final keepOriginalCurrency = edited != null;
     final input = CreateSaleInput(
+      clientRequestId: _clientRequestId,
       currencyId: base?.id ?? currencyId,
       customerId: (_customerId != null && _customerId!.isNotEmpty) ? _customerId : null,
-      originalCurrencyId: isForeign ? selected.id : null,
+      originalCurrencyId: keepOriginalCurrency
+          ? (edited.originalCurrencyId.isNotEmpty
+              ? edited.originalCurrencyId
+              : null)
+          : (isForeign ? selected.id : null),
       // السعر يُشتقّ على الخادم ويُتجاهَل ما يُرسَل هنا — نُبقيه للتوافق مع
       // الخوادم الأقدم فقط.
-      exchangeRate: (isForeign && base.exchangeRate > 0)
-          ? selected.exchangeRate / base.exchangeRate
-          : 1,
+      exchangeRate: keepOriginalCurrency
+          ? edited.exchangeRate
+          : (isForeign && base.exchangeRate > 0)
+              ? selected.exchangeRate / base.exchangeRate
+              : 1,
       // المبالغ تُرسَل بعملة الفاتورة كما كتبها المستخدم؛ الخادم يحوّلها
       // بسعره، فلا يختلف الرقم المُرحَّل باختلاف الجهاز الذي أصدر الفاتورة.
       amountsInOriginalCurrency: serverConverts,
-      warehouseId: warehouseId,
+      // مستودعُ الفاتورة نفسِها عند التعديل، لا مستودعُ هذا الجهاز: فاتورةٌ
+      // صدرت من «الفرع» تُعدَّل على جهازٍ افتراضيُّه «الرئيسي» كانت تنقل
+      // أثرَها المخزنيّ كلَّه إلى المستودع الخطأ. وخادمٌ لا يُعيد الحقل
+      // يتركه فارغاً فنسقط إلى الافتراضي كما كان.
+      warehouseId: (keepOriginalCurrency && edited.warehouseId.isNotEmpty)
+          ? edited.warehouseId
+          : warehouseId,
       saleDate: _saleDate,
       totalAmount: serverConverts ? _total : toBase(_total),
       discountAmount: serverConverts ? _discountAmount : toBase(_discountAmount),
@@ -747,7 +812,10 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
             baseQuantity: l.quantity *
                 (l.unit.conversionFactor > 0 ? l.unit.conversionFactor : 1),
             discount: serverConverts ? l.discount : toBase(l.discount),
-            stockId: l.selectedBatch?.stockId,
+            // اختيارُ المستخدم الصريح أوّلاً، وإلا دفعةُ الفاتورة الأصلية
+            // كما كانت (تعديل) — ولا شيءَ في بيعةٍ جديدة بلا اختيار فيتولّى
+            // الخادمُ التوزيعَ بـFEFO كما كان.
+            stockId: l.selectedBatch?.stockId ?? l.pinnedStockId,
           ),
       ],
     );
@@ -782,6 +850,9 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
           return;
         }
         setState(() {
+          // فاتورةٌ جديدة = مفتاحٌ جديد، وإلا رأى الخادمُ البيعةَ التالية
+          // تكراراً للسابقة فأعادها بدل تسجيلها.
+          _clientRequestId = const Uuid().v4();
           _lines.clear();
           _saleDate = DateTime.now();
           _payMethod = PaymentMethod.cash;
@@ -958,15 +1029,28 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     _discountAmountCtrl.text =
         sale.discountAmount > 0 ? sale.discountAmount.toString() : '';
     _lines.clear();
+    _droppedLines.clear();
     for (final line in sale.items) {
       final med = catalog.where((m) => m.id == line.medicineId).firstOrNull;
-      if (med == null || med.units.isEmpty) continue;
+      if (med == null || med.units.isEmpty) {
+        // لا `continue` صامت: القلم يُسمّى ليُقال للمستخدم ما الذي لم يُحمَّل.
+        _droppedLines.add(line.medicineName.isNotEmpty
+            ? line.medicineName
+            : line.medicineId);
+        continue;
+      }
       final unit =
           med.units.where((u) => u.unitId == line.unitId).firstOrNull ??
               med.units.first;
-      _lines.add(_PosLine(medicine: med, unit: unit, unitPrice: line.individual)
-        ..quantity = line.quantity
-        ..discount = line.discount);
+      final posLine =
+          _PosLine(medicine: med, unit: unit, unitPrice: line.individual)
+            ..quantity = line.quantity
+            ..discount = line.discount;
+      // تثبيتُ الدفعة الأصلية كما يفعل [_prefillFromPayload] تماماً: بدونها
+      // يُرسَل السطر بـ`stockId: null` فيُعيد الخادمُ توزيعَه بـFEFO على دفعةٍ
+      // قد تكون غيرَها، فتتغيّر كلفتُه وتاريخُ صلاحيته بلا سببٍ ظاهر.
+      if (line.stockId.isNotEmpty) posLine.pinnedStockId = line.stockId;
+      _lines.add(posLine);
     }
   }
 
@@ -998,11 +1082,16 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
     _discountAmountCtrl.text =
         _discountAmount > 0 ? _discountAmount.toString() : '';
     _lines.clear();
+    _droppedLines.clear();
     for (final raw in (payload['items'] as List?) ?? const []) {
       if (raw is! Map) continue;
       final medId = (raw['medicineId'] ?? '').toString();
       final med = catalog.where((m) => m.id == medId).firstOrNull;
-      if (med == null || med.units.isEmpty) continue;
+      if (med == null || med.units.isEmpty) {
+        // الحمولة لا تحمل اسماً — المعرّف يكفي ليُعرَف أنّ قلماً سقط.
+        _droppedLines.add(medId);
+        continue;
+      }
       final unitId = (raw['unitId'] ?? '').toString();
       final unit =
           med.units.where((u) => u.unitId == unitId).firstOrNull ?? med.units.first;
@@ -1014,14 +1103,11 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         ..quantity = ((raw['quantity'] ?? 1) as num).toDouble()
         ..discount = ((raw['discount'] ?? 0) as num).toDouble();
       final stockId = (raw['stockId'] ?? '').toString();
-      if (stockId.isNotEmpty) {
-        // Preserve the pinned batch so the edit re-emits the same stockId.
-        line.selectedBatch = MedicineBatch(
-          stockId: stockId,
-          quantityAvailable: line.quantity,
-        );
-        line.batches = [line.selectedBatch!];
-      }
+      // Preserve the pinned batch so the edit re-emits the same stockId.
+      // في حقلها المستقلّ لا في [batches]: الدفعةُ هنا هويّةٌ بلا كميةٍ ولا
+      // تاريخ، ووضعُها في القائمة كان يُنذر بالسالب كاذباً ويعرض منتقيَ
+      // صلاحيةٍ بخيارٍ أجوف — انظر [_PosLine.pinnedStockId].
+      if (stockId.isNotEmpty) line.pinnedStockId = stockId;
       _lines.add(line);
     }
   }
@@ -1148,6 +1234,18 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                 ),
                 const SizedBox(height: AppSpacing.sm),
               ],
+              // أقلامٌ لم يُعثَر على أدويتها في الكاتلوغ فلم تُعرَض. تُسمّى هنا
+              // لا تُبتلع صامتةً: الحفظ يحذفها من الفاتورة، ويُستأذَن عليها
+              // بالاسم مرّةً أخرى عند الضغط على «حفظ».
+              if (_droppedLines.isNotEmpty) ...[
+                InfoCard(
+                  icon: Icons.report_problem_outlined,
+                  color: theme.colorScheme.error,
+                  message: '${AppStrings.missingLinesBanner}: '
+                      '${_droppedLines.join('، ')}',
+                ),
+                const SizedBox(height: AppSpacing.sm),
+              ],
               // شريط أدوات مدمج بدل القوائم الكبيرة: التاريخ، العملة، العميل،
               // وصفة طبية، وطريقة الدفع — إضافة الدواء صارت من خلية الجدول
               // نفسها. الإجمالي ظاهر دوماً في نهاية هذا الشريط (لا في الأسفل
@@ -1176,6 +1274,17 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                             selectedId: _effectiveCurrencyId(base).isEmpty
                                 ? null
                                 : _effectiveCurrencyId(base),
+                            // تعديلُ فاتورةٍ محفوظة يجري بالأساسية دائماً:
+                            // مبالغُها مخزَّنةٌ بها، وجسمُ `updateSale` لا يحمل
+                            // `originalCurrencyId` يُحوَّل عنه. فكان تبديلُ
+                            // العملة هنا يُرسل المبالغَ خاماً بالعملة الأجنبية
+                            // مع علمٍ يقول «حوِّلْ» بلا ما يُحوَّل منه — فتُقيَّد
+                            // فاتورةُ المئة دولار مئةَ ليرة.
+                            //
+                            // والفاتورةُ المصفوفة مستثناة: حمولتُها تُعاد كاملةً
+                            // بعملتها الأصلية وعلمِها، فتبديلُها سليم.
+                            enabled: !_isEdit,
+                            disabledReason: AppStrings.currencyLockedOnEdit,
                             onSelected: (c) {
                               // العملة قبل التبديل — لتحويل الخصوم معها.
                               final from =
@@ -1228,6 +1337,13 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                                     _selectedCurrency(base, currencies);
                                 setState(() {
                                   _paymentAccountId = a.id;
+                                  // في التعديل: الحسابُ يتغيّر وحدَه. وكان
+                                  // اختيارُ صندوقٍ بعملةٍ أخرى يُبدّل عملةَ
+                                  // الفاتورة ضمناً فيُشغّل إعادةَ التسعير —
+                                  // فمَن فتح فاتورةَ الشهر الماضي ليُصحّح
+                                  // حسابَها خرج بأسعار اليوم وبمبالغَ تُقيَّد
+                                  // بعملةٍ لا يعرفها جسمُ التحديث.
+                                  if (_isEdit) return;
                                   if (c != null && c.isNotEmpty) {
                                     _currencyId = c;
                                     _repriceLines(base, currencies, from);

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
@@ -50,14 +53,34 @@ class _PurchasesListPageState extends ConsumerState<PurchasesListPage> {
         _bonusOnly = false;
       });
 
-  Future<void> _edit(Purchase purchase) => _open(PurchaseCreatePage(
-        purchaseToEdit: purchase,
-        isOpeningBalance: purchase.isOpeningBalance,
-      ));
+  Future<void> _edit(Purchase purchase) async {
+    if (!ref.read(effectiveOnlineProvider)) {
+      AppSnackbar.error(context, AppStrings.editNeedsOnline);
+      return;
+    }
+    await _open(PurchaseCreatePage(
+      purchaseToEdit: purchase,
+      isOpeningBalance: purchase.isOpeningBalance,
+    ));
+  }
 
   Future<void> _delete(Purchase purchase) async {
-    final ok = await showDeleteConfirmationDialog(context,
-        itemName: '${AppStrings.invoiceLabel} #${purchase.invoiceNumber}');
+    if (!ref.read(effectiveOnlineProvider)) {
+      AppSnackbar.error(context, AppStrings.deleteNeedsOnline);
+      return;
+    }
+    // تأكيدٌ يقول ما سيحدث — لا «هل أنت متأكد؟» الجافّة: حذفُ فاتورة شراء
+    // يسحب مخزوناً ويُعيد حساب متوسّط الكلفة، ويرفضه الخادمُ إن بِيع من
+    // دفعاتها شيء.
+    final ok = await showConfirmationDialog(
+      context,
+      title:
+          '${AppStrings.delete} ${AppStrings.invoiceLabel} #${purchase.invoiceNumber}',
+      message: AppStrings.deletePurchaseBody,
+      confirmLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      destructive: true,
+    );
     if (!ok || !context.mounted) return;
     final result = await ref.read(purchaseRepositoryProvider).delete(purchase.id);
     if (!context.mounted) return;
@@ -180,8 +203,14 @@ class _PurchasesListPageState extends ConsumerState<PurchasesListPage> {
           ? AppStrings.bonusLabel
           : null,
       onTap: () => _open(PurchaseDetailPage(purchase: purchase)),
-      onEdit: () => _edit(purchase),
-      onDelete: () => _delete(purchase),
+      // زرٌّ لا يملك المستخدم صلاحيتَه لا يُعرَض أصلاً — انظر التعليق في
+      // `SalesListPage._card`.
+      onEdit: ref.hasPermission(PermissionCodes.purchasesUpdate)
+          ? () => _edit(purchase)
+          : null,
+      onDelete: ref.hasPermission(PermissionCodes.purchasesDelete)
+          ? () => _delete(purchase)
+          : null,
     );
   }
 

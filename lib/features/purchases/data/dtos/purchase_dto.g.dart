@@ -22,6 +22,7 @@ PurchaseDto _$PurchaseDtoFromJson(Map<String, dynamic> json) => PurchaseDto(
   isOpeningBalance: json['isOpeningBalance'] as bool?,
   supplierId: json['supplierId'] as String?,
   paymentMethod: (json['paymentMethod'] as num?)?.toInt(),
+  warehouseId: json['warehouseId'] as String?,
 );
 
 PurchaseItemDto _$PurchaseItemDtoFromJson(Map<String, dynamic> json) =>

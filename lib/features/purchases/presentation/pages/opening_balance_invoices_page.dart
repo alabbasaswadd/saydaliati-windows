@@ -4,7 +4,11 @@ import 'package:go_router/go_router.dart';
 import 'package:saydaliati/app/router/app_routes.dart';
 import 'package:saydaliati/app/shell/tabs/tabs_controller.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
+import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_detail_page.dart';
@@ -42,9 +46,20 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
     WidgetRef ref,
     Purchase purchase,
   ) async {
-    final ok = await showDeleteConfirmationDialog(
+    if (!ref.read(effectiveOnlineProvider)) {
+      AppSnackbar.error(context, AppStrings.deleteNeedsOnline);
+      return;
+    }
+    // تأكيدٌ يقول ما سيحدث: فاتورةُ أوّل المدة مقيَّدةٌ مقابل رأس المال،
+    // فحذفُها يُحرّك قيمةَ المخزون ورأسَ المال معاً.
+    final ok = await showConfirmationDialog(
       context,
-      itemName: '${AppStrings.invoiceLabel} #${purchase.invoiceNumber}',
+      title:
+          '${AppStrings.delete} ${AppStrings.invoiceLabel} #${purchase.invoiceNumber}',
+      message: AppStrings.deleteOpeningBalanceBody,
+      confirmLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      destructive: true,
     );
     if (!ok || !context.mounted) return;
     final result = await ref
@@ -53,6 +68,9 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
     if (!context.mounted) return;
     result.fold((_) {
       ref.invalidate(openingBalancesListProvider);
+      // الداشبورد تقرأ قيمةَ المخزون ورأسَ المال — كانت تبقى على رقمٍ حُذف
+      // مصدرُه حتى أوّل تحديثٍ يدويّ (قائمةُ المشتريات تُبطلها أصلاً).
+      ref.invalidate(dashboardProvider);
       AppSnackbar.success(context, AppStrings.deletedSuccess);
     }, (failure) => showFailureSnackbar(context, failure));
   }
@@ -131,12 +149,25 @@ class OpeningBalanceInvoicesPage extends ConsumerWidget {
       amount: purchase.totalAmount,
       currencyCode: '',
       onTap: () => _open(context, ref, PurchaseDetailPage(purchase: purchase)),
-      onEdit: () => _open(
-        context,
-        ref,
-        PurchaseCreatePage(purchaseToEdit: purchase, isOpeningBalance: true),
-      ),
-      onDelete: () => _delete(context, ref, purchase),
+      // زرٌّ لا يملك المستخدم صلاحيتَه لا يُعرَض أصلاً — انظر التعليق في
+      // `SalesListPage._card`.
+      onEdit: ref.hasPermission(PermissionCodes.purchasesUpdate)
+          ? () {
+              if (!ref.read(effectiveOnlineProvider)) {
+                AppSnackbar.error(context, AppStrings.editNeedsOnline);
+                return;
+              }
+              _open(
+                context,
+                ref,
+                PurchaseCreatePage(
+                    purchaseToEdit: purchase, isOpeningBalance: true),
+              );
+            }
+          : null,
+      onDelete: ref.hasPermission(PermissionCodes.purchasesDelete)
+          ? () => _delete(context, ref, purchase)
+          : null,
     );
   }
 

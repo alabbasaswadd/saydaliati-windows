@@ -44,6 +44,7 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 import 'package:saydaliati/shared/widgets/cards/app_cards.dart';
 import 'package:saydaliati/shared/widgets/cards/invoice_total_badge.dart';
+import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
@@ -183,6 +184,11 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// والأسطر التي ما زالت تحمل الكلفة المقترَحة تُحسَب من جديد بالعملة
   /// الجديدة (لا تُحوَّل) فتبقى مطابقة للنسبة بالضبط بلا انحراف تدوير.
   void _changeCurrency(String newCurrencyId, Currency? base) {
+    // تعديلُ فاتورةٍ محفوظة لا يُبدّل عملتَها — انظر تعليقَ `enabled` على
+    // مُنتقي العملة. والحارسُ هنا لا هناك وحدَه لأنّ مُنتقيَ حساب الدفع
+    // يستدعي هذه الدالة أيضاً، فاختيارُ صندوقٍ بالدولار كان يُبدّل عملةَ
+    // الفاتورة من وراء حقلٍ مُقفَل.
+    if (_isEdit) return;
     final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
     final from = currencies
         .where((c) => c.id == _effectiveCurrencyId(base))
@@ -293,6 +299,11 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   String? _lastSuggestedPaymentAccountId;
   bool _saving = false;
   bool _prefilled = false;
+
+  /// أقلامٌ في الفاتورة المفتوحة للتعديل لم يُعثَر على أدويتها في الكاتلوغ،
+  /// فلم تُعرَض. كانت تُتخطّى بـ`continue` صامت ثمّ يُسقطها الحفظُ من الفاتورة
+  /// نهائياً. تُسمّى الآن في شريطٍ فوق الفاتورة، ويُستأذَن عليها قبل الحفظ.
+  final List<String> _droppedLines = [];
   bool _prefillStarted = false;
   double _discountAmount = 0;
   late final _discountAmountCtrl = TextEditingController();
@@ -319,6 +330,11 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   }
 
   bool get _isEdit => widget.purchaseToEdit != null;
+
+  /// يلفّ [child] بتلميحٍ إن كان له سبب. تلميحٌ بنصٍّ فارغ يبقى حيّاً فيومض
+  /// صندوقاً خالياً عند الضغط المطوّل — فلا يُركَّب أصلاً إلا عند الحاجة.
+  static Widget _maybeTooltip(String? message, Widget child) =>
+      message == null ? child : Tooltip(message: message, child: child);
 
   /// Ensures the edited invoice's lines are loaded: the list row carries no line
   /// items, so when they're missing we fetch the FULL invoice by id first, then
@@ -355,9 +371,15 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     _discountAmount = p.discountAmount;
     _discountAmountCtrl.text =
         p.discountAmount > 0 ? p.discountAmount.toString() : '';
+    _droppedLines.clear();
     for (final it in p.items) {
       final med = catalog.where((m) => m.id == it.medicineId).firstOrNull;
-      if (med == null || med.units.isEmpty) continue;
+      if (med == null || med.units.isEmpty) {
+        // لا `continue` صامت: القلم يُسمّى ليُقال للمستخدم ما الذي لم يُحمَّل.
+        _droppedLines.add(
+            it.medicineName.isNotEmpty ? it.medicineName : it.medicineId);
+        continue;
+      }
       final unitId = med.units.any((u) => u.unitId == it.unitId)
           ? it.unitId
           : med.units.first.unitId;
@@ -503,6 +525,21 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       AppSnackbar.error(context, AppStrings.creditPurchaseNeedsSupplier);
       return;
     }
+    // أقلامٌ لم تُحمَّل: يُستأذَن عليها بالاسم قبل أن يمحوها الحفظ. ولا يُمنَع
+    // الحفظُ منعاً باتّاً — دواءٌ حُذف من الكاتلوغ فعلاً كان سيُجمّد فاتورتَه
+    // إلى الأبد.
+    if (_droppedLines.isNotEmpty) {
+      final ok = await showConfirmationDialog(
+        context,
+        title: AppStrings.missingLinesTitle,
+        message: '${AppStrings.missingLinesBody}\n'
+            '${_droppedLines.map((n) => '• $n').join('\n')}',
+        confirmLabel: AppStrings.saveAnyway,
+        icon: Icons.report_problem_outlined,
+        destructive: true,
+      );
+      if (!ok || !mounted) return;
+    }
 
     setState(() => _saving = true);
     // Store costs in the BASE currency: convert the prices entered in the
@@ -523,7 +560,10 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       currencyId: base?.id ?? currencyId,
       originalCurrencyId: isForeign ? selected.id : null,
       amountsInOriginalCurrency: serverConverts,
-      warehouseId: warehouseId,
+      // مستودعُ الفاتورة نفسِها عند التعديل — انظر نظيرَه في `SalesPage._submit`.
+      warehouseId: (_isEdit && widget.purchaseToEdit!.warehouseId.isNotEmpty)
+          ? widget.purchaseToEdit!.warehouseId
+          : warehouseId,
       supplierId: widget.isOpeningBalance ? null : _supplierId,
       purchaseDate: _purchaseDate,
       totalAmount: serverConverts ? _total : toBase(_total),
@@ -709,6 +749,18 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                   ),
                   const SizedBox(height: AppSpacing.sm),
                 ],
+                // أقلامٌ لم يُعثَر على أدويتها في الكاتلوغ فلم تُعرَض. تُسمّى هنا
+                // لا تُبتلع صامتةً: الحفظ يحذفها، ويُستأذَن عليها بالاسم مرّةً
+                // أخرى عند الضغط على «حفظ».
+                if (_droppedLines.isNotEmpty) ...[
+                  InfoCard(
+                    icon: Icons.report_problem_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                    message: '${AppStrings.missingLinesBanner}: '
+                        '${_droppedLines.join('، ')}',
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                ],
                 if (widget.isOpeningBalance) ...[
                   AppToolbarField(
                     label: 'تاريخ أول المدة',
@@ -744,6 +796,15 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                           selectedId: _effectiveCurrencyId(base).isEmpty
                               ? null
                               : _effectiveCurrencyId(base),
+                          // تعديلُ فاتورةٍ محفوظة يجري بالأساسية دائماً —
+                          // و`toUpdateJson` لا يحمل `currencyId` ولا
+                          // `originalCurrencyId` ولا علمَ
+                          // `amountsInOriginalCurrency` إطلاقاً. فكان تبديلُ
+                          // العملة هنا يُحوّل الأسعار المكتوبة إلى الدولار ثمّ
+                          // يُرسلها خاماً، فتُقيَّد فاتورةُ المئة دولار مئةَ
+                          // ليرة وتنحرف معها كلفةُ المخزون وذمّةُ المورّد.
+                          enabled: !_isEdit,
+                          disabledReason: AppStrings.currencyLockedOnEdit,
                           onSelected: (c) => _changeCurrency(c.id, base),
                         ),
                       ),
@@ -758,15 +819,23 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                       ),
                       (
                         flex: 2,
-                        child: AppDropdown<PaymentMethod>(
-                          label: AppStrings.paymentMethod,
-                          value: _payMethod,
-                          items: [
-                            for (final m in PaymentMethod.values)
-                              AppDropdownItem(value: m, label: m.label),
-                          ],
-                          onChanged: (v) => setState(
-                            () => _payMethod = v ?? PaymentMethod.cash,
+                        // `toUpdateJson` لا تحمل `paymentMethod` والخادمُ يُبقي
+                        // الأصلية — فحقلٌ يقبل التبديل هنا كان يَعِد بما لا
+                        // يحدث: يُبدّله المستخدم ويقرأ «تمّ الحفظ بنجاح» ولا
+                        // يتغيّر شيء. فليُقفَل ويُقَل السبب في تلميحه.
+                        child: _maybeTooltip(
+                          _isEdit ? AppStrings.paymentMethodLockedOnEdit : null,
+                          AppDropdown<PaymentMethod>(
+                            label: AppStrings.paymentMethod,
+                            value: _payMethod,
+                            enabled: !_isEdit,
+                            items: [
+                              for (final m in PaymentMethod.values)
+                                AppDropdownItem(value: m, label: m.label),
+                            ],
+                            onChanged: (v) => setState(
+                              () => _payMethod = v ?? PaymentMethod.cash,
+                            ),
                           ),
                         ),
                       ),

@@ -18,6 +18,11 @@ abstract class Sale with _$Sale {
     @Default(1) double exchangeRate,
     @Default(false) bool isPrescription,
     @Default('') String paymentAccountId,
+
+    /// مستودعُ الفاتورة — يُعيد التعديلُ أثرَها إليه لا إلى مستودع الجهاز.
+    /// فارغٌ إن لم يُعِده الخادم.
+    @Default('') String warehouseId,
+
     @Default(0) double discountAmount,
     @Default(<SaleLine>[]) List<SaleLine> items,
   }) = _Sale;
@@ -36,5 +41,9 @@ abstract class SaleLine with _$SaleLine {
     @Default(0) double discount,
     @Default('') String medicineId,
     @Default('') String unitId,
+
+    /// الدفعة التي خُصم منها السطر — يُعيد التعديلُ تثبيتَها كما هي بدل أن
+    /// يترك الخادمَ يُعيد التوزيع بـFEFO. فارغةٌ إن لم يُعِدها الخادم.
+    @Default('') String stockId,
   }) = _SaleLine;
 }

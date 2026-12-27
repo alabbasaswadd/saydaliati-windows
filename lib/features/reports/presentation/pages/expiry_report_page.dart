@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
 import 'package:saydaliati/features/reports/domain/entities/expiry_report.dart';
@@ -12,6 +14,7 @@ import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
@@ -370,6 +373,14 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
   /// تصحيح تاريخ صلاحية الدفعة من التقرير مباشرةً (شهر/سنة بصيغ
   /// [ExpiryMonth] المرنة — «5/27»، «05/2027»…؛ يُخزَّن آخرُ يوم بالشهر).
   Future<void> _editExpiry(ExpiryBatch b) async {
+    // تصحيحُ الصلاحية تسويةُ مخزون — نفس صلاحية «تسوية» في تقرير المخزون.
+    // والحارسُ داخل الدالة لا على كلّ زرّ: إليها ثلاثةُ أبواب (نقرةٌ على
+    // البطاقة، ونقرةٌ مزدوجة على سطر الغريد، والزرّ) فحراستُها عند المنبع
+    // أضمنُ من حراسة الأبواب واحداً واحداً.
+    if (!ref.read(currentUserPermissionsProvider)
+        .has(PermissionCodes.inventoryAdjust)) {
+      return;
+    }
     final current = b.expiryDate.toLocal();
     final result = await showEntityFormDialog(
       context,
@@ -392,6 +403,20 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
       AppSnackbar.error(context, 'صيغة غير مقروءة — مثال: 05/2027');
       return;
     }
+
+    // تأكيدٌ بعد قراءة التاريخ لا قبلها: يعرض ما سيصير إليه فعلاً، ويقول
+    // أثرَه. وكان الحفظ يجري بضغطةٍ واحدة بلا كلمة، وتاريخُ الصلاحية مفتاحُ
+    // ترتيب FEFO لكلّ بيعةٍ قادمة لهذا الدواء.
+    final ok = await showConfirmationDialog(
+      context,
+      title: AppStrings.editExpiryTitle,
+      message: '${b.brandName}\n'
+          '${Formatters.expiry(b.expiryDate)}  ←  ${Formatters.expiry(parsed)}'
+          '\n\n${AppStrings.editExpiryBody}',
+      confirmLabel: AppStrings.continueLabel,
+      icon: Icons.event_outlined,
+    );
+    if (!ok || !mounted) return;
 
     final saved =
         await ref.read(stockRepositoryProvider).setExpiry(b.stockId, parsed);

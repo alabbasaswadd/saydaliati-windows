@@ -18,6 +18,7 @@ class SaleDto {
     this.exchangeRate,
     this.isPrescription,
     this.paymentAccountId,
+    this.warehouseId,
     this.items,
   });
 
@@ -33,6 +34,12 @@ class SaleDto {
   final num? exchangeRate;
   final bool? isPrescription;
   final String? paymentAccountId;
+
+  /// مستودعُ الفاتورة. يُقرأ ليُعيد التعديلُ أثرَها إلى مستودعها هي، لا إلى
+  /// مستودع الجهاز الافتراضي. خادمٌ لا يُعيده يتركه `null` فيبقى السلوك
+  /// كما كان (السقوط إلى الافتراضي).
+  final String? warehouseId;
+
   final List<SaleItemDto>? items;
 
   factory SaleDto.fromJson(Map<String, dynamic> json) =>
@@ -55,6 +62,7 @@ class SaleItemDto {
   const SaleItemDto({
     this.medicineId,
     this.unitId,
+    this.stockId,
     this.individual,
     this.quantity,
     this.discount,
@@ -66,6 +74,15 @@ class SaleItemDto {
 
   final String? medicineId;
   final String? unitId;
+
+  /// الدفعة التي خُصم منها هذا السطر (صلاحيتها وكلفتها).
+  ///
+  /// تُقرأ ليُعيد التعديلُ تثبيتَها كما هي: بدونها يصل كلُّ سطرٍ عند التحديث
+  /// بـ`stockId: null` فيُعيد الخادمُ توزيعَه بـFEFO على دفعةٍ قد تكون غيرَها،
+  /// فتتغيّر تكلفةُ البضاعة المباعة ويُظهر تقريرُ الصلاحيات دفعةً عادت للرفّ.
+  /// خادمٌ لا يُعيدها يتركها `null` فيبقى السلوك كما كان.
+  final String? stockId;
+
   final num? individual;
   final num? quantity;
   final num? discount;

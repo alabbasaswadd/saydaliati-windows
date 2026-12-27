@@ -23,6 +23,7 @@ SaleDto _$SaleDtoFromJson(Map<String, dynamic> json) => SaleDto(
   exchangeRate: json['exchangeRate'] as num?,
   isPrescription: json['isPrescription'] as bool?,
   paymentAccountId: json['paymentAccountId'] as String?,
+  warehouseId: json['warehouseId'] as String?,
   items: (json['items'] as List<dynamic>?)
       ?.map((e) => SaleItemDto.fromJson(e as Map<String, dynamic>))
       .toList(),
@@ -37,6 +38,7 @@ SaleCurrencyDto _$SaleCurrencyDtoFromJson(Map<String, dynamic> json) =>
 SaleItemDto _$SaleItemDtoFromJson(Map<String, dynamic> json) => SaleItemDto(
   medicineId: json['medicineId'] as String?,
   unitId: json['unitId'] as String?,
+  stockId: json['stockId'] as String?,
   individual: json['individual'] as num?,
   quantity: json['quantity'] as num?,
   discount: json['discount'] as num?,
