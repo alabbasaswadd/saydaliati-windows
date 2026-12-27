@@ -15,7 +15,12 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Medicine {
 
- String get id; String get brandName; String get brandNameArabic; String get genericName; String get foreignName; String get barcode; DosageForm get dosageForm; String get categoryId; String? get categoryName; String? get manufacturerId; String? get manufacturerName; List<MedicineUnit> get units; double get purchaseCost; bool get autoPriceSync; String get currency;
+ String get id; String get brandName; String get brandNameArabic; String get genericName; String get foreignName; String get barcode; DosageForm get dosageForm; String get categoryId; String? get categoryName; String? get manufacturerId; String? get manufacturerName; List<MedicineUnit> get units; double get purchaseCost; bool get autoPriceSync; String get currency;/// «سعر النت» المرجعي من النشرة — صافي ما يتقاضاه المستودع. غيرُ
+/// [purchaseCost]: تلك كلفةُ هذه الصيدلية من فواتيرها، وهذا سعرُ السوق
+/// الذي تُقاس عليه. صفرٌ ⇒ غير مُسجَّل فتُخفيه الواجهة.
+ double get netPrice;/// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
+ bool get isNetPriceInUsd;/// الجرعة نصّاً حرّاً — ويحمل شكلَ الجرعة المخصّص عند اختيار «أخرى».
+ String get dosage;
 /// Create a copy of Medicine
 /// with the given fields replaced by the non-null parameter values.
 @JsonKey(includeFromJson: false, includeToJson: false)
@@ -27,20 +32,20 @@ $MedicineCopyWith<Medicine> get copyWith => _$MedicineCopyWithImpl<Medicine>(thi
 @override
 bool operator ==(Object other) {
   final _this = this as Medicine;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Medicine&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.brandName, _this.brandName) || other.brandName == _this.brandName)&&(identical(other.brandNameArabic, _this.brandNameArabic) || other.brandNameArabic == _this.brandNameArabic)&&(identical(other.genericName, _this.genericName) || other.genericName == _this.genericName)&&(identical(other.foreignName, _this.foreignName) || other.foreignName == _this.foreignName)&&(identical(other.barcode, _this.barcode) || other.barcode == _this.barcode)&&(identical(other.dosageForm, _this.dosageForm) || other.dosageForm == _this.dosageForm)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.categoryName, _this.categoryName) || other.categoryName == _this.categoryName)&&(identical(other.manufacturerId, _this.manufacturerId) || other.manufacturerId == _this.manufacturerId)&&(identical(other.manufacturerName, _this.manufacturerName) || other.manufacturerName == _this.manufacturerName)&&const DeepCollectionEquality().equals(other.units, _this.units)&&(identical(other.purchaseCost, _this.purchaseCost) || other.purchaseCost == _this.purchaseCost)&&(identical(other.autoPriceSync, _this.autoPriceSync) || other.autoPriceSync == _this.autoPriceSync)&&(identical(other.currency, _this.currency) || other.currency == _this.currency));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Medicine&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.brandName, _this.brandName) || other.brandName == _this.brandName)&&(identical(other.brandNameArabic, _this.brandNameArabic) || other.brandNameArabic == _this.brandNameArabic)&&(identical(other.genericName, _this.genericName) || other.genericName == _this.genericName)&&(identical(other.foreignName, _this.foreignName) || other.foreignName == _this.foreignName)&&(identical(other.barcode, _this.barcode) || other.barcode == _this.barcode)&&(identical(other.dosageForm, _this.dosageForm) || other.dosageForm == _this.dosageForm)&&(identical(other.categoryId, _this.categoryId) || other.categoryId == _this.categoryId)&&(identical(other.categoryName, _this.categoryName) || other.categoryName == _this.categoryName)&&(identical(other.manufacturerId, _this.manufacturerId) || other.manufacturerId == _this.manufacturerId)&&(identical(other.manufacturerName, _this.manufacturerName) || other.manufacturerName == _this.manufacturerName)&&const DeepCollectionEquality().equals(other.units, _this.units)&&(identical(other.purchaseCost, _this.purchaseCost) || other.purchaseCost == _this.purchaseCost)&&(identical(other.autoPriceSync, _this.autoPriceSync) || other.autoPriceSync == _this.autoPriceSync)&&(identical(other.currency, _this.currency) || other.currency == _this.currency)&&(identical(other.netPrice, _this.netPrice) || other.netPrice == _this.netPrice)&&(identical(other.isNetPriceInUsd, _this.isNetPriceInUsd) || other.isNetPriceInUsd == _this.isNetPriceInUsd)&&(identical(other.dosage, _this.dosage) || other.dosage == _this.dosage));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Medicine;
-  return Object.hash(runtimeType,_this.id,_this.brandName,_this.brandNameArabic,_this.genericName,_this.foreignName,_this.barcode,_this.dosageForm,_this.categoryId,_this.categoryName,_this.manufacturerId,_this.manufacturerName,const DeepCollectionEquality().hash(_this.units),_this.purchaseCost,_this.autoPriceSync,_this.currency);
+  return Object.hash(runtimeType,_this.id,_this.brandName,_this.brandNameArabic,_this.genericName,_this.foreignName,_this.barcode,_this.dosageForm,_this.categoryId,_this.categoryName,_this.manufacturerId,_this.manufacturerName,const DeepCollectionEquality().hash(_this.units),_this.purchaseCost,_this.autoPriceSync,_this.currency,_this.netPrice,_this.isNetPriceInUsd,_this.dosage);
 }
 
 @override
 String toString() {
   final _this = this as Medicine;
-  return 'Medicine(id: ${_this.id}, brandName: ${_this.brandName}, brandNameArabic: ${_this.brandNameArabic}, genericName: ${_this.genericName}, foreignName: ${_this.foreignName}, barcode: ${_this.barcode}, dosageForm: ${_this.dosageForm}, categoryId: ${_this.categoryId}, categoryName: ${_this.categoryName}, manufacturerId: ${_this.manufacturerId}, manufacturerName: ${_this.manufacturerName}, units: ${_this.units}, purchaseCost: ${_this.purchaseCost}, autoPriceSync: ${_this.autoPriceSync}, currency: ${_this.currency})';
+  return 'Medicine(id: ${_this.id}, brandName: ${_this.brandName}, brandNameArabic: ${_this.brandNameArabic}, genericName: ${_this.genericName}, foreignName: ${_this.foreignName}, barcode: ${_this.barcode}, dosageForm: ${_this.dosageForm}, categoryId: ${_this.categoryId}, categoryName: ${_this.categoryName}, manufacturerId: ${_this.manufacturerId}, manufacturerName: ${_this.manufacturerName}, units: ${_this.units}, purchaseCost: ${_this.purchaseCost}, autoPriceSync: ${_this.autoPriceSync}, currency: ${_this.currency}, netPrice: ${_this.netPrice}, isNetPriceInUsd: ${_this.isNetPriceInUsd}, dosage: ${_this.dosage})';
 }
 
 
@@ -51,7 +56,7 @@ abstract mixin class $MedicineCopyWith<$Res>  {
   factory $MedicineCopyWith(Medicine value, $Res Function(Medicine) _then) = _$MedicineCopyWithImpl;
 @useResult
 $Res call({
- String id, String brandName, String brandNameArabic, String genericName, String foreignName, String barcode, DosageForm dosageForm, String categoryId, String? categoryName, String? manufacturerId, String? manufacturerName, List<MedicineUnit> units, double purchaseCost, bool autoPriceSync, String currency
+ String id, String brandName, String brandNameArabic, String genericName, String foreignName, String barcode, DosageForm dosageForm, String categoryId, String? categoryName, String? manufacturerId, String? manufacturerName, List<MedicineUnit> units, double purchaseCost, bool autoPriceSync, String currency, double netPrice, bool isNetPriceInUsd, String dosage
 });
 
 
@@ -68,7 +73,7 @@ class _$MedicineCopyWithImpl<$Res>
 
 /// Create a copy of Medicine
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? brandName = null,Object? brandNameArabic = null,Object? genericName = null,Object? foreignName = null,Object? barcode = null,Object? dosageForm = null,Object? categoryId = null,Object? categoryName = freezed,Object? manufacturerId = freezed,Object? manufacturerName = freezed,Object? units = null,Object? purchaseCost = null,Object? autoPriceSync = null,Object? currency = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? brandName = null,Object? brandNameArabic = null,Object? genericName = null,Object? foreignName = null,Object? barcode = null,Object? dosageForm = null,Object? categoryId = null,Object? categoryName = freezed,Object? manufacturerId = freezed,Object? manufacturerName = freezed,Object? units = null,Object? purchaseCost = null,Object? autoPriceSync = null,Object? currency = null,Object? netPrice = null,Object? isNetPriceInUsd = null,Object? dosage = null,}) {
   return _then(Medicine(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,brandName: null == brandName ? _self.brandName : brandName // ignore: cast_nullable_to_non_nullable
@@ -85,6 +90,9 @@ as String?,units: null == units ? _self.units : units // ignore: cast_nullable_t
 as List<MedicineUnit>,purchaseCost: null == purchaseCost ? _self.purchaseCost : purchaseCost // ignore: cast_nullable_to_non_nullable
 as double,autoPriceSync: null == autoPriceSync ? _self.autoPriceSync : autoPriceSync // ignore: cast_nullable_to_non_nullable
 as bool,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,netPrice: null == netPrice ? _self.netPrice : netPrice // ignore: cast_nullable_to_non_nullable
+as double,isNetPriceInUsd: null == isNetPriceInUsd ? _self.isNetPriceInUsd : isNetPriceInUsd // ignore: cast_nullable_to_non_nullable
+as bool,dosage: null == dosage ? _self.dosage : dosage // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }
@@ -170,10 +178,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency,  double netPrice,  bool isNetPriceInUsd,  String dosage)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Medicine() when $default != null:
-return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency);case _:
+return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency,_that.netPrice,_that.isNetPriceInUsd,_that.dosage);case _:
   return orElse();
 
 }
@@ -191,10 +199,10 @@ return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency,  double netPrice,  bool isNetPriceInUsd,  String dosage)  $default,) {final _that = this;
 switch (_that) {
 case _Medicine():
-return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency);case _:
+return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency,_that.netPrice,_that.isNetPriceInUsd,_that.dosage);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -211,10 +219,10 @@ return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  String brandName,  String brandNameArabic,  String genericName,  String foreignName,  String barcode,  DosageForm dosageForm,  String categoryId,  String? categoryName,  String? manufacturerId,  String? manufacturerName,  List<MedicineUnit> units,  double purchaseCost,  bool autoPriceSync,  String currency,  double netPrice,  bool isNetPriceInUsd,  String dosage)?  $default,) {final _that = this;
 switch (_that) {
 case _Medicine() when $default != null:
-return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency);case _:
+return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName,_that.foreignName,_that.barcode,_that.dosageForm,_that.categoryId,_that.categoryName,_that.manufacturerId,_that.manufacturerName,_that.units,_that.purchaseCost,_that.autoPriceSync,_that.currency,_that.netPrice,_that.isNetPriceInUsd,_that.dosage);case _:
   return null;
 
 }
@@ -226,7 +234,7 @@ return $default(_that.id,_that.brandName,_that.brandNameArabic,_that.genericName
 
 
 class _Medicine extends Medicine {
-  const _Medicine({required this.id, required this.brandName, this.brandNameArabic = '', required this.genericName, this.foreignName = '', required this.barcode, required this.dosageForm, required this.categoryId, this.categoryName, this.manufacturerId, this.manufacturerName,  List<MedicineUnit> units = const <MedicineUnit>[], this.purchaseCost = 0, this.autoPriceSync = true, this.currency = 'SYP'}): _units = units,super._();
+  const _Medicine({required this.id, required this.brandName, this.brandNameArabic = '', required this.genericName, this.foreignName = '', required this.barcode, required this.dosageForm, required this.categoryId, this.categoryName, this.manufacturerId, this.manufacturerName,  List<MedicineUnit> units = const <MedicineUnit>[], this.purchaseCost = 0, this.autoPriceSync = true, this.currency = 'SYP', this.netPrice = 0, this.isNetPriceInUsd = false, this.dosage = ''}): _units = units,super._();
   
 
 @override final  String id;
@@ -250,6 +258,14 @@ class _Medicine extends Medicine {
 @override@JsonKey() final  double purchaseCost;
 @override@JsonKey() final  bool autoPriceSync;
 @override@JsonKey() final  String currency;
+/// «سعر النت» المرجعي من النشرة — صافي ما يتقاضاه المستودع. غيرُ
+/// [purchaseCost]: تلك كلفةُ هذه الصيدلية من فواتيرها، وهذا سعرُ السوق
+/// الذي تُقاس عليه. صفرٌ ⇒ غير مُسجَّل فتُخفيه الواجهة.
+@override@JsonKey() final  double netPrice;
+/// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
+@override@JsonKey() final  bool isNetPriceInUsd;
+/// الجرعة نصّاً حرّاً — ويحمل شكلَ الجرعة المخصّص عند اختيار «أخرى».
+@override@JsonKey() final  String dosage;
 
 /// Create a copy of Medicine
 /// with the given fields replaced by the non-null parameter values.
@@ -261,18 +277,18 @@ _$MedicineCopyWith<_Medicine> get copyWith => __$MedicineCopyWithImpl<_Medicine>
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Medicine&&(identical(other.id, id) || other.id == id)&&(identical(other.brandName, brandName) || other.brandName == brandName)&&(identical(other.brandNameArabic, brandNameArabic) || other.brandNameArabic == brandNameArabic)&&(identical(other.genericName, genericName) || other.genericName == genericName)&&(identical(other.foreignName, foreignName) || other.foreignName == foreignName)&&(identical(other.barcode, barcode) || other.barcode == barcode)&&(identical(other.dosageForm, dosageForm) || other.dosageForm == dosageForm)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.categoryName, categoryName) || other.categoryName == categoryName)&&(identical(other.manufacturerId, manufacturerId) || other.manufacturerId == manufacturerId)&&(identical(other.manufacturerName, manufacturerName) || other.manufacturerName == manufacturerName)&&const DeepCollectionEquality().equals(other.units, _units)&&(identical(other.purchaseCost, purchaseCost) || other.purchaseCost == purchaseCost)&&(identical(other.autoPriceSync, autoPriceSync) || other.autoPriceSync == autoPriceSync)&&(identical(other.currency, currency) || other.currency == currency));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Medicine&&(identical(other.id, id) || other.id == id)&&(identical(other.brandName, brandName) || other.brandName == brandName)&&(identical(other.brandNameArabic, brandNameArabic) || other.brandNameArabic == brandNameArabic)&&(identical(other.genericName, genericName) || other.genericName == genericName)&&(identical(other.foreignName, foreignName) || other.foreignName == foreignName)&&(identical(other.barcode, barcode) || other.barcode == barcode)&&(identical(other.dosageForm, dosageForm) || other.dosageForm == dosageForm)&&(identical(other.categoryId, categoryId) || other.categoryId == categoryId)&&(identical(other.categoryName, categoryName) || other.categoryName == categoryName)&&(identical(other.manufacturerId, manufacturerId) || other.manufacturerId == manufacturerId)&&(identical(other.manufacturerName, manufacturerName) || other.manufacturerName == manufacturerName)&&const DeepCollectionEquality().equals(other.units, _units)&&(identical(other.purchaseCost, purchaseCost) || other.purchaseCost == purchaseCost)&&(identical(other.autoPriceSync, autoPriceSync) || other.autoPriceSync == autoPriceSync)&&(identical(other.currency, currency) || other.currency == currency)&&(identical(other.netPrice, netPrice) || other.netPrice == netPrice)&&(identical(other.isNetPriceInUsd, isNetPriceInUsd) || other.isNetPriceInUsd == isNetPriceInUsd)&&(identical(other.dosage, dosage) || other.dosage == dosage));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,brandName,brandNameArabic,genericName,foreignName,barcode,dosageForm,categoryId,categoryName,manufacturerId,manufacturerName,const DeepCollectionEquality().hash(_units),purchaseCost,autoPriceSync,currency);
+    return Object.hash(runtimeType,id,brandName,brandNameArabic,genericName,foreignName,barcode,dosageForm,categoryId,categoryName,manufacturerId,manufacturerName,const DeepCollectionEquality().hash(_units),purchaseCost,autoPriceSync,currency,netPrice,isNetPriceInUsd,dosage);
 }
 
 @override
 String toString() {
-    return 'Medicine(id: $id, brandName: $brandName, brandNameArabic: $brandNameArabic, genericName: $genericName, foreignName: $foreignName, barcode: $barcode, dosageForm: $dosageForm, categoryId: $categoryId, categoryName: $categoryName, manufacturerId: $manufacturerId, manufacturerName: $manufacturerName, units: $units, purchaseCost: $purchaseCost, autoPriceSync: $autoPriceSync, currency: $currency)';
+    return 'Medicine(id: $id, brandName: $brandName, brandNameArabic: $brandNameArabic, genericName: $genericName, foreignName: $foreignName, barcode: $barcode, dosageForm: $dosageForm, categoryId: $categoryId, categoryName: $categoryName, manufacturerId: $manufacturerId, manufacturerName: $manufacturerName, units: $units, purchaseCost: $purchaseCost, autoPriceSync: $autoPriceSync, currency: $currency, netPrice: $netPrice, isNetPriceInUsd: $isNetPriceInUsd, dosage: $dosage)';
 }
 
 
@@ -283,7 +299,7 @@ abstract mixin class _$MedicineCopyWith<$Res> implements $MedicineCopyWith<$Res>
   factory _$MedicineCopyWith(_Medicine value, $Res Function(_Medicine) _then) = __$MedicineCopyWithImpl;
 @override @useResult
 $Res call({
- String id, String brandName, String brandNameArabic, String genericName, String foreignName, String barcode, DosageForm dosageForm, String categoryId, String? categoryName, String? manufacturerId, String? manufacturerName, List<MedicineUnit> units, double purchaseCost, bool autoPriceSync, String currency
+ String id, String brandName, String brandNameArabic, String genericName, String foreignName, String barcode, DosageForm dosageForm, String categoryId, String? categoryName, String? manufacturerId, String? manufacturerName, List<MedicineUnit> units, double purchaseCost, bool autoPriceSync, String currency, double netPrice, bool isNetPriceInUsd, String dosage
 });
 
 
@@ -300,7 +316,7 @@ class __$MedicineCopyWithImpl<$Res>
 
 /// Create a copy of Medicine
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? brandName = null,Object? brandNameArabic = null,Object? genericName = null,Object? foreignName = null,Object? barcode = null,Object? dosageForm = null,Object? categoryId = null,Object? categoryName = freezed,Object? manufacturerId = freezed,Object? manufacturerName = freezed,Object? units = null,Object? purchaseCost = null,Object? autoPriceSync = null,Object? currency = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? brandName = null,Object? brandNameArabic = null,Object? genericName = null,Object? foreignName = null,Object? barcode = null,Object? dosageForm = null,Object? categoryId = null,Object? categoryName = freezed,Object? manufacturerId = freezed,Object? manufacturerName = freezed,Object? units = null,Object? purchaseCost = null,Object? autoPriceSync = null,Object? currency = null,Object? netPrice = null,Object? isNetPriceInUsd = null,Object? dosage = null,}) {
   return _then(_Medicine(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,brandName: null == brandName ? _self.brandName : brandName // ignore: cast_nullable_to_non_nullable
@@ -317,6 +333,9 @@ as String?,units: null == units ? _self._units : units // ignore: cast_nullable_
 as List<MedicineUnit>,purchaseCost: null == purchaseCost ? _self.purchaseCost : purchaseCost // ignore: cast_nullable_to_non_nullable
 as double,autoPriceSync: null == autoPriceSync ? _self.autoPriceSync : autoPriceSync // ignore: cast_nullable_to_non_nullable
 as bool,currency: null == currency ? _self.currency : currency // ignore: cast_nullable_to_non_nullable
+as String,netPrice: null == netPrice ? _self.netPrice : netPrice // ignore: cast_nullable_to_non_nullable
+as double,isNetPriceInUsd: null == isNetPriceInUsd ? _self.isNetPriceInUsd : isNetPriceInUsd // ignore: cast_nullable_to_non_nullable
+as bool,dosage: null == dosage ? _self.dosage : dosage // ignore: cast_nullable_to_non_nullable
 as String,
   ));
 }

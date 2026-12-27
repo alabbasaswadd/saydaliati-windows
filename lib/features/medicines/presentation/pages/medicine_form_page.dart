@@ -4,6 +4,8 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/dosage_form.dart';
 import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/catalog/catalog_barcode_lookup.dart';
+import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
 import 'package:saydaliati/features/categories/category_providers.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicine_units/domain/entities/unit.dart';
@@ -70,6 +72,21 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
   late final _barcode = TextEditingController(
       text: widget.existing?.barcode ?? widget.initialBarcode);
   final _description = TextEditingController();
+
+  /// «سعر النت» — سعرُ السوق المرجعيّ من النشرة. غيرُ كلفة الشراء: تلك
+  /// تُحسَب من فواتير الصيدلية، وهذا رقمٌ تُقاس عليه.
+  late final _netPrice = TextEditingController(
+      text: (widget.existing?.netPrice ?? 0) == 0
+          ? ''
+          : _trim(widget.existing!.netPrice));
+  late bool _netPriceInUsd = widget.existing?.isNetPriceInUsd ?? false;
+
+  /// شكلُ جرعةٍ خارج القائمة. [DosageForm] قائمةٌ مغلقة يشاركها الطرفان
+  /// (رقمٌ على السلك) فلا تتّسع لقيمٍ حرّة — والنصُّ يُحفظ في حقل `dosage`
+  /// الموجود أصلاً على الخادم. فارغٌ ⇒ الشكل من القائمة.
+  late final _customDosage =
+      TextEditingController(text: widget.existing?.dosage ?? '');
+  late bool _customDosageOn = (widget.existing?.dosage ?? '').trim().isNotEmpty;
   String? _categoryId;
   String? _manufacturerId;
   late DosageForm _dosageForm = widget.existing?.dosageForm ?? DosageForm.tablet;
@@ -107,12 +124,58 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
   static String _trim(double v) =>
       v == v.roundToDouble() ? v.toInt().toString() : v.toString();
 
+  /// باركودٌ سبق أن بحثنا عنه — فلا يُكرَّر النداء على كل ضغطة مفتاح.
+  String _lastLookedUpBarcode = '';
+
+  /// يملأ سعرَ البيع من **سعر العموم** في الكاتلوغ العام لباركود [code].
+  ///
+  /// سعرُ العموم هو ما يدفعه الزبون، وهو المقصود بـ«سعر البيع» — وسعرُ
+  /// الصيدلي سعرُ شراء. وإضافةُ الدواء يدوياً كانت تترك الحقل فارغاً ولو
+  /// كان الصنفُ معروفاً في الكاتلوغ بسعره، فيُكتب بالذاكرة أو يُترك صفراً.
+  ///
+  /// **لا يُستبدَل ما كتبه المستخدم**: الحقلُ الفارغ وحدَه يُملأ. ولا يُملأ
+  /// في وضع التعديل: سعرُ دواءٍ قائمٍ قرارُ الصيدلية لا الكاتلوغ.
+  ///
+  /// والسعرُ يُحوَّل إلى العملة الأساسية: الكاتلوغ قد يُسعّر بالدولار
+  /// والدفاترُ بعملةٍ واحدة (نفس [catalogSalePriceInBase] في بقية المسارات).
+  Future<void> _seedFromCatalog(String code) async {
+    final needle = code.trim();
+    if (widget.isEdit || needle.isEmpty || needle == _lastLookedUpBarcode) {
+      return;
+    }
+    _lastLookedUpBarcode = needle;
+    final item = await catalogItemByBarcode(ref, needle);
+    if (!mounted || item == null) return;
+
+    final price = catalogSalePriceInBase(ref, item);
+    if (price <= 0) return;
+
+    // الوحدة الأساسية هي صاحبةُ السعر — بقيّةُ الوحدات تُشتقّ منها بمعامل
+    // التحويل، فملءُ سعرِ علبةٍ بسعر حبّة يقلب التسعير.
+    final row = _unitRows.isEmpty ? null : _unitRows[_baseIndex];
+    if (row == null || row.sale.text.trim().isNotEmpty) return;
+
+    setState(() {
+      row.sale.text = _trim(price);
+      // الاسمُ يُقترَح كذلك إن كان الحقل فارغاً — نفس منطق «لا نستبدل».
+      if (_brand.text.trim().isEmpty) _brand.text = item.displayName;
+      if (_generic.text.trim().isEmpty) _generic.text = item.genericName.trim();
+      if (_foreign.text.trim().isEmpty) _foreign.text = item.foreignName.trim();
+    });
+    AppSnackbar.info(
+      context,
+      'عُبِّئ سعر البيع من الكاتلوغ (سعر العموم): ${_trim(price)}',
+    );
+  }
+
   @override
   void dispose() {
     _brand.dispose();
     _generic.dispose();
     _barcode.dispose();
     _description.dispose();
+    _netPrice.dispose();
+    _customDosage.dispose();
     for (final r in _unitRows) {
       r.dispose();
     }
@@ -184,6 +247,11 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
       dosageForm: _dosageForm,
       description: _description.text.trim(),
       unitPrices: rows,
+      netPrice: double.tryParse(_netPrice.text.trim()) ?? 0,
+      isNetPriceInUsd: _netPriceInUsd,
+      // فارغٌ حين لا شكلَ مخصّصاً — فالخادم يُبقي القيمة القديمة بدل أن
+      // يمحوها (راجع شرطَ `Dosage` في MedicineProfile).
+      dosage: _customDosageOn ? _customDosage.text.trim() : '',
     );
 
     setState(() => _saving = true);
@@ -272,7 +340,9 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
 
     return BarcodeScannerListener(
       onScan: (code) {
-        if (mounted) setState(() => _barcode.text = code);
+        if (!mounted) return;
+        setState(() => _barcode.text = code);
+        _seedFromCatalog(code);
       },
       child: Scaffold(
       appBar: AppBar(
@@ -313,7 +383,12 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
                         AppTextField(
                             controller: _foreign, label: 'الاسم بالأجنبي'),
                         AppTextField(
-                            controller: _barcode, label: AppStrings.barcode),
+                          controller: _barcode,
+                          label: AppStrings.barcode,
+                          // على الإقرار لا على كل ضغطة مفتاح: باركودٌ نصفُ
+                          // مكتوبٍ لا يُطابق شيئاً، ونداءٌ لكل حرفٍ هدر.
+                          onFieldSubmitted: _seedFromCatalog,
+                        ),
                       ),
                       const SizedBox(height: AppSpacing.md),
                       _fieldPair(
@@ -343,17 +418,53 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
                         ),
                       ),
                       const SizedBox(height: AppSpacing.md),
-                      AppDropdown<DosageForm>(
-                        label: AppStrings.dosageForm,
-                        value: _dosageForm,
-                        items: [
-                          for (final d in DosageForm.values)
-                            AppDropdownItem(value: d, label: d.label),
-                        ],
-                        onChanged: (v) => setState(
-                            () => _dosageForm = v ?? DosageForm.tablet),
+                      _fieldPair(
+                        AppDropdown<DosageForm>(
+                          label: AppStrings.dosageForm,
+                          value: _dosageForm,
+                          enabled: !_customDosageOn,
+                          items: [
+                            for (final d in DosageForm.values)
+                              AppDropdownItem(value: d, label: d.label),
+                          ],
+                          onChanged: (v) => setState(
+                              () => _dosageForm = v ?? DosageForm.tablet),
+                        ),
+                        // «سعر النت» بجانب شكل الجرعة: كلاهما صفةٌ مرجعية
+                        // للدواء تأتي من النشرة، ولا يملأ أيٌّ منهما سطراً.
+                        AppNumberField(
+                          controller: _netPrice,
+                          label: AppStrings.netPriceLabel,
+                          suffixIcon: Padding(
+                            padding: const EdgeInsets.only(left: AppSpacing.xs),
+                            child: TextButton(
+                              onPressed: () => setState(
+                                  () => _netPriceInUsd = !_netPriceInUsd),
+                              child: Text(_netPriceInUsd ? r'$' : 'ل.س'),
+                            ),
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: AppSpacing.md),
+                      const SizedBox(height: AppSpacing.sm),
+                      // شكلٌ خارج القائمة: المفتاح يكشف حقلاً نصّياً ويُجمّد
+                      // القائمة، فلا يبقى شكلان معلنان في وقتٍ واحد.
+                      CheckboxListTile(
+                        value: _customDosageOn,
+                        onChanged: (v) =>
+                            setState(() => _customDosageOn = v ?? false),
+                        controlAffinity: ListTileControlAffinity.leading,
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        title: const Text(AppStrings.customDosageFormToggle),
+                      ),
+                      if (_customDosageOn) ...[
+                        AppTextField(
+                          controller: _customDosage,
+                          label: AppStrings.customDosageFormLabel,
+                          hint: AppStrings.customDosageFormHint,
+                        ),
+                        const SizedBox(height: AppSpacing.md),
+                      ],
                       AppTextField(
                         controller: _description,
                         label: AppStrings.description,

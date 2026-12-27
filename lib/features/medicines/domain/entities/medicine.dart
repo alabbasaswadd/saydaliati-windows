@@ -25,6 +25,17 @@ abstract class Medicine with _$Medicine {
     @Default(true) bool autoPriceSync,
     // عملة أسعار هذا الدواء (رمزها)؛ افتراضياً العملة الأساسية SYP.
     @Default('SYP') String currency,
+
+    /// «سعر النت» المرجعي من النشرة — صافي ما يتقاضاه المستودع. غيرُ
+    /// [purchaseCost]: تلك كلفةُ هذه الصيدلية من فواتيرها، وهذا سعرُ السوق
+    /// الذي تُقاس عليه. صفرٌ ⇒ غير مُسجَّل فتُخفيه الواجهة.
+    @Default(0) double netPrice,
+
+    /// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
+    @Default(false) bool isNetPriceInUsd,
+
+    /// الجرعة نصّاً حرّاً — ويحمل شكلَ الجرعة المخصّص عند اختيار «أخرى».
+    @Default('') String dosage,
   }) = _Medicine;
 
   const Medicine._();

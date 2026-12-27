@@ -21,6 +21,9 @@ class MedicineDto {
     this.purchaseCost,
     this.autoPriceSync,
     this.currency,
+    this.netPrice,
+    this.isNetPriceInUsd,
+    this.dosage,
   });
 
   final String? id;
@@ -43,6 +46,15 @@ class MedicineDto {
 
   /// عملة أسعار الدواء (SYP/USD…)؛ افتراضياً العملة الأساسية.
   final String? currency;
+
+  /// «سعر النت» المرجعي من النشرة — صافي ما يتقاضاه المستودع.
+  final num? netPrice;
+
+  /// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
+  final bool? isNetPriceInUsd;
+
+  /// الجرعة نصّاً حرّاً — ويحمل شكل الجرعة المخصّص عند اختيار «أخرى».
+  final String? dosage;
 
   factory MedicineDto.fromJson(Map<String, dynamic> json) =>
       _$MedicineDtoFromJson(json);

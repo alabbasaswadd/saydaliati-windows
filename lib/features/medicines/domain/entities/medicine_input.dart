@@ -44,6 +44,9 @@ class CreateMedicineInput {
     this.manufacturingDate,
     this.expirationDate,
     this.unitPrices = const [],
+    this.netPrice = 0,
+    this.isNetPriceInUsd = false,
+    this.dosage = '',
   });
 
   final String categoryId;
@@ -61,6 +64,21 @@ class CreateMedicineInput {
   final DateTime? manufacturingDate;
   final DateTime? expirationDate;
   final List<MedicineUnitPriceInput> unitPrices;
+
+  /// «سعر النت» المرجعي من النشرة — صافي ما يتقاضاه المستودع.
+  ///
+  /// غيرُ `purchaseCost`: تلك كلفةُ هذه الصيدلية محسوبةً من فواتيرها، وهذا
+  /// سعرُ السوق الذي تُقاس عليه. كان يُنسَخ من الكاتلوغ وحدَه بلا سبيلٍ
+  /// لكتابته يدوياً.
+  final double netPrice;
+
+  /// عملة [netPrice]: الدولار حين `true`، وإلا عملة الدواء.
+  final bool isNetPriceInUsd;
+
+  /// الجرعة نصّاً حرّاً — ويحمل أيضاً «شكل الجرعة المخصّص» حين يختار
+  /// المستخدم «أخرى»: [DosageForm] قائمةٌ مغلقة يشاركها الطرفان فلا تتّسع
+  /// لقيمٍ حرّة، وهذا الحقل موجودٌ أصلاً على الخادم ويسع ما لا تسعه.
+  final String dosage;
 
   Map<String, dynamic> toJson() {
     final now = DateTime.now();
@@ -82,6 +100,9 @@ class CreateMedicineInput {
           (expirationDate ?? DateTime(now.year + 2, now.month, now.day))
               .toIso8601String(),
       'unitPrices': unitPrices.map((u) => u.toJson()).toList(),
+      'netPrice': netPrice,
+      'isNetPriceInUsd': isNetPriceInUsd,
+      'dosage': dosage,
     };
   }
 

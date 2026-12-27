@@ -141,17 +141,28 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
     );
   }
 
+  /// حذفُ الدواء **تعطيلٌ** على الخادم لا إزالة (راجع `Medicine.IsActive`):
+  /// يختفي من القوائم وتبقى فواتيرُه ومخزونُه، وإعادةُ إضافته تُعيده.
+  ///
+  /// والتأكيد يقول ذلك بدل «هل أنت متأكد من الحذف؟»: الفرق بين محوٍ لا رجعةَ
+  /// فيه وإخفاءٍ قابلٍ للتراجع هو كلُّ ما يحتاج المستخدم معرفتَه قبل الضغط —
+  /// وكان الحذفُ قبلها يُردّ برسالة «لا يمكن حذف الدواء لوجود مخزون مرتبط به»
+  /// فلا سبيل أصلاً لإخفاء دواءٍ تحرّك.
   Future<void> _delete(Medicine m) async {
-    final ok = await showDeleteConfirmationDialog(
+    final ok = await showConfirmationDialog(
       context,
-      itemName: m.displayName,
+      title: '${AppStrings.deleteMedicineTitle}: ${m.displayName}',
+      message: AppStrings.deleteMedicineBody,
+      confirmLabel: AppStrings.deleteMedicineConfirm,
+      icon: Icons.visibility_off_outlined,
+      destructive: true,
     );
     if (!ok || !mounted) return;
     final result = await ref.read(medicineRepositoryProvider).delete(m.id);
     if (!mounted) return;
     result.fold((_) {
       ref.invalidate(medicineCatalogProvider);
-      AppSnackbar.success(context, AppStrings.deletedSuccess);
+      AppSnackbar.success(context, AppStrings.medicineHidden);
     }, (failure) => showFailureSnackbar(context, failure));
   }
 

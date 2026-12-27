@@ -29,6 +29,9 @@ MedicineDto _$MedicineDtoFromJson(Map<String, dynamic> json) => MedicineDto(
   purchaseCost: json['purchaseCost'] as num?,
   autoPriceSync: json['autoPriceSync'] as bool?,
   currency: json['currency'] as String?,
+  netPrice: json['netPrice'] as num?,
+  isNetPriceInUsd: json['isNetPriceInUsd'] as bool?,
+  dosage: json['dosage'] as String?,
 );
 
 MedicineCategoryDto _$MedicineCategoryDtoFromJson(Map<String, dynamic> json) =>

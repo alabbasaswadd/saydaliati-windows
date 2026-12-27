@@ -16,6 +16,9 @@ extension MedicineDtoMapper on MedicineDto {
         manufacturerId: manufacturer?.id,
         manufacturerName: manufacturer?.name,
         purchaseCost: (purchaseCost ?? 0).toDouble(),
+        netPrice: (netPrice ?? 0).toDouble(),
+        isNetPriceInUsd: isNetPriceInUsd ?? false,
+        dosage: dosage ?? '',
         autoPriceSync: autoPriceSync ?? true,
         currency: (currency == null || currency!.trim().isEmpty)
             ? 'SYP'
