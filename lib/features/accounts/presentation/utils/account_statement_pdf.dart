@@ -1,11 +1,16 @@
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:intl/intl.dart';
+import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
-import 'package:printing/printing.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
+import 'package:saydaliati/shared/utils/pdf_rtl_table.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
 const PdfColor _debitBg = PdfColor.fromInt(0xFFE8F5EE); // أخضر فاتح للمدين
@@ -17,9 +22,14 @@ const PdfColor _creditBg = PdfColor.fromInt(0xFFFDEAEA); // أحمر فاتح ل
 Future<Uint8List> buildAccountStatementPdf(
   AccountStatement s, {
   required String pharmacyName,
+  DateTime? from,
+  DateTime? to,
 }) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
+  // خطٌّ ثابت من أصول التطبيق: يعمل بلا إنترنت، والخطّ المتغيّر يكسر مكتبة
+  // pdf في الجداول الكبيرة.
+  final regular = pw.Font.ttf(
+      await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf'));
+  final bold = regular;
 
   pw.MemoryImage? logo;
   try {
@@ -29,8 +39,7 @@ Future<Uint8List> buildAccountStatementPdf(
     logo = null;
   }
 
-  final nf = NumberFormat('#,##0.##');
-  final df = DateFormat('yyyy-MM-dd');
+  final nf = NumberFormat('#,##0.##', 'en');
   final unit = s.baseCurrencyCode ?? '';
   String m(double v) => v == 0 ? '' : nf.format(v);
 
@@ -44,10 +53,11 @@ Future<Uint8List> buildAccountStatementPdf(
           ? pw.SizedBox()
           : pw.Container(
               margin: const pw.EdgeInsets.only(bottom: 8),
-              child: pw.Text(s.accountName,
+              child: pw.Text(bidiSafe(s.accountName),
                   style: pw.TextStyle(font: bold, color: _brand))),
       build: (context) => [
-        _header(logo, bold, regular, pharmacyName, s),
+        _header(logo, bold, regular, pharmacyName, s,
+            _periodText(from, to)),
         pw.SizedBox(height: 14),
         _balanceBar('الرصيد الافتتاحي', '${nf.format(s.openingBalance)} $unit',
             bold, regular),
@@ -56,20 +66,24 @@ Future<Uint8List> buildAccountStatementPdf(
         // الاعتماد على فهرسة cellDecoration التي تَعُدّ الترويسة فتتجاوز الحدود).
         pw.Table(
           border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.5),
-          columnWidths: const {
+          // `pw.Table` يرسم أعمدته من اليسار مهما كان اتجاه الصفحة، فتُعكَس
+          // ليبدأ الجدول بالتاريخ من اليمين.
+          columnWidths: rtlWidths(const {
             0: pw.FlexColumnWidth(1.6),
             1: pw.FlexColumnWidth(3.2),
             2: pw.FlexColumnWidth(1.4),
             3: pw.FlexColumnWidth(1.4),
             4: pw.FlexColumnWidth(1.6),
-          },
+          }),
           children: [
             pw.TableRow(
+              // الترويسة تتكرّر على كل صفحة.
+              repeat: true,
               decoration: const pw.BoxDecoration(color: _brand),
-              children: [
+              children: rtlRow([
                 for (final h in ['التاريخ', 'البيان', 'مدين', 'دائن', 'الرصيد'])
                   _cell(h, bold, color: PdfColors.white, center: true),
-              ],
+              ]),
             ),
             for (final e in s.entries)
               pw.TableRow(
@@ -78,13 +92,13 @@ Future<Uint8List> buildAccountStatementPdf(
                       ? _debitBg
                       : (e.credit > 0 ? _creditBg : null),
                 ),
-                children: [
-                  _cell(df.format(e.date), regular, center: true),
+                children: rtlRow([
+                  _cell(AppDate.ymd(e.date), regular, center: true),
                   _cell(e.description, regular),
                   _cell(m(e.debit), regular, center: true),
                   _cell(m(e.credit), regular, center: true),
                   _cell(nf.format(e.runningBalance), bold, center: true),
-                ],
+                ]),
               ),
           ],
         ),
@@ -106,7 +120,7 @@ Future<Uint8List> buildAccountStatementPdf(
 }
 
 pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
-    String pharmacyName, AccountStatement s) {
+    String pharmacyName, AccountStatement s, String? period) {
   return pw.Container(
     padding: const pw.EdgeInsets.all(14),
     decoration: const pw.BoxDecoration(
@@ -138,7 +152,7 @@ pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
                     style: pw.TextStyle(
                         font: bold, fontSize: 20, color: PdfColors.white)),
                 if (pharmacyName.isNotEmpty)
-                  pw.Text(pharmacyName,
+                  pw.Text(bidiSafe(pharmacyName),
                       style: pw.TextStyle(
                           font: regular, fontSize: 11, color: PdfColors.white)),
               ],
@@ -151,9 +165,13 @@ pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
             pw.Text('كشف حساب',
                 style:
                     pw.TextStyle(font: bold, fontSize: 18, color: PdfColors.white)),
-            pw.Text('${s.accountCode}  ${s.accountName}',
+            pw.Text(bidiSafe('${s.accountCode}  ${s.accountName}'),
                 style: pw.TextStyle(
                     font: regular, fontSize: 11, color: PdfColors.white)),
+            if (period != null)
+              pw.Text(bidiSafe(period),
+                  style: pw.TextStyle(
+                      font: regular, fontSize: 10, color: PdfColors.white)),
           ],
         ),
       ],
@@ -178,6 +196,7 @@ pw.Widget _balanceBar(String label, String value, pw.Font bold, pw.Font regular,
                 font: bold,
                 color: emphasize ? PdfColors.white : PdfColors.black)),
         pw.Text(value,
+            textDirection: pw.TextDirection.ltr,
             style: pw.TextStyle(
                 font: bold,
                 color: emphasize ? PdfColors.white : PdfColors.black)),
@@ -191,18 +210,42 @@ pw.Widget _cell(String text, pw.Font font,
   return pw.Padding(
     padding: const pw.EdgeInsets.symmetric(horizontal: 4, vertical: 5),
     child: pw.Text(
-      text,
+      bidiSafe(text),
       style: pw.TextStyle(font: font, fontSize: 9, color: color),
       textAlign: center ? pw.TextAlign.center : pw.TextAlign.right,
     ),
   );
 }
 
-/// يبني الكشف ويفتح ورقة المشاركة (حفظ/إرسال/طباعة).
+/// «من … إلى …»؛ [to] حدٌّ حصريّ فيُعرَض اليوم الذي قبله.
+String? _periodText(DateTime? from, DateTime? to) {
+  if (from == null || to == null) return null;
+  final last = to.subtract(const Duration(days: 1));
+  return 'من ${AppDate.ymd(from)} إلى ${AppDate.ymd(last)}';
+}
+
+/// يبني الكشف ويحفظه في التنزيلات ثم يفتحه بعارض النظام (ومنه يُطبَع أو
+/// يُرسَل) — ويندوز بلا «مشاركة ملف» حقيقية، و`Printing.sharePdf` يفشل فيه
+/// بصمت.
 Future<void> shareAccountStatementPdf(
   AccountStatement s, {
   required String pharmacyName,
+  DateTime? from,
+  DateTime? to,
 }) async {
-  final bytes = await buildAccountStatementPdf(s, pharmacyName: pharmacyName);
-  await Printing.sharePdf(bytes: bytes, filename: 'statement-${s.accountCode}.pdf');
+  final bytes = await buildAccountStatementPdf(
+    s,
+    pharmacyName: pharmacyName,
+    from: from,
+    to: to,
+  );
+  final dir =
+      await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();
+  final stamp = AppDate.ymdHm(DateTime.now())
+      .replaceAll(' ', '_')
+      .replaceAll(':', '');
+  final file = File('${dir.path}${Platform.pathSeparator}'
+      'statement-${s.accountCode}-$stamp.pdf');
+  await file.writeAsBytes(bytes, flush: true);
+  await launchUrl(Uri.file(file.path));
 }

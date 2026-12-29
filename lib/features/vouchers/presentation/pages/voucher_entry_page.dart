@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
@@ -266,7 +267,7 @@ class _VoucherEntryFormState extends ConsumerState<_VoucherEntryForm> {
     if (!mounted) return;
     result.fold(
       (_) {
-        ref.invalidate(vouchersListProvider);
+        refreshLedgerViews(ref);
         AppSnackbar.success(context, AppStrings.createdSuccess);
         setState(() => _saving = false);
         _resetForm();

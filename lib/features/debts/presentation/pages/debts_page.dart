@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/debts/debt_providers.dart';
@@ -74,7 +75,7 @@ class _DebtsGridPageState extends ConsumerState<_DebtsGridPage> {
     );
     // تُقرأ القائمة من الخادم لا يُعدَّل الرقم محلياً: الرصيد قد تغيّر
     // بفاتورة أو تسديد آخر بين العرض والتسديد.
-    if (done) _refresh();
+    if (done && mounted) refreshLedgerViews(ref);
   }
 
   @override
@@ -150,6 +151,10 @@ class _DebtsGridPageState extends ConsumerState<_DebtsGridPage> {
     final byId = {for (final d in items) d.partyId: d};
 
     return AppGrid(
+      // `TrinaGrid` يقرأ صفوفه مرّةً عند إنشائه ويتجاهل ما يصله بعدها: بلا
+      // مفتاحٍ يتبدّل مع البيانات يبقى الدينُ القديم معروضاً بعد التسديد حتى
+      // تُغلَق الصفحة وتُفتَح.
+      key: ValueKey((items, code)),
       columns: [
         appGridTextColumn(
           _isCustomer ? 'العميل' : 'المورّد',

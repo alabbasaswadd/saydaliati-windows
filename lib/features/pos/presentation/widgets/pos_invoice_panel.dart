@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/pos/presentation/models/pos_line.dart';
@@ -39,6 +40,8 @@ class PosInvoicePanel extends StatelessWidget {
     required this.invoiceDiscount,
     required this.discountController,
     required this.onInvoiceDiscountChanged,
+    required this.paymentMethod,
+    required this.onPaymentMethodChanged,
     required this.onSave,
     super.key,
   });
@@ -68,6 +71,9 @@ class PosInvoicePanel extends StatelessWidget {
   final ValueChanged<String> onInvoiceDiscountChanged;
 
   final VoidCallback? onSave;
+
+  final PaymentMethod paymentMethod;
+  final ValueChanged<PaymentMethod> onPaymentMethodChanged;
 
   /// مجموع الأسطر **بعد** خصومات الأسطر، قبل خصم الفاتورة.
   double get _total => lines.fold(0.0, (sum, l) => sum + l.total);
@@ -125,6 +131,8 @@ class PosInvoicePanel extends StatelessWidget {
                 discountController: discountController,
                 onDiscountChanged: onInvoiceDiscountChanged,
                 currencyCode: currencyCode,
+                paymentMethod: paymentMethod,
+                onPaymentMethodChanged: onPaymentMethodChanged,
                 submitting: submitting,
                 onSave: onSave,
               ),
@@ -552,9 +560,14 @@ class _Footer extends StatelessWidget {
     required this.discountController,
     required this.onDiscountChanged,
     required this.currencyCode,
+    required this.paymentMethod,
+    required this.onPaymentMethodChanged,
     required this.submitting,
     required this.onSave,
   });
+
+  final PaymentMethod paymentMethod;
+  final ValueChanged<PaymentMethod> onPaymentMethodChanged;
 
   final double itemCount;
 
@@ -616,6 +629,28 @@ class _Footer extends StatelessWidget {
                   width: AppPosSizes.inlineFieldWidth + AppSpacing.lg,
                   textAlign: TextAlign.end,
                   onChanged: onDiscountChanged,
+                ),
+              ],
+            ),
+          ),
+          SizedBox(
+            height: AppPosSizes.summaryRowHeight,
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Text(
+                    AppStrings.paymentMethod,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: pos.summaryLabel,
+                  ),
+                ),
+                Flexible(
+                  child: _PaymentMethodMenu(
+                    value: paymentMethod,
+                    onChanged: submitting ? null : onPaymentMethodChanged,
+                  ),
                 ),
               ],
             ),
@@ -733,6 +768,51 @@ class _Footer extends StatelessWidget {
                 child: Text(value, style: pos.summaryValue),
               ),
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// طريقة الدفع في سطرها من الملخّص — نقرةٌ تفتح القائمة.
+class _PaymentMethodMenu extends StatelessWidget {
+  const _PaymentMethodMenu({required this.value, required this.onChanged});
+
+  final PaymentMethod value;
+
+  /// `null` أثناء الحفظ — فلا تتبدّل الطريقة وفاتورتُها في الطريق.
+  final ValueChanged<PaymentMethod>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final pos = context.pos;
+    // غيرُ النقدي مُلوَّن: الآجل يُسجَّل ديناً، فيُرى قبل الضغط على «حفظ».
+    final color = value == PaymentMethod.cash ? null : pos.primary;
+    return PopupMenuButton<PaymentMethod>(
+      tooltip: AppStrings.paymentMethod,
+      enabled: onChanged != null,
+      initialValue: value,
+      onSelected: onChanged,
+      itemBuilder: (_) => [
+        for (final m in PaymentMethod.values)
+          PopupMenuItem(value: m, child: Text(m.label)),
+      ],
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Flexible(
+            child: Text(
+              value.label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: pos.summaryValue?.copyWith(color: color),
+            ),
+          ),
+          Icon(
+            Icons.arrow_drop_down,
+            size: AppSizes.iconSm,
+            color: color ?? pos.textMuted,
           ),
         ],
       ),

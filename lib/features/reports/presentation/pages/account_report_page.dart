@@ -5,13 +5,16 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/accounts/presentation/utils/account_statement_pdf.dart';
 import 'package:saydaliati/features/accounts/presentation/widgets/account_picker_field.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
@@ -37,9 +40,27 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
   Widget build(BuildContext context) {
     final accountsAsync = ref.watch(accountsListProvider);
     final accounts = accountsAsync.value ?? const <Account>[];
+    final selected = _selected;
+    // الكشفُ المعروض نفسُه (مفتاحُ [_StatementBody] ذاته) — فلا طلبَ ثانياً.
+    final statement = selected == null
+        ? null
+        : ref
+            .watch(accountStatementProvider(
+              selected.id,
+              from: _period.start.toUtc(),
+              to: _period.end.toUtc(),
+            ))
+            .value;
 
     return ReportScaffold(
       title: 'كشف حساب',
+      actions: [
+        IconButton(
+          tooltip: 'تصدير PDF',
+          icon: const Icon(Icons.picture_as_pdf_outlined),
+          onPressed: statement == null ? null : () => _exportPdf(statement),
+        ),
+      ],
       period: _period,
       showViewSwitch: true,
       onPeriodChanged: (p) => setState(() => _period = p),
@@ -66,6 +87,19 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
               period: _period,
             ),
     );
+  }
+
+  Future<void> _exportPdf(AccountStatement statement) async {
+    try {
+      await shareAccountStatementPdf(
+        statement,
+        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+        from: _period.start,
+        to: _period.end,
+      );
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+    }
   }
 
   Widget _emptyHint(BuildContext context) {
@@ -418,6 +452,8 @@ class _StatementBody extends ConsumerWidget {
     String amountTitle(String label) => base == null ? label : '$label ($base)';
 
     return AppGrid(
+      // كشفٌ جديد = شبكةٌ جديدة: `TrinaGrid` لا يلتقط الصفوف بعد إنشائه.
+      key: ValueKey(statement),
       columns: [
         appGridTextColumn('التاريخ', _fDate,
             width: 150, textAlign: TrinaColumnTextAlign.center),

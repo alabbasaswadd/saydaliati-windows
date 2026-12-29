@@ -64,6 +64,8 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
                 await shareAccountStatementPdf(
                   s,
                   pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                  from: _period?.start,
+                  to: _period?.end,
                 );
               } catch (e) {
                 if (context.mounted) showFailureSnackbar(context, e);
@@ -195,6 +197,8 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
     String amountTitle(String label) => base == null ? label : '$label ($base)';
 
     return AppGrid(
+      // كشفٌ جديد = شبكةٌ جديدة: `TrinaGrid` لا يلتقط الصفوف بعد إنشائه.
+      key: ValueKey(statement),
       columns: [
         // التاريخ **بوقته**: حركات اليوم الواحد تُقرأ بترتيبها الفعليّ،
         // والرصيد المتراكم يصير متتبَّعاً سطراً بسطر لا قفزاتٍ بلا سبب.

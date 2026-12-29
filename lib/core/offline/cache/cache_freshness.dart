@@ -63,10 +63,12 @@ Set<String> cacheTypesTouchedByWrite(String path) {
   final rest = i < 0 ? path : path.substring(i + marker.length);
   final seg = rest.split('/').first.split('?').first;
   return switch (seg) {
-    'Sale' || 'SaleReturn' => const {'stocks'},
+    // البيع والشراء والتسديد تُرحَّل قيوداً فتُغيّر أرصدةَ الحسابات.
+    'Sale' || 'SaleReturn' => const {'stocks', 'accounts'},
     'Purchase' ||
     'PurchaseReturn' ||
-    'OpeningBalance' ||
+    'OpeningBalance' =>
+      const {'stocks', 'medicines', 'accounts'},
     'Stock' ||
     'DamagedGoods' ||
     'MedicineCatalog' =>
@@ -78,6 +80,7 @@ Set<String> cacheTypesTouchedByWrite(String path) {
     'MedicineUnit' => const {'units'},
     'Currency' => const {'currencies'},
     'Account' ||
+    'Ledger' ||
     'Voucher' ||
     'Expense' ||
     'ExpenseCategory' =>

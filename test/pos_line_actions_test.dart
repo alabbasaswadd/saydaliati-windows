@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saydaliati/core/enums/dosage_form.dart';
+import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/theme/app_theme.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -108,6 +109,8 @@ void main() {
                   invoiceDiscount: 0,
                   discountController: discountCtrl,
                   onInvoiceDiscountChanged: (_) {},
+                  paymentMethod: PaymentMethod.cash,
+                  onPaymentMethodChanged: (_) {},
                   onSave: () {},
                 ),
               ),

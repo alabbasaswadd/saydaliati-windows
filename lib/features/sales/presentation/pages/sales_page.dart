@@ -36,7 +36,6 @@ import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/shortcut_hints_bar.dart';
-import 'package:saydaliati/features/suppliers/supplier_providers.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
@@ -424,16 +423,7 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
 
   Future<void> _pickCustomerByShortcut() async {
     final customers = ref.read(customersProvider).value ?? const <Customer>[];
-    final supplierList = ref.read(suppliersProvider).value ?? const [];
-    final supplierAsCustomers = supplierList.map((s) => Customer(
-      id: s.id,
-      firstName: s.name,
-      lastName: '',
-      phone: s.contactPerson,
-      address: '',
-    )).toList();
-    final allParties = [...customers, ...supplierAsCustomers];
-    final picked = await showCustomerPicker(context, allParties);
+    final picked = await showCustomerPicker(context, customers);
     if (picked == null || !mounted) return;
     setState(() => _customerId = picked.id);
   }
@@ -1322,20 +1312,11 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
                           width: 220,
                           child: Builder(builder: (_) {
                             final customers = ref.watch(customersProvider).value ?? const <Customer>[];
-                            final supplierList = ref.watch(suppliersProvider).value ?? const [];
-                            final supplierAsCustomers = supplierList.map((s) => Customer(
-                              id: s.id,
-                              firstName: s.name,
-                              lastName: '',
-                              phone: s.contactPerson,
-                              address: '',
-                            )).toList();
-                            final allParties = [...customers, ...supplierAsCustomers];
                             return CustomerPickerField(
                               compact: true,
                               label: AppStrings.customer,
                               hint: AppStrings.noCustomer,
-                              customers: allParties,
+                              customers: customers,
                               selectedId: _customerId,
                               allowClear: true,
                               onCleared: () => setState(() => _customerId = null),

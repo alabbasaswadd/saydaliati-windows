@@ -5,6 +5,10 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
+import 'package:saydaliati/features/accounts/account_providers.dart';
+import 'package:saydaliati/features/accounts/domain/bank_account.dart';
+import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -75,6 +79,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
 
   String? _customerId;
   String? _currencyId;
+  PaymentMethod _payMethod = PaymentMethod.cash;
   bool _submitting = false;
 
   /// خصم على مستوى الفاتورة — مبلغ بعملة الفاتورة.
@@ -460,6 +465,12 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       return;
     }
 
+    // الآجل دينٌ على عميلٍ بعينه؛ والخادم يرفضه بلا عميل.
+    if (_payMethod.requiresParty && (_customerId?.isEmpty ?? true)) {
+      AppSnackbar.error(context, AppStrings.creditSaleNeedsCustomer);
+      return;
+    }
+
     final base = _base;
     if (base == null) {
       AppSnackbar.error(context, 'لا توجد عملة أساسية، تحقق من الإعدادات');
@@ -486,8 +497,26 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     }
   }
 
+  /// حسابُ استلام المبلغ، أو `null` ليختار الخادم.
+  ///
+  /// النقد يتركه للخادم: يقيّده على صندوق عملة الفاتورة. أمّا البطاقة والتحويل
+  /// والمحفظة فمالُها لا يدخل الدرج، فتُقيَّد على البنك — وإلّا زاد رصيدُ
+  /// الصندوق عمّا فيه فعلاً عند الجرد.
+  Future<String?> _receivingAccountId(PaymentMethod method, String currencyId) async {
+    if (method == PaymentMethod.cash || method == PaymentMethod.credit) {
+      return null;
+    }
+    final result = await ref.read(accountRepositoryProvider).getAll();
+    final accounts = result.fold((list) => list, (_) => const <Account>[]);
+    return bankAccountFor(accounts, currencyId)?.id;
+  }
+
   Future<void> _submitInvoice(Currency base, String warehouseId) async {
     final selected = _selectedCurrency(base, _currencies);
+    final payMethod = _payMethod;
+    final paymentAccountId =
+        await _receivingAccountId(payMethod, selected?.id ?? base.id);
+    if (!mounted) return;
     final foreign = selected != null && selected.id != base.id;
     // لا تُرسَل المبالغ بعملتها الأصلية إلا إلى خادمٍ يفهم العلم: خادمٌ أقدم
     // يتجاهله فيقرأ ١٠٠ دولار على أنها ١٠٠ ليرة.
@@ -511,7 +540,8 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       discountAmount: serverConverts
           ? _invoiceDiscount
           : toBase(_invoiceDiscount),
-      paymentMethod: PaymentMethod.cash,
+      paymentMethod: payMethod,
+      paymentAccountId: paymentAccountId,
       lines: [
         for (final l in _lines)
           CreateSaleLineInput(
@@ -533,7 +563,11 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
 
     result.fold((_) {
       _clearInvoice();
-      setState(() => _customerId = null);
+      setState(() {
+        _customerId = null;
+        _payMethod = PaymentMethod.cash;
+      });
+      refreshLedgerViews(ref);
       // المخزون وعدّاد فواتير اليوم تغيّرا بهذه البيعة — بلا إبطالٍ يبقى
       // الكرت يعد المباع ضمن المتاح حتى المزامنة التالية.
       ref
@@ -584,6 +618,8 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
             invoiceDiscount: _invoiceDiscount,
             discountController: _discountCtrl,
             onInvoiceDiscountChanged: _onInvoiceDiscountChanged,
+            paymentMethod: _payMethod,
+            onPaymentMethodChanged: (m) => setState(() => _payMethod = m),
             onSave: _save,
           ),
         ),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
@@ -62,7 +63,7 @@ class VouchersListPage extends ConsumerWidget {
       MaterialPageRoute<void>(builder: (_) => const VoucherEntryPage()),
     );
     if (!context.mounted) return;
-    ref.invalidate(vouchersListProvider);
+    refreshLedgerViews(ref);
   }
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Voucher v, List<Account> accounts) async {
@@ -73,7 +74,7 @@ class VouchersListPage extends ConsumerWidget {
     if (accounts.isEmpty) return;
     final saved = await showVoucherFormDialog(context, accounts: accounts, existing: v);
     if (saved != true || !context.mounted) return;
-    ref.invalidate(vouchersListProvider);
+    refreshLedgerViews(ref);
     AppSnackbar.success(context, AppStrings.updatedSuccess);
   }
 
@@ -89,7 +90,7 @@ class VouchersListPage extends ConsumerWidget {
     if (!context.mounted) return;
     result.fold(
       (_) {
-        ref.invalidate(vouchersListProvider);
+        refreshLedgerViews(ref);
         AppSnackbar.success(context, AppStrings.deletedSuccess);
       },
       (failure) => showFailureSnackbar(context, failure),
