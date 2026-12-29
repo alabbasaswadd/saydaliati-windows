@@ -14,7 +14,7 @@ import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/warehouses/domain/entities/warehouse.dart';
 
-/// لقطةٌ مرجعية لشاشة الإعدادات بعد إعادة تصميمها لسطح المكتب: ستُّ مجموعاتٍ
+/// لقطةٌ مرجعية لشاشة الإعدادات بعد إعادة تصميمها لسطح المكتب: خمسُ مجموعاتٍ
 /// في عمودين، وصفوفٌ بأيقونةٍ مصبوغةٍ وشرحٍ تحت الاسم.
 ///
 /// تُلتقط بعرض 1366 — أشيعُ عرض شاشةٍ عند الزبائن — فيُرى توازنُ العمودين على
@@ -94,6 +94,8 @@ void main() {
     await tester.pump();
 
     expect(tester.takeException(), isNull);
+    // مكانُه الشريط الجانبي وحده، يراه مَن لا صلاحية له على الإعدادات.
+    expect(find.text('الملفّ الشخصي'), findsNothing);
 
     await expectLater(
       find.byType(SettingsPage),

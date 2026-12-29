@@ -9,6 +9,7 @@ class SaleDto {
     this.id,
     this.invoiceNumber,
     this.customerId,
+    this.customer,
     this.saleDate,
     this.totalAmount,
     this.discountAmount,
@@ -25,6 +26,7 @@ class SaleDto {
   final String? id;
   final int? invoiceNumber;
   final String? customerId;
+  final SaleCustomerDto? customer;
   final DateTime? saleDate;
   final num? totalAmount;
   final num? discountAmount;
@@ -44,6 +46,17 @@ class SaleDto {
 
   factory SaleDto.fromJson(Map<String, dynamic> json) =>
       _$SaleDtoFromJson(json);
+}
+
+@JsonSerializable(createToJson: false)
+class SaleCustomerDto {
+  const SaleCustomerDto({this.firstName, this.lastName});
+
+  final String? firstName;
+  final String? lastName;
+
+  factory SaleCustomerDto.fromJson(Map<String, dynamic> json) =>
+      _$SaleCustomerDtoFromJson(json);
 }
 
 @JsonSerializable(createToJson: false)

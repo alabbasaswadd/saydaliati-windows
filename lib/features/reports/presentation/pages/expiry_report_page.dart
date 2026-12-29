@@ -13,6 +13,7 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_view_mod
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
+import 'package:saydaliati/shared/utils/remaining_time.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
@@ -296,9 +297,7 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
         ),
         ReportMetric(
           AppStrings.daysLeftColumn,
-          expired
-              ? 'منذ ${-b.daysLeft} ${AppStrings.daysUnit}'
-              : '${b.daysLeft} ${AppStrings.daysUnit}',
+          remainingTimeLabel(b.daysLeft),
           color: color,
         ),
         ReportMetric(AppStrings.expiryColumn, _ymd(b.expiryDate)),
@@ -321,20 +320,19 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
           width: 140, hide: true),
       appGridTextColumn(AppStrings.expiryColumn, _fExpiry,
           width: 110, textAlign: TrinaColumnTextAlign.center),
-      // المتبقي بالأيام — سالب للمنتهي، ملوّن بالحالة، LTR لإشارة السالب.
-      appGridNumberColumn(AppStrings.daysLeftColumn, _fDays, width: 100,
+      // قيمةُ الخليّة عددُ الأيام فيبقى الفرز زمنياً، والمعروض مدّةٌ تُقرأ.
+      appGridNumberColumn(AppStrings.daysLeftColumn, _fDays, width: 160,
           format: '#', renderer: (ctx) {
         final v = ctx.cell.value;
         final n = v is num ? v.toInt() : int.tryParse(v?.toString() ?? '');
         if (n == null) return const SizedBox.shrink();
         final color = n < 0 ? expiredColor : soonColor;
-        return Directionality(
-          textDirection: TextDirection.ltr,
-          child: Text(
-            '$n',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: color, fontWeight: FontWeight.w700),
-          ),
+        return Text(
+          remainingTimeLabel(n),
+          textAlign: TextAlign.center,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(color: color, fontWeight: FontWeight.w700),
         );
       }),
       appGridNumberColumn(AppStrings.qtyLabel, _fQty, width: 100),

@@ -10,6 +10,9 @@ SaleDto _$SaleDtoFromJson(Map<String, dynamic> json) => SaleDto(
   id: json['id'] as String?,
   invoiceNumber: (json['invoiceNumber'] as num?)?.toInt(),
   customerId: json['customerId'] as String?,
+  customer: json['customer'] == null
+      ? null
+      : SaleCustomerDto.fromJson(json['customer'] as Map<String, dynamic>),
   saleDate: json['saleDate'] == null
       ? null
       : DateTime.parse(json['saleDate'] as String),
@@ -28,6 +31,12 @@ SaleDto _$SaleDtoFromJson(Map<String, dynamic> json) => SaleDto(
       ?.map((e) => SaleItemDto.fromJson(e as Map<String, dynamic>))
       .toList(),
 );
+
+SaleCustomerDto _$SaleCustomerDtoFromJson(Map<String, dynamic> json) =>
+    SaleCustomerDto(
+      firstName: json['firstName'] as String?,
+      lastName: json['lastName'] as String?,
+    );
 
 SaleCurrencyDto _$SaleCurrencyDtoFromJson(Map<String, dynamic> json) =>
     SaleCurrencyDto(

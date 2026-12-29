@@ -15,7 +15,7 @@ T _$identity<T>(T value) => value;
 /// @nodoc
 mixin _$Sale {
 
- String get id; DateTime get saleDate; double get totalAmount; PaymentMethod get paymentMethod; String get currencyCode; int get invoiceNumber; String get customerId; String get originalCurrencyId; double get exchangeRate; bool get isPrescription; String get paymentAccountId;/// مستودعُ الفاتورة — يُعيد التعديلُ أثرَها إليه لا إلى مستودع الجهاز.
+ String get id; DateTime get saleDate; double get totalAmount; PaymentMethod get paymentMethod; String get currencyCode; int get invoiceNumber; String get customerId; String get customerName; String get originalCurrencyId; double get exchangeRate; bool get isPrescription; String get paymentAccountId;/// مستودعُ الفاتورة — يُعيد التعديلُ أثرَها إليه لا إلى مستودع الجهاز.
 /// فارغٌ إن لم يُعِده الخادم.
  String get warehouseId; double get discountAmount; List<SaleLine> get items;
 /// Create a copy of Sale
@@ -29,20 +29,20 @@ $SaleCopyWith<Sale> get copyWith => _$SaleCopyWithImpl<Sale>(this as Sale, _$ide
 @override
 bool operator ==(Object other) {
   final _this = this as Sale;
-  return identical(this, other) || (other.runtimeType == runtimeType&&other is Sale&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.saleDate, _this.saleDate) || other.saleDate == _this.saleDate)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.paymentMethod, _this.paymentMethod) || other.paymentMethod == _this.paymentMethod)&&(identical(other.currencyCode, _this.currencyCode) || other.currencyCode == _this.currencyCode)&&(identical(other.invoiceNumber, _this.invoiceNumber) || other.invoiceNumber == _this.invoiceNumber)&&(identical(other.customerId, _this.customerId) || other.customerId == _this.customerId)&&(identical(other.originalCurrencyId, _this.originalCurrencyId) || other.originalCurrencyId == _this.originalCurrencyId)&&(identical(other.exchangeRate, _this.exchangeRate) || other.exchangeRate == _this.exchangeRate)&&(identical(other.isPrescription, _this.isPrescription) || other.isPrescription == _this.isPrescription)&&(identical(other.paymentAccountId, _this.paymentAccountId) || other.paymentAccountId == _this.paymentAccountId)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&const DeepCollectionEquality().equals(other.items, _this.items));
+  return identical(this, other) || (other.runtimeType == runtimeType&&other is Sale&&(identical(other.id, _this.id) || other.id == _this.id)&&(identical(other.saleDate, _this.saleDate) || other.saleDate == _this.saleDate)&&(identical(other.totalAmount, _this.totalAmount) || other.totalAmount == _this.totalAmount)&&(identical(other.paymentMethod, _this.paymentMethod) || other.paymentMethod == _this.paymentMethod)&&(identical(other.currencyCode, _this.currencyCode) || other.currencyCode == _this.currencyCode)&&(identical(other.invoiceNumber, _this.invoiceNumber) || other.invoiceNumber == _this.invoiceNumber)&&(identical(other.customerId, _this.customerId) || other.customerId == _this.customerId)&&(identical(other.customerName, _this.customerName) || other.customerName == _this.customerName)&&(identical(other.originalCurrencyId, _this.originalCurrencyId) || other.originalCurrencyId == _this.originalCurrencyId)&&(identical(other.exchangeRate, _this.exchangeRate) || other.exchangeRate == _this.exchangeRate)&&(identical(other.isPrescription, _this.isPrescription) || other.isPrescription == _this.isPrescription)&&(identical(other.paymentAccountId, _this.paymentAccountId) || other.paymentAccountId == _this.paymentAccountId)&&(identical(other.warehouseId, _this.warehouseId) || other.warehouseId == _this.warehouseId)&&(identical(other.discountAmount, _this.discountAmount) || other.discountAmount == _this.discountAmount)&&const DeepCollectionEquality().equals(other.items, _this.items));
 }
 
 
 @override
 int get hashCode {
   final _this = this as Sale;
-  return Object.hash(runtimeType,_this.id,_this.saleDate,_this.totalAmount,_this.paymentMethod,_this.currencyCode,_this.invoiceNumber,_this.customerId,_this.originalCurrencyId,_this.exchangeRate,_this.isPrescription,_this.paymentAccountId,_this.warehouseId,_this.discountAmount,const DeepCollectionEquality().hash(_this.items));
+  return Object.hash(runtimeType,_this.id,_this.saleDate,_this.totalAmount,_this.paymentMethod,_this.currencyCode,_this.invoiceNumber,_this.customerId,_this.customerName,_this.originalCurrencyId,_this.exchangeRate,_this.isPrescription,_this.paymentAccountId,_this.warehouseId,_this.discountAmount,const DeepCollectionEquality().hash(_this.items));
 }
 
 @override
 String toString() {
   final _this = this as Sale;
-  return 'Sale(id: ${_this.id}, saleDate: ${_this.saleDate}, totalAmount: ${_this.totalAmount}, paymentMethod: ${_this.paymentMethod}, currencyCode: ${_this.currencyCode}, invoiceNumber: ${_this.invoiceNumber}, customerId: ${_this.customerId}, originalCurrencyId: ${_this.originalCurrencyId}, exchangeRate: ${_this.exchangeRate}, isPrescription: ${_this.isPrescription}, paymentAccountId: ${_this.paymentAccountId}, warehouseId: ${_this.warehouseId}, discountAmount: ${_this.discountAmount}, items: ${_this.items})';
+  return 'Sale(id: ${_this.id}, saleDate: ${_this.saleDate}, totalAmount: ${_this.totalAmount}, paymentMethod: ${_this.paymentMethod}, currencyCode: ${_this.currencyCode}, invoiceNumber: ${_this.invoiceNumber}, customerId: ${_this.customerId}, customerName: ${_this.customerName}, originalCurrencyId: ${_this.originalCurrencyId}, exchangeRate: ${_this.exchangeRate}, isPrescription: ${_this.isPrescription}, paymentAccountId: ${_this.paymentAccountId}, warehouseId: ${_this.warehouseId}, discountAmount: ${_this.discountAmount}, items: ${_this.items})';
 }
 
 
@@ -53,7 +53,7 @@ abstract mixin class $SaleCopyWith<$Res>  {
   factory $SaleCopyWith(Sale value, $Res Function(Sale) _then) = _$SaleCopyWithImpl;
 @useResult
 $Res call({
- String id, DateTime saleDate, double totalAmount, PaymentMethod paymentMethod, String currencyCode, int invoiceNumber, String customerId, String originalCurrencyId, double exchangeRate, bool isPrescription, String paymentAccountId, String warehouseId, double discountAmount, List<SaleLine> items
+ String id, DateTime saleDate, double totalAmount, PaymentMethod paymentMethod, String currencyCode, int invoiceNumber, String customerId, String customerName, String originalCurrencyId, double exchangeRate, bool isPrescription, String paymentAccountId, String warehouseId, double discountAmount, List<SaleLine> items
 });
 
 
@@ -70,7 +70,7 @@ class _$SaleCopyWithImpl<$Res>
 
 /// Create a copy of Sale
 /// with the given fields replaced by the non-null parameter values.
-@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? saleDate = null,Object? totalAmount = null,Object? paymentMethod = null,Object? currencyCode = null,Object? invoiceNumber = null,Object? customerId = null,Object? originalCurrencyId = null,Object? exchangeRate = null,Object? isPrescription = null,Object? paymentAccountId = null,Object? warehouseId = null,Object? discountAmount = null,Object? items = null,}) {
+@pragma('vm:prefer-inline') @override $Res call({Object? id = null,Object? saleDate = null,Object? totalAmount = null,Object? paymentMethod = null,Object? currencyCode = null,Object? invoiceNumber = null,Object? customerId = null,Object? customerName = null,Object? originalCurrencyId = null,Object? exchangeRate = null,Object? isPrescription = null,Object? paymentAccountId = null,Object? warehouseId = null,Object? discountAmount = null,Object? items = null,}) {
   return _then(Sale(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,saleDate: null == saleDate ? _self.saleDate : saleDate // ignore: cast_nullable_to_non_nullable
@@ -79,6 +79,7 @@ as double,paymentMethod: null == paymentMethod ? _self.paymentMethod : paymentMe
 as PaymentMethod,currencyCode: null == currencyCode ? _self.currencyCode : currencyCode // ignore: cast_nullable_to_non_nullable
 as String,invoiceNumber: null == invoiceNumber ? _self.invoiceNumber : invoiceNumber // ignore: cast_nullable_to_non_nullable
 as int,customerId: null == customerId ? _self.customerId : customerId // ignore: cast_nullable_to_non_nullable
+as String,customerName: null == customerName ? _self.customerName : customerName // ignore: cast_nullable_to_non_nullable
 as String,originalCurrencyId: null == originalCurrencyId ? _self.originalCurrencyId : originalCurrencyId // ignore: cast_nullable_to_non_nullable
 as String,exchangeRate: null == exchangeRate ? _self.exchangeRate : exchangeRate // ignore: cast_nullable_to_non_nullable
 as double,isPrescription: null == isPrescription ? _self.isPrescription : isPrescription // ignore: cast_nullable_to_non_nullable
@@ -171,10 +172,10 @@ return $default(_that);case _:
 /// }
 /// ```
 
-@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)?  $default,{required TResult orElse(),}) {final _that = this;
+@optionalTypeArgs TResult maybeWhen<TResult extends Object?>(TResult Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String customerName,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)?  $default,{required TResult orElse(),}) {final _that = this;
 switch (_that) {
 case _Sale() when $default != null:
-return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
+return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.customerName,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
   return orElse();
 
 }
@@ -192,10 +193,10 @@ return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)  $default,) {final _that = this;
+@optionalTypeArgs TResult when<TResult extends Object?>(TResult Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String customerName,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)  $default,) {final _that = this;
 switch (_that) {
 case _Sale():
-return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
+return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.customerName,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
   throw StateError('Unexpected subclass');
 
 }
@@ -212,10 +213,10 @@ return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_t
 /// }
 /// ```
 
-@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)?  $default,) {final _that = this;
+@optionalTypeArgs TResult? whenOrNull<TResult extends Object?>(TResult? Function( String id,  DateTime saleDate,  double totalAmount,  PaymentMethod paymentMethod,  String currencyCode,  int invoiceNumber,  String customerId,  String customerName,  String originalCurrencyId,  double exchangeRate,  bool isPrescription,  String paymentAccountId,  String warehouseId,  double discountAmount,  List<SaleLine> items)?  $default,) {final _that = this;
 switch (_that) {
 case _Sale() when $default != null:
-return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
+return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_that.currencyCode,_that.invoiceNumber,_that.customerId,_that.customerName,_that.originalCurrencyId,_that.exchangeRate,_that.isPrescription,_that.paymentAccountId,_that.warehouseId,_that.discountAmount,_that.items);case _:
   return null;
 
 }
@@ -227,7 +228,7 @@ return $default(_that.id,_that.saleDate,_that.totalAmount,_that.paymentMethod,_t
 
 
 class _Sale implements Sale {
-  const _Sale({required this.id, required this.saleDate, required this.totalAmount, required this.paymentMethod, required this.currencyCode, this.invoiceNumber = 0, this.customerId = '', this.originalCurrencyId = '', this.exchangeRate = 1, this.isPrescription = false, this.paymentAccountId = '', this.warehouseId = '', this.discountAmount = 0,  List<SaleLine> items = const <SaleLine>[]}): _items = items;
+  const _Sale({required this.id, required this.saleDate, required this.totalAmount, required this.paymentMethod, required this.currencyCode, this.invoiceNumber = 0, this.customerId = '', this.customerName = '', this.originalCurrencyId = '', this.exchangeRate = 1, this.isPrescription = false, this.paymentAccountId = '', this.warehouseId = '', this.discountAmount = 0,  List<SaleLine> items = const <SaleLine>[]}): _items = items;
   
 
 @override final  String id;
@@ -237,6 +238,7 @@ class _Sale implements Sale {
 @override final  String currencyCode;
 @override@JsonKey() final  int invoiceNumber;
 @override@JsonKey() final  String customerId;
+@override@JsonKey() final  String customerName;
 @override@JsonKey() final  String originalCurrencyId;
 @override@JsonKey() final  double exchangeRate;
 @override@JsonKey() final  bool isPrescription;
@@ -263,18 +265,18 @@ _$SaleCopyWith<_Sale> get copyWith => __$SaleCopyWithImpl<_Sale>(this, _$identit
 
 @override
 bool operator ==(Object other) {
-    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Sale&&(identical(other.id, id) || other.id == id)&&(identical(other.saleDate, saleDate) || other.saleDate == saleDate)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.paymentMethod, paymentMethod) || other.paymentMethod == paymentMethod)&&(identical(other.currencyCode, currencyCode) || other.currencyCode == currencyCode)&&(identical(other.invoiceNumber, invoiceNumber) || other.invoiceNumber == invoiceNumber)&&(identical(other.customerId, customerId) || other.customerId == customerId)&&(identical(other.originalCurrencyId, originalCurrencyId) || other.originalCurrencyId == originalCurrencyId)&&(identical(other.exchangeRate, exchangeRate) || other.exchangeRate == exchangeRate)&&(identical(other.isPrescription, isPrescription) || other.isPrescription == isPrescription)&&(identical(other.paymentAccountId, paymentAccountId) || other.paymentAccountId == paymentAccountId)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&const DeepCollectionEquality().equals(other.items, _items));
+    return identical(this, other) || (other.runtimeType == runtimeType&&other is _Sale&&(identical(other.id, id) || other.id == id)&&(identical(other.saleDate, saleDate) || other.saleDate == saleDate)&&(identical(other.totalAmount, totalAmount) || other.totalAmount == totalAmount)&&(identical(other.paymentMethod, paymentMethod) || other.paymentMethod == paymentMethod)&&(identical(other.currencyCode, currencyCode) || other.currencyCode == currencyCode)&&(identical(other.invoiceNumber, invoiceNumber) || other.invoiceNumber == invoiceNumber)&&(identical(other.customerId, customerId) || other.customerId == customerId)&&(identical(other.customerName, customerName) || other.customerName == customerName)&&(identical(other.originalCurrencyId, originalCurrencyId) || other.originalCurrencyId == originalCurrencyId)&&(identical(other.exchangeRate, exchangeRate) || other.exchangeRate == exchangeRate)&&(identical(other.isPrescription, isPrescription) || other.isPrescription == isPrescription)&&(identical(other.paymentAccountId, paymentAccountId) || other.paymentAccountId == paymentAccountId)&&(identical(other.warehouseId, warehouseId) || other.warehouseId == warehouseId)&&(identical(other.discountAmount, discountAmount) || other.discountAmount == discountAmount)&&const DeepCollectionEquality().equals(other.items, _items));
 }
 
 
 @override
 int get hashCode {
-    return Object.hash(runtimeType,id,saleDate,totalAmount,paymentMethod,currencyCode,invoiceNumber,customerId,originalCurrencyId,exchangeRate,isPrescription,paymentAccountId,warehouseId,discountAmount,const DeepCollectionEquality().hash(_items));
+    return Object.hash(runtimeType,id,saleDate,totalAmount,paymentMethod,currencyCode,invoiceNumber,customerId,customerName,originalCurrencyId,exchangeRate,isPrescription,paymentAccountId,warehouseId,discountAmount,const DeepCollectionEquality().hash(_items));
 }
 
 @override
 String toString() {
-    return 'Sale(id: $id, saleDate: $saleDate, totalAmount: $totalAmount, paymentMethod: $paymentMethod, currencyCode: $currencyCode, invoiceNumber: $invoiceNumber, customerId: $customerId, originalCurrencyId: $originalCurrencyId, exchangeRate: $exchangeRate, isPrescription: $isPrescription, paymentAccountId: $paymentAccountId, warehouseId: $warehouseId, discountAmount: $discountAmount, items: $items)';
+    return 'Sale(id: $id, saleDate: $saleDate, totalAmount: $totalAmount, paymentMethod: $paymentMethod, currencyCode: $currencyCode, invoiceNumber: $invoiceNumber, customerId: $customerId, customerName: $customerName, originalCurrencyId: $originalCurrencyId, exchangeRate: $exchangeRate, isPrescription: $isPrescription, paymentAccountId: $paymentAccountId, warehouseId: $warehouseId, discountAmount: $discountAmount, items: $items)';
 }
 
 
@@ -285,7 +287,7 @@ abstract mixin class _$SaleCopyWith<$Res> implements $SaleCopyWith<$Res> {
   factory _$SaleCopyWith(_Sale value, $Res Function(_Sale) _then) = __$SaleCopyWithImpl;
 @override @useResult
 $Res call({
- String id, DateTime saleDate, double totalAmount, PaymentMethod paymentMethod, String currencyCode, int invoiceNumber, String customerId, String originalCurrencyId, double exchangeRate, bool isPrescription, String paymentAccountId, String warehouseId, double discountAmount, List<SaleLine> items
+ String id, DateTime saleDate, double totalAmount, PaymentMethod paymentMethod, String currencyCode, int invoiceNumber, String customerId, String customerName, String originalCurrencyId, double exchangeRate, bool isPrescription, String paymentAccountId, String warehouseId, double discountAmount, List<SaleLine> items
 });
 
 
@@ -302,7 +304,7 @@ class __$SaleCopyWithImpl<$Res>
 
 /// Create a copy of Sale
 /// with the given fields replaced by the non-null parameter values.
-@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? saleDate = null,Object? totalAmount = null,Object? paymentMethod = null,Object? currencyCode = null,Object? invoiceNumber = null,Object? customerId = null,Object? originalCurrencyId = null,Object? exchangeRate = null,Object? isPrescription = null,Object? paymentAccountId = null,Object? warehouseId = null,Object? discountAmount = null,Object? items = null,}) {
+@override @pragma('vm:prefer-inline') $Res call({Object? id = null,Object? saleDate = null,Object? totalAmount = null,Object? paymentMethod = null,Object? currencyCode = null,Object? invoiceNumber = null,Object? customerId = null,Object? customerName = null,Object? originalCurrencyId = null,Object? exchangeRate = null,Object? isPrescription = null,Object? paymentAccountId = null,Object? warehouseId = null,Object? discountAmount = null,Object? items = null,}) {
   return _then(_Sale(
 id: null == id ? _self.id : id // ignore: cast_nullable_to_non_nullable
 as String,saleDate: null == saleDate ? _self.saleDate : saleDate // ignore: cast_nullable_to_non_nullable
@@ -311,6 +313,7 @@ as double,paymentMethod: null == paymentMethod ? _self.paymentMethod : paymentMe
 as PaymentMethod,currencyCode: null == currencyCode ? _self.currencyCode : currencyCode // ignore: cast_nullable_to_non_nullable
 as String,invoiceNumber: null == invoiceNumber ? _self.invoiceNumber : invoiceNumber // ignore: cast_nullable_to_non_nullable
 as int,customerId: null == customerId ? _self.customerId : customerId // ignore: cast_nullable_to_non_nullable
+as String,customerName: null == customerName ? _self.customerName : customerName // ignore: cast_nullable_to_non_nullable
 as String,originalCurrencyId: null == originalCurrencyId ? _self.originalCurrencyId : originalCurrencyId // ignore: cast_nullable_to_non_nullable
 as String,exchangeRate: null == exchangeRate ? _self.exchangeRate : exchangeRate // ignore: cast_nullable_to_non_nullable
 as double,isPrescription: null == isPrescription ? _self.isPrescription : isPrescription // ignore: cast_nullable_to_non_nullable

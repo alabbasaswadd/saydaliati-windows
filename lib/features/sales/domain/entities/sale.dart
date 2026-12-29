@@ -14,6 +14,7 @@ abstract class Sale with _$Sale {
     required String currencyCode,
     @Default(0) int invoiceNumber,
     @Default('') String customerId,
+    @Default('') String customerName,
     @Default('') String originalCurrencyId,
     @Default(1) double exchangeRate,
     @Default(false) bool isPrescription,

@@ -8,6 +8,7 @@ import 'package:printing/printing.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/reports/domain/entities/purchases_grid.dart';
 import 'package:saydaliati/features/reports/domain/entities/sales_grid.dart';
+import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
 
 const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
 const PdfColor _brandDark = PdfColor.fromInt(0xFF0B7A50);
@@ -108,82 +109,31 @@ pw.Widget _footer(pw.Font regular) => pw.Column(children: [
       ),
     ]);
 
-/// فاتورة مبيعات كـ PDF بهوية صيدليتي (ترويسة خضراء + شعار + جدول الأصناف).
-Future<Uint8List> buildSalesInvoicePdf(SalesGridInvoice inv,
-    {required String pharmacyName}) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
-  final logo = await _logo();
-  final nf = NumberFormat('#,##0.##');
-  final df = DateFormat('yyyy-MM-dd  HH:mm');
-  final code = inv.currencyCode;
-
-  final doc = pw.Document();
-  doc.addPage(pw.Page(
-    textDirection: pw.TextDirection.rtl,
-    pageFormat: PdfPageFormat.a4,
-    theme: pw.ThemeData.withFont(base: regular, bold: bold),
-    build: (context) => pw.Column(
-      crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-      children: [
-        _header(logo, bold, regular, pharmacyName, 'فاتورة مبيعات',
-            '#${inv.invoiceNumber}'),
-        pw.SizedBox(height: 14),
-        pw.Row(
-          mainAxisAlignment: pw.MainAxisAlignment.spaceBetween,
-          children: [
-            pw.Text('التاريخ: ${df.format(inv.saleDate)}'),
-            pw.Text('الدفع: ${_payLabels[inv.paymentMethod] ?? '—'}'),
-          ],
-        ),
-        if (inv.customerName.isNotEmpty) ...[
-          pw.SizedBox(height: 4),
-          pw.Text('العميل: ${inv.customerName}'),
-        ],
-        pw.SizedBox(height: 12),
-        pw.TableHelper.fromTextArray(
-          headers: ['الصنف', 'الوحدة', 'الكمية', 'السعر', 'الإجمالي'],
-          headerStyle: pw.TextStyle(font: bold, color: PdfColors.white),
-          headerDecoration: const pw.BoxDecoration(color: _brand),
-          cellAlignment: pw.Alignment.center,
-          cellAlignments: const {0: pw.Alignment.centerRight},
-          columnWidths: const {
-            0: pw.FlexColumnWidth(3),
-            1: pw.FlexColumnWidth(1.6),
-            2: pw.FlexColumnWidth(1.1),
-            3: pw.FlexColumnWidth(1.6),
-            4: pw.FlexColumnWidth(1.8),
-          },
-          data: [
-            for (final it in inv.items)
-              [
-                it.brandName,
-                it.unitName,
-                nf.format(it.quantity),
-                nf.format(it.unitPrice),
-                nf.format(it.subTotal),
-              ],
-          ],
-        ),
-        pw.SizedBox(height: 12),
-        if (inv.discountAmount > 0) ...[
-          _totalChip('الخصم', nf.format(inv.discountAmount), bold),
-          pw.SizedBox(height: 6),
-        ],
-        _totalChip('الإجمالي', '${nf.format(inv.totalAmount)} $code'.trim(), bold),
-        pw.Spacer(),
-        _footer(regular),
-      ],
-    ),
-  ));
-  return doc.save();
-}
+/// فاتورة المبيعات من صفّ التقرير — المستند نفسه الذي يخرج من صفحة الفواتير.
+SaleInvoiceDoc salesGridInvoiceDoc(SalesGridInvoice inv) => SaleInvoiceDoc(
+      invoiceNumber: inv.invoiceNumber,
+      date: inv.saleDate,
+      customerName: inv.customerName,
+      paymentLabel: _payLabels[inv.paymentMethod] ?? '—',
+      currencyCode: inv.currencyCode,
+      discount: inv.discountAmount,
+      total: inv.totalAmount,
+      lines: mergeFreeLines([
+        for (final it in inv.items)
+          (
+            name: it.brandName,
+            unit: it.unitName,
+            quantity: it.quantity,
+            price: it.unitPrice,
+            discount: it.discount,
+            total: it.subTotal,
+          ),
+      ]),
+    );
 
 Future<void> shareSalesInvoicePdf(SalesGridInvoice inv,
-    {required String pharmacyName}) async {
-  final bytes = await buildSalesInvoicePdf(inv, pharmacyName: pharmacyName);
-  await Printing.sharePdf(bytes: bytes, filename: 'sale-${inv.invoiceNumber}.pdf');
-}
+        {required String pharmacyName}) =>
+    shareSaleInvoiceDoc(salesGridInvoiceDoc(inv), pharmacyName: pharmacyName);
 
 /// فاتورة مشتريات كـ PDF بهوية صيدليتي.
 Future<Uint8List> buildPurchaseInvoicePdf(PurchasesGridInvoice inv,

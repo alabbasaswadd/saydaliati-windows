@@ -5,6 +5,8 @@ import 'package:saydaliati/app/router/app_routes.dart';
 import 'package:saydaliati/app/shell/tabs/tabs_controller.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
@@ -52,11 +54,13 @@ class HomePage extends ConsumerWidget {
               ref.invalidate(priceChangedTodayCountProvider);
             },
           ),
-          IconButton(
-            icon: const Icon(Icons.settings_outlined),
-            tooltip: AppStrings.settings,
-            onPressed: () => context.go(AppRoutes.settings),
-          ),
+          // مَن لا يملك الإعدادات يردّه الموجّه عنها، فلا يُعرَض له زرُّها.
+          if (ref.hasPermission(PermissionCodes.settingsManage))
+            IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: AppStrings.settings,
+              onPressed: () => context.go(AppRoutes.settings),
+            ),
         ],
       ),
       body: Stack(

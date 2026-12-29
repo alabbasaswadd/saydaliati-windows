@@ -7,6 +7,10 @@ extension SaleDtoMapper on SaleDto {
         id: id ?? '',
         invoiceNumber: invoiceNumber ?? 0,
         customerId: customerId ?? '',
+        customerName: [customer?.firstName, customer?.lastName]
+            .map((n) => (n ?? '').trim())
+            .where((n) => n.isNotEmpty)
+            .join(' '),
         saleDate: saleDate ?? DateTime.now(),
         totalAmount: (totalAmount ?? 0).toDouble(),
         discountAmount: (discountAmount ?? 0).toDouble(),

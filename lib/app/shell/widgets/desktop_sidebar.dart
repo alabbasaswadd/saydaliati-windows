@@ -161,6 +161,16 @@ const _mainSections = <_NavSection>[
       selectedIcon: Icons.broken_image,
       route: AppRoutes.damagedGoods,
     ),
+    // صفحتُها فرعٌ داخل التقارير (index 14)، والتظليل يطابق المسار فلا يتأثّر.
+    _NavItem(
+      index: 14,
+      label: 'فواتير التسوية',
+      stockOnly: true,
+      requiredPermission: PermissionCodes.reportsView,
+      icon: Icons.rule_outlined,
+      selectedIcon: Icons.rule,
+      route: AppRoutes.adjustmentsReport,
+    ),
     _NavItem(
       index: 7,
       label: 'مرتجع مبيعات',
@@ -304,15 +314,6 @@ const _mainSections = <_NavSection>[
       icon: Icons.fact_check_outlined,
       selectedIcon: Icons.fact_check,
       route: AppRoutes.shortagesList,
-    ),
-    _NavItem(
-      index: 14,
-      label: 'فواتير التسوية',
-      stockOnly: true,
-      requiredPermission: PermissionCodes.reportsView,
-      icon: Icons.rule_outlined,
-      selectedIcon: Icons.rule,
-      route: AppRoutes.adjustmentsReport,
     ),
     _NavItem(
       index: 14,

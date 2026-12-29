@@ -14,6 +14,7 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/grids/grid_line_focus.dart';
+import 'package:saydaliati/shared/widgets/grids/live_quantities.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_date_picker.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_text_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -50,7 +51,7 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
   DateTime _returnDate = DateTime.now();
 
   /// الكمية المدخَلة للإرجاع، مفهرسة بمعرّف سطر فاتورة الشراء الأصلي.
-  final Map<String, double> _quantities = {};
+  final LiveQuantities _quantities = LiveQuantities();
   bool _submitting = false;
 
   /// مُعرّفات الأسطر المعروضة — تُحدَّث عند بناء الشبكة، فيقرأها
@@ -87,12 +88,25 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
   void _clearCurrentQuantity() {
     final id = _focus.currentId;
     if (id == null) return;
-    setState(() => _quantities.remove(id));
+    _quantities.remove(id);
+    // والخليّة معه: الشبكة لا تُعيد قراءة صفوفها من الحالة.
+    final grid = _focus.grid;
+    if (grid == null) return;
+    for (final row in grid.refRows) {
+      if (row.cells[_fId]?.value?.toString() != id) continue;
+      if (grid.isEditing && identical(grid.currentRow, row)) {
+        grid.textEditingController?.text = '';
+      }
+      row.cells[_fQty]?.value = '';
+      row.cells[_fTotal]?.value = 0;
+    }
+    grid.notifyListeners();
   }
 
   @override
   void dispose() {
     _focus.dispose();
+    _quantities.dispose();
     _shortcuts.dispose();
     _reason.dispose();
     super.dispose();
@@ -105,17 +119,34 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
   double _totalFor(List<PurchaseReturnableLine> lines) {
     var total = 0.0;
     for (final line in lines) {
-      total += line.refundFor(_quantities[line.purchaseItemId] ?? 0);
+      total += line.refundFor(_quantities.shown(line.purchaseItemId));
     }
     return total;
   }
 
+  /// يعتمد ما في خليّة الكمية المفتوحة قبل الإرسال، فيُرسَل ما يراه المستخدم
+  /// في المجموع. يعيد `false` إن رُفضت (والرسالةُ قيلت في `onChanged`).
+  bool _commitOpenCell() {
+    final grid = _focus.grid;
+    final cell = grid?.currentCell;
+    final text = grid?.textEditingController?.text;
+    if (grid == null || cell == null || text == null) return true;
+    if (!grid.isEditing || grid.currentColumn?.field != _fQty) return true;
+
+    final id = cell.row.cells[_fId]?.value?.toString() ?? '';
+    final typed = double.tryParse(text.trim().replaceAll(',', '')) ?? 0;
+    if (typed == _quantities.committed(id)) return true;
+    grid.changeCellValue(cell, text);
+    return typed == _quantities.committed(id);
+  }
+
   Future<void> _submit(List<PurchaseReturnableLine> lines) async {
     if (_submitting) return;
+    if (!_commitOpenCell()) return;
 
     final returnLines = <PurchaseReturnLineInput>[];
     for (final line in lines) {
-      final qty = _quantities[line.purchaseItemId] ?? 0;
+      final qty = _quantities.committed(line.purchaseItemId);
       if (qty <= 0) continue;
       returnLines.add(PurchaseReturnLineInput(purchaseItemId: line.purchaseItemId, quantity: qty));
     }
@@ -197,6 +228,7 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
 
   Widget _grid(List<PurchaseReturnableLine> lines) {
     _rowIds = [for (final l in lines) l.purchaseItemId];
+    final byId = {for (final l in lines) l.purchaseItemId: l};
 
     return AppGrid(
       onLoaded: _focus.attach,
@@ -216,21 +248,38 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
           width: 130,
           textAlign: TrinaColumnTextAlign.center,
           enableEditingMode: true,
+          // الإجمالي يتبع الكتابة حرفاً بحرف، لا بعد مغادرة الخليّة.
+          editCellRenderer: (field, cell, controller, focusNode, _) {
+            final line = byId[cell.row.cells[_fId]?.value];
+            if (line == null) return field;
+            return LiveCellInput(
+              controller: controller,
+              onText: (text) => _quantities.type(line.purchaseItemId, text,
+                  max: line.maxReturnable),
+              child: field,
+            );
+          },
         ),
         appGridNumberColumn('الإجمالي', _fTotal, width: 120,
             renderer: (ctx) {
-          final v = ctx.cell.value;
-          final n = v is num ? v.toDouble() : 0.0;
-          if (n == 0) return const SizedBox.shrink();
-          return Directionality(
-            textDirection: TextDirection.ltr,
-            child: Text(
-              Formatters.number(n),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                  color: Theme.of(context).colorScheme.primary,
-                  fontWeight: FontWeight.w700),
-            ),
+          final line = byId[ctx.row.cells[_fId]?.value];
+          if (line == null) return const SizedBox.shrink();
+          return ListenableBuilder(
+            listenable: _quantities,
+            builder: (context, _) {
+              final n = line.refundFor(_quantities.shown(line.purchaseItemId));
+              if (n == 0) return const SizedBox.shrink();
+              return Directionality(
+                textDirection: TextDirection.ltr,
+                child: Text(
+                  Formatters.number(n),
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                      color: Theme.of(context).colorScheme.primary,
+                      fontWeight: FontWeight.w700),
+                ),
+              );
+            },
           );
         }),
       ],
@@ -243,22 +292,16 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
             _fPrice: TrinaCell(value: l.unitPrice),
             _fBought: TrinaCell(value: l.originalQuantity),
             _fMax: TrinaCell(value: l.maxReturnable),
-            _fQty: TrinaCell(value: _quantities[l.purchaseItemId] ?? ''),
-            // بالصافي — كما سيُقيَّد فعلاً (انظر _totalFor).
-            _fTotal: TrinaCell(value: l.refundFor(_quantities[l.purchaseItemId] ?? 0)),
+            _fQty: TrinaCell(value: ''),
+            // للفرز والبحث؛ والمعروض يرسمه عمودُه من [_quantities].
+            _fTotal: TrinaCell(value: 0),
           }),
       ],
       onChanged: (e) {
         if (e.column.field != _fQty) return;
         final id = e.row.cells[_fId]?.value?.toString();
         if (id == null) return;
-        PurchaseReturnableLine? line;
-        for (final l in lines) {
-          if (l.purchaseItemId == id) {
-            line = l;
-            break;
-          }
-        }
+        final line = byId[id];
         if (line == null) return;
 
         final v = e.value is num
@@ -267,9 +310,16 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
         if (v == null || v < 0 || v > line.maxReturnable) {
           AppSnackbar.error(context,
               'الكمية المدخلة لـ ${line.medicineName} يجب ألا تتجاوز الحد الأقصى (${Formatters.qty(line.maxReturnable)})');
+          // تعود الخليّة إلى آخر كميةٍ معتمَدة: بقاءُ المرفوضة ظاهرةً يوهم
+          // بأنها ما سيُرجَع.
+          final kept = _quantities.committed(id);
+          e.cell.value = kept == 0 ? '' : kept;
+          _quantities.discardTyping();
           return;
         }
-        setState(() => _quantities[id] = v);
+        // بالصافي — كما سيُقيَّد فعلاً (انظر _totalFor).
+        e.row.cells[_fTotal]?.value = line.refundFor(v);
+        _quantities.commit(id, v);
       },
     );
   }
@@ -298,9 +348,13 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
           ),
           const SizedBox(width: AppSpacing.lg),
           Text('الإجمالي: ', style: theme.textTheme.bodyMedium),
-          Text(
-            Formatters.money(_totalFor(lines)),
-            style: theme.textTheme.titleLarge?.copyWith(fontWeight: FontWeight.bold),
+          ListenableBuilder(
+            listenable: _quantities,
+            builder: (context, _) => Text(
+              Formatters.money(_totalFor(lines)),
+              style: theme.textTheme.titleLarge
+                  ?.copyWith(fontWeight: FontWeight.bold),
+            ),
           ),
           const SizedBox(width: AppSpacing.lg),
           SizedBox(

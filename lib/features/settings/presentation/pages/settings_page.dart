@@ -12,7 +12,6 @@ import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/update/app_update.dart';
 import 'package:saydaliati/core/update/update_dialog.dart';
-import 'package:saydaliati/features/auth/presentation/pages/account_page.dart';
 import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
 import 'package:saydaliati/features/settings/presentation/widgets/restore_data_dialog.dart';
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
@@ -33,11 +32,13 @@ import 'package:saydaliati/shared/widgets/settings/settings_widgets.dart';
 /// اليسار. والنافذةُ هنا عريضةٌ قصيرة (1280×720 حدّاً أدنى): العرضُ فائضٌ
 /// والارتفاعُ شحيح.
 ///
-/// فصارت ستَّ مجموعاتٍ في عمودين، وقسمتُهما معنىً لا حشواً:
+/// فصارت خمسَ مجموعاتٍ في عمودين، وقسمتُهما معنىً لا حشواً:
 ///  * **اليمين — عملُ الصيدلية**: مَن أنت، وبمَ تبيع، وكيف تصل بياناتُك.
-///  * **اليسار  — التطبيق وأنت**: شكلُه، وحسابُك، ونسختُه ومَن تسأل.
+///  * **اليسار  — التطبيق وأنت**: شكلُه، ونسختُه ومَن تسأل.
 ///
-/// **تسجيل الخروج ليس هنا**: مكانه الملف الشخصي وحده. كان في الشاشتين، وفعلٌ
+/// **الملف الشخصي وتسجيل الخروج ليسا هنا**: مكانهما «الحساب الشخصي» في الشريط
+/// الجانبي، يراه كلُّ مستخدم — وهذه الشاشة لا يصلها إلا مَن يملك صلاحيتها.
+/// وتسجيل الخروج كان في الشاشتين، وفعلٌ
 /// لا رجعة فيه يجب أن يكون مكانه واحداً متوقَّعاً، لا مُجاوراً لمفاتيح
 /// التفضيلات التي تُجرَّب بالنقر.
 class SettingsPage extends StatelessWidget {
@@ -74,7 +75,6 @@ class _SettingsColumns extends StatelessWidget {
 
   static const List<Widget> _appSide = [
     _AppearanceGroup(),
-    _AccountGroup(),
     _AboutGroup(),
   ];
 
@@ -570,33 +570,6 @@ class _ShortcutsRow extends StatelessWidget {
     description: 'عرضُ كلّ اختصارٍ وتغييرُ تركيبته، وإظهارُ شريط التلميحات',
     onTap: () => Navigator.of(context).push(
       MaterialPageRoute<void>(builder: (_) => const ShortcutsPage()),
-    ),
-  );
-}
-
-// ═══════════════════════ الحساب ═══════════════════════
-
-class _AccountGroup extends StatelessWidget {
-  const _AccountGroup();
-
-  @override
-  Widget build(BuildContext context) => const SettingsGroup(
-    icon: Icons.person_outline,
-    title: AppStrings.account,
-    rows: [_AccountRow()],
-  );
-}
-
-class _AccountRow extends StatelessWidget {
-  const _AccountRow();
-
-  @override
-  Widget build(BuildContext context) => SettingsRow(
-    icon: Icons.account_circle_outlined,
-    title: 'الملفّ الشخصي',
-    description: 'بياناتُك وصلاحياتُك، وتسجيلُ الخروج',
-    onTap: () => Navigator.of(context).push(
-      MaterialPageRoute<void>(builder: (_) => const AccountPage()),
     ),
   );
 }

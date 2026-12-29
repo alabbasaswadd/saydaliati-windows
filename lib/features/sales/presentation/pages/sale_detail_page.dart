@@ -12,6 +12,7 @@ import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:trina_grid/trina_grid.dart';
 
@@ -72,10 +73,17 @@ class SaleDetailPage extends ConsumerWidget {
           IconButton(
             tooltip: AppStrings.exportPdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
-            onPressed: () => shareInvoicePdf(
-              sale,
-              pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
-            ),
+            onPressed: () async {
+              try {
+                await shareSaleInvoiceDoc(
+                  // بعملة الفاتورة كما تعرضها هذه الصفحة، لا بعملة الأساس.
+                  saleInvoiceDoc(sale, currencyCode: code, rate: rate),
+                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                );
+              } catch (e) {
+                if (context.mounted) showFailureSnackbar(context, e);
+              }
+            },
           ),
         ],
       ),

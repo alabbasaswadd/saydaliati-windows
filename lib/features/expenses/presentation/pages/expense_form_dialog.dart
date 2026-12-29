@@ -96,19 +96,41 @@ class _ExpenseFormDialogState extends ConsumerState<_ExpenseFormDialog> {
   /// الأساسية إن لم يوجد صندوق مخصَّص لها. لا يلمس اختياراً صريحاً للمستخدم.
   void _suggestPaymentAccountForCurrency(
       String? currencyId, List<Account> accounts, String? baseCurrencyId) {
-    if (accounts.isEmpty) return;
+    if (accounts.isEmpty || currencyId == null) return;
     final untouched =
         _paymentAccountId == null || _paymentAccountId == _lastSuggestedPaymentAccountId;
     if (!untouched) return;
 
-    final matching = accounts.where((a) => a.currencyId == currencyId).firstOrNull;
-    final fallbackCash = accounts.where((a) => a.currencyId == baseCurrencyId).firstOrNull;
+    // الصناديق (أبناء «1101») أوّلاً: حسابٌ آخر بالعملة نفسها — بنكٌ مثلاً —
+    // قد يسبق الصندوقَ في ترتيب الدليل.
+    final cashParentId = accounts.where((a) => a.code == '1101').firstOrNull?.id;
+    Account? cashBoxOf(String? id) {
+      if (id == null) return null;
+      final sameCurrency = accounts.where((a) => a.currencyId == id);
+      return sameCurrency
+              .where((a) => cashParentId != null && a.parentId == cashParentId)
+              .firstOrNull ??
+          sameCurrency.firstOrNull;
+    }
+
+    final matching = cashBoxOf(currencyId);
+    final fallbackCash = cashBoxOf(baseCurrencyId);
     final suggested = matching ?? fallbackCash;
     if (suggested == null) return;
 
     _lastSuggestedPaymentAccountId = suggested.id;
     _paymentAccountId = suggested.id;
   }
+
+  /// عملة المصروف الجديد: الليرة السورية ولو كانت الأساسيةُ غيرَها — مصاريف
+  /// الصيدلية اليومية تُدفَع من صندوقها، ومصدرُ الدفع يتبع العملة. وصيدليةٌ
+  /// بلا ليرة تبدأ بالأساسية.
+  String? _defaultCurrencyId(List<Currency> currencies, Currency? base) =>
+      currencies
+          .where((c) => c.code.trim().toUpperCase() == 'SYP')
+          .firstOrNull
+          ?.id ??
+      base?.id;
 
   Future<void> _submit(List<Currency> currencies, Currency? base) async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
@@ -173,7 +195,7 @@ class _ExpenseFormDialogState extends ConsumerState<_ExpenseFormDialog> {
                 .firstOrNull
                 ?.id ??
             base?.id
-        : base?.id;
+        : _defaultCurrencyId(currencies, base);
     _suggestPaymentAccountForCurrency(_currencyId, accounts, base?.id);
 
     return SaveShortcut(
