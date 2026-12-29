@@ -13,6 +13,8 @@ void refreshLedgerViews(WidgetRef ref) {
   ref
     ..invalidate(customerDebtsProvider)
     ..invalidate(supplierDebtsProvider)
+    ..invalidate(partyStatementProvider)
+    ..invalidate(debtAgingProvider)
     ..invalidate(accountsListProvider)
     ..invalidate(accountStatementProvider)
     ..invalidate(vouchersListProvider);

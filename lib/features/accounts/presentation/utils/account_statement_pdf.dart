@@ -165,7 +165,7 @@ pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
             pw.Text('كشف حساب',
                 style:
                     pw.TextStyle(font: bold, fontSize: 18, color: PdfColors.white)),
-            pw.Text(bidiSafe('${s.accountCode}  ${s.accountName}'),
+            pw.Text(bidiSafe('${s.accountCode}  ${s.accountName}'.trim()),
                 style: pw.TextStyle(
                     font: regular, fontSize: 11, color: PdfColors.white)),
             if (period != null)
@@ -245,7 +245,8 @@ Future<void> shareAccountStatementPdf(
       .replaceAll(' ', '_')
       .replaceAll(':', '');
   final file = File('${dir.path}${Platform.pathSeparator}'
-      'statement-${s.accountCode}-$stamp.pdf');
+      // كشفُ العميل والمورّد بلا رمز حساب.
+      'statement-${s.accountCode.isEmpty ? '' : '${s.accountCode}-'}$stamp.pdf');
   await file.writeAsBytes(bytes, flush: true);
   await launchUrl(Uri.file(file.path));
 }

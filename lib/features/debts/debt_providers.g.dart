@@ -152,6 +152,213 @@ final class SupplierDebtsProvider
 
 String _$supplierDebtsHash() => r'9a2745ac64a5f07b4d36f4593b378103d0d93674';
 
+/// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
+
+@ProviderFor(partyStatement)
+final partyStatementProvider = PartyStatementFamily._();
+
+/// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
+
+final class PartyStatementProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<PartyStatement>,
+          PartyStatement,
+          FutureOr<PartyStatement>
+        >
+    with $FutureModifier<PartyStatement>, $FutureProvider<PartyStatement> {
+  /// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
+  PartyStatementProvider._({
+    required PartyStatementFamily super.from,
+    required (PartyType, String, {DateTime? from, DateTime? to}) super.argument,
+  }) : super(
+         retry: null,
+         name: r'partyStatementProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$partyStatementHash();
+
+  @override
+  String toString() {
+    return r'partyStatementProvider'
+        ''
+        '$argument';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<PartyStatement> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<PartyStatement> create(Ref ref) {
+    final argument =
+        this.argument as (PartyType, String, {DateTime? from, DateTime? to});
+    return partyStatement(
+      ref,
+      argument.$1,
+      argument.$2,
+      from: argument.from,
+      to: argument.to,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is PartyStatementProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$partyStatementHash() => r'158ab3da7803a5b5a0c6ffa7e7896c2f591d8e4e';
+
+/// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
+
+final class PartyStatementFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<PartyStatement>,
+          (PartyType, String, {DateTime? from, DateTime? to})
+        > {
+  PartyStatementFamily._()
+    : super(
+        retry: null,
+        name: r'partyStatementProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
+
+  PartyStatementProvider call(
+    PartyType partyType,
+    String partyId, {
+    DateTime? from,
+    DateTime? to,
+  }) => PartyStatementProvider._(
+    argument: (partyType, partyId, from: from, to: to),
+    from: this,
+  );
+
+  @override
+  String toString() => r'partyStatementProvider';
+}
+
+/// أعمار ديون كلّ الأطراف المدينة: معرّف الطرف ← شرائحه.
+///
+/// الخادم لا يحسبها، فيُقرأ كشفُ كل طرف. لذلك تُطلَب من الصفحة عند الحاجة
+/// لا عند فتحها، وبستّة طلباتٍ معاً كي لا تُغرق الخادم.
+
+@ProviderFor(debtAging)
+final debtAgingProvider = DebtAgingFamily._();
+
+/// أعمار ديون كلّ الأطراف المدينة: معرّف الطرف ← شرائحه.
+///
+/// الخادم لا يحسبها، فيُقرأ كشفُ كل طرف. لذلك تُطلَب من الصفحة عند الحاجة
+/// لا عند فتحها، وبستّة طلباتٍ معاً كي لا تُغرق الخادم.
+
+final class DebtAgingProvider
+    extends
+        $FunctionalProvider<
+          AsyncValue<Map<String, Map<AgeBucket, double>>>,
+          Map<String, Map<AgeBucket, double>>,
+          FutureOr<Map<String, Map<AgeBucket, double>>>
+        >
+    with
+        $FutureModifier<Map<String, Map<AgeBucket, double>>>,
+        $FutureProvider<Map<String, Map<AgeBucket, double>>> {
+  /// أعمار ديون كلّ الأطراف المدينة: معرّف الطرف ← شرائحه.
+  ///
+  /// الخادم لا يحسبها، فيُقرأ كشفُ كل طرف. لذلك تُطلَب من الصفحة عند الحاجة
+  /// لا عند فتحها، وبستّة طلباتٍ معاً كي لا تُغرق الخادم.
+  DebtAgingProvider._({
+    required DebtAgingFamily super.from,
+    required PartyType super.argument,
+  }) : super(
+         retry: null,
+         name: r'debtAgingProvider',
+         isAutoDispose: true,
+         dependencies: null,
+         $allTransitiveDependencies: null,
+       );
+
+  @override
+  String debugGetCreateSourceHash() => _$debtAgingHash();
+
+  @override
+  String toString() {
+    return r'debtAgingProvider'
+        ''
+        '($argument)';
+  }
+
+  @$internal
+  @override
+  $FutureProviderElement<Map<String, Map<AgeBucket, double>>> $createElement(
+    $ProviderPointer pointer,
+  ) => $FutureProviderElement(pointer);
+
+  @override
+  FutureOr<Map<String, Map<AgeBucket, double>>> create(Ref ref) {
+    final argument = this.argument as PartyType;
+    return debtAging(ref, argument);
+  }
+
+  @override
+  bool operator ==(Object other) {
+    return other is DebtAgingProvider && other.argument == argument;
+  }
+
+  @override
+  int get hashCode {
+    return argument.hashCode;
+  }
+}
+
+String _$debtAgingHash() => r'db6ccd7f20ee4a9ffe472acad0b0ed8d199c4143';
+
+/// أعمار ديون كلّ الأطراف المدينة: معرّف الطرف ← شرائحه.
+///
+/// الخادم لا يحسبها، فيُقرأ كشفُ كل طرف. لذلك تُطلَب من الصفحة عند الحاجة
+/// لا عند فتحها، وبستّة طلباتٍ معاً كي لا تُغرق الخادم.
+
+final class DebtAgingFamily extends $Family
+    with
+        $FunctionalFamilyOverride<
+          FutureOr<Map<String, Map<AgeBucket, double>>>,
+          PartyType
+        > {
+  DebtAgingFamily._()
+    : super(
+        retry: null,
+        name: r'debtAgingProvider',
+        dependencies: null,
+        $allTransitiveDependencies: null,
+        isAutoDispose: true,
+      );
+
+  /// أعمار ديون كلّ الأطراف المدينة: معرّف الطرف ← شرائحه.
+  ///
+  /// الخادم لا يحسبها، فيُقرأ كشفُ كل طرف. لذلك تُطلَب من الصفحة عند الحاجة
+  /// لا عند فتحها، وبستّة طلباتٍ معاً كي لا تُغرق الخادم.
+
+  DebtAgingProvider call(PartyType partyType) =>
+      DebtAgingProvider._(argument: partyType, from: this);
+
+  @override
+  String toString() => r'debtAgingProvider';
+}
+
 /// تسديد دين. يُعيد المتبقّي كما حسبه الخادم.
 
 @ProviderFor(settleDebt)

@@ -15,6 +15,24 @@ class DebtRemoteDataSource {
         ApiEndpoints.ledgerPayables,
       );
 
+  Future<Map<String, dynamic>> statement(
+    int partyType,
+    String partyId, {
+    DateTime? from,
+    DateTime? to,
+  }) async {
+    final data = await _api.get(
+      ApiEndpoints.ledgerStatement,
+      queryParameters: {
+        'partyType': partyType,
+        'partyId': partyId,
+        'from': ?from?.toUtc().toIso8601String(),
+        'to': ?to?.toUtc().toIso8601String(),
+      },
+    );
+    return (data as Map).cast<String, dynamic>();
+  }
+
   Future<Map<String, dynamic>> settle(Map<String, dynamic> body) async {
     final data = await _api.post(ApiEndpoints.ledgerSettle, data: body);
     return (data as Map).cast<String, dynamic>();
