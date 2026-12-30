@@ -87,6 +87,7 @@ abstract final class AppRoutes {
   static const String accountReport = '/more/reports/account';
   static const String balanceSheetReport = '/more/reports/balance-sheet';
   static const String settings = '/more/settings';
+  static const String subscription = '/more/subscription';
   static const String shortcuts = '/more/shortcuts';
   static const String profile = '/more/profile';
   static const String tutorials = '/more/tutorials';

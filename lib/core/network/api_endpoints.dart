@@ -29,6 +29,9 @@ abstract final class ApiEndpoints {
   static const String authLogin = '$_base/Auth/login';
   static const String authMe = '$_base/Auth/me';
 
+  // ---- Subscription (باقتي) ----
+  static const String subscription = '$_base/Subscription';
+
   // ---- Notifications ----
   static const String notifications = '$_base/Notifications';
   static String notificationRead(String id) => '$_base/Notifications/$id/read';

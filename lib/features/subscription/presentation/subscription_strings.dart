@@ -1,0 +1,63 @@
+/// نصوصُ شاشة «باقتي».
+abstract final class SubscriptionStrings {
+  const SubscriptionStrings._();
+
+  static const String title = 'باقتي';
+  static const String titleHint = 'باقتك الحالية وكل الباقات';
+  static const String currentPlan = 'باقتك الحالية';
+  static const String usage = 'استخدامك';
+  static const String allPlans = 'الباقات';
+  static const String compare = 'مقارنة كاملة';
+  static const String monthly = 'شهري';
+  static const String yearly = 'سنوي';
+  static const String perMonth = 'شهرياً';
+  static const String perYear = 'سنوياً';
+  static const String free = 'مجانية';
+  static const String freeForever = 'دائماً، بلا اشتراك';
+  static const String unlimited = 'بلا حد';
+  static const String soon = 'قريباً';
+  static const String included = 'مشمولة';
+  static const String notIncluded = 'غير مشمولة';
+  static const String noEnd = 'بلا تاريخ انتهاء';
+  static const String renew = 'جدّد الاشتراك';
+  static const String gift = 'هدية مجانية';
+  static const String active = 'نشطة';
+  static const String trialing = 'تجريبية';
+  static const String pastDue = 'انتهت المدة';
+  static const String expired = 'انتهى الاشتراك';
+  static const String openWhatsAppFailed = 'تعذّر فتح واتساب';
+  static const String unavailableTitle = 'الباقات غير متاحة الآن';
+  static const String unavailable =
+      'لم تصل هذه الميزة إلى الخادم بعد. جرّب لاحقاً.';
+
+  static String everythingIn(String plan) => 'كل ما في $plan، وأيضاً:';
+  static String request(String plan) => 'اطلب باقة $plan';
+  static String usedOf(int used, int limit) => '$used من $limit';
+  static String endsOn(DateTime d) => 'تنتهي ${date(d)}';
+  static String graceUntil(DateTime d) => 'مزاياك مستمرة حتى ${date(d)}';
+  static String expiredOn(String plan, DateTime? d) =>
+      d == null ? 'انتهى اشتراك $plan' : 'انتهى اشتراك $plan في ${date(d)}';
+  static String equalsMonthly(String price) => 'أي $price شهرياً';
+  static String orYearly(String price) => 'أو $price سنوياً';
+  static String resets(DateTime d) => 'تتجدّد ${date(d)}';
+
+  static String date(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+  static String daysLeft(int n) => switch (n) {
+        <= 0 => 'ينتهي اليوم',
+        1 => 'يبقى يوم واحد',
+        2 => 'يبقى يومان',
+        _ when n % 100 >= 3 && n % 100 <= 10 => 'يبقى $n أيام',
+        _ => 'يبقى $n يوماً',
+      };
+
+  static String save(int months) => switch (months) {
+        1 => 'وفّر شهراً',
+        2 => 'وفّر شهرين',
+        _ => 'وفّر $months أشهر',
+      };
+
+  static String requestMessage(String plan, String period, String pharmacy) =>
+      'مرحباً، أرغب بالاشتراك في باقة $plan ($period)'
+      '${pharmacy.isEmpty ? '' : ' لصيدلية $pharmacy'}.';
+}

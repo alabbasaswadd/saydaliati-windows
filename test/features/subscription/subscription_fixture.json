@@ -1,0 +1,513 @@
+{
+ "current": {
+  "code": "pro",
+  "nameAr": "البرو",
+  "taglineAr": "ثلاثة حسابات، وإشعارٌ يصلك بكل بيعةٍ يسجّلها مَن يعمل معك وأنت خارج الصيدلية.",
+  "status": "active",
+  "endsOn": "2027-12-31T20:59:59Z",
+  "graceEndsOn": "2028-01-07T20:59:59Z",
+  "isGift": true,
+  "expiredPlanNameAr": null,
+  "features": [
+   {
+    "key": "stock.enabled",
+    "nameAr": "المبيعات والمخزون والمالية",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "accounts.max",
+    "nameAr": "الحسابات",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "3 حسابات",
+    "comingSoon": false
+   },
+   {
+    "key": "sync.live",
+    "nameAr": "مزامنة لحظية بين الأجهزة",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "reports.archive.months",
+    "nameAr": "عمق أرشيف التقارير",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "بلا حد",
+    "comingSoon": false
+   },
+   {
+    "key": "export.files",
+    "nameAr": "تصدير PDF و Excel",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "catalog.nightly",
+    "nameAr": "تحديث أسعار الكتالوج ليلياً",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "notify.push.sales",
+    "nameAr": "إشعار بيع المستخدمين",
+    "groupAr": "التنبيهات على الجهاز",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "notify.push.alerts",
+    "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+    "groupAr": "التنبيهات على الجهاز",
+    "included": true,
+    "valueText": "",
+    "comingSoon": true
+   },
+   {
+    "key": "ai.inventory",
+    "nameAr": "محلّل المخزون",
+    "groupAr": "الذكاء",
+    "included": false,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "ai.accounting",
+    "nameAr": "محلّل المحاسبة",
+    "groupAr": "الذكاء",
+    "included": false,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "ai.ask.weekly",
+    "nameAr": "أسئلة المساعد اللغوي",
+    "groupAr": "الذكاء",
+    "included": true,
+    "valueText": "10 أسئلة أسبوعياً",
+    "comingSoon": false
+   },
+   {
+    "key": "ai.digest.weekly",
+    "nameAr": "ملخّص أسبوعي مكتوب",
+    "groupAr": "الذكاء",
+    "included": true,
+    "valueText": "",
+    "comingSoon": true
+   },
+   {
+    "key": "ai.digest.daily",
+    "nameAr": "ملخّص يومي مكتوب",
+    "groupAr": "الذكاء",
+    "included": false,
+    "valueText": "",
+    "comingSoon": true
+   },
+   {
+    "key": "support.tier",
+    "nameAr": "مستوى الدعم",
+    "groupAr": "الدعم",
+    "included": true,
+    "valueText": "أولوية خلال ٢٤ ساعة",
+    "comingSoon": false
+   }
+  ]
+ },
+ "usage": [
+  {
+   "key": "accounts.max",
+   "nameAr": "الحسابات",
+   "used": 1,
+   "limit": 3,
+   "resetsOn": null
+  },
+  {
+   "key": "ai.ask.weekly",
+   "nameAr": "أسئلة المساعد اللغوي",
+   "used": 0,
+   "limit": 10,
+   "resetsOn": "2027-01-01T21:00:00Z"
+  }
+ ],
+ "plans": [
+  {
+   "code": "basic",
+   "nameAr": "الأساسية",
+   "taglineAr": "صيدليةٌ واحدة بحسابٍ واحد على جهازٍ واحد. يومُ عملٍ كامل بلا نقص.",
+   "priceMonthly": 0.0,
+   "priceYearly": 0.0,
+   "currency": "SYP",
+   "isCurrent": false,
+   "features": [
+    {
+     "key": "stock.enabled",
+     "nameAr": "المبيعات والمخزون والمالية",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "accounts.max",
+     "nameAr": "الحسابات",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "حساب واحد",
+     "comingSoon": false
+    },
+    {
+     "key": "sync.live",
+     "nameAr": "مزامنة لحظية بين الأجهزة",
+     "groupAr": "الحسابات والمزامنة",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "reports.archive.months",
+     "nameAr": "عمق أرشيف التقارير",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "12 شهراً",
+     "comingSoon": false
+    },
+    {
+     "key": "export.files",
+     "nameAr": "تصدير PDF و Excel",
+     "groupAr": "الحسابات والمزامنة",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.nightly",
+     "nameAr": "تحديث أسعار الكتالوج ليلياً",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.sales",
+     "nameAr": "إشعار بيع المستخدمين",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.alerts",
+     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": false,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.inventory",
+     "nameAr": "محلّل المخزون",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.accounting",
+     "nameAr": "محلّل المحاسبة",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.ask.weekly",
+     "nameAr": "أسئلة المساعد اللغوي",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.digest.weekly",
+     "nameAr": "ملخّص أسبوعي مكتوب",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.digest.daily",
+     "nameAr": "ملخّص يومي مكتوب",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "support.tier",
+     "nameAr": "مستوى الدعم",
+     "groupAr": "الدعم",
+     "included": true,
+     "valueText": "واتساب ضمن ساعات العمل",
+     "comingSoon": false
+    }
+   ]
+  },
+  {
+   "code": "pro",
+   "nameAr": "البرو",
+   "taglineAr": "ثلاثة حسابات، وإشعارٌ يصلك بكل بيعةٍ يسجّلها مَن يعمل معك وأنت خارج الصيدلية.",
+   "priceMonthly": 200.0,
+   "priceYearly": 2000.0,
+   "currency": "SYP",
+   "isCurrent": true,
+   "features": [
+    {
+     "key": "stock.enabled",
+     "nameAr": "المبيعات والمخزون والمالية",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "accounts.max",
+     "nameAr": "الحسابات",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "3 حسابات",
+     "comingSoon": false
+    },
+    {
+     "key": "sync.live",
+     "nameAr": "مزامنة لحظية بين الأجهزة",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "reports.archive.months",
+     "nameAr": "عمق أرشيف التقارير",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "بلا حد",
+     "comingSoon": false
+    },
+    {
+     "key": "export.files",
+     "nameAr": "تصدير PDF و Excel",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.nightly",
+     "nameAr": "تحديث أسعار الكتالوج ليلياً",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.sales",
+     "nameAr": "إشعار بيع المستخدمين",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.alerts",
+     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": true,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.inventory",
+     "nameAr": "محلّل المخزون",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.accounting",
+     "nameAr": "محلّل المحاسبة",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.ask.weekly",
+     "nameAr": "أسئلة المساعد اللغوي",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "10 أسئلة أسبوعياً",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.digest.weekly",
+     "nameAr": "ملخّص أسبوعي مكتوب",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.digest.daily",
+     "nameAr": "ملخّص يومي مكتوب",
+     "groupAr": "الذكاء",
+     "included": false,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "support.tier",
+     "nameAr": "مستوى الدعم",
+     "groupAr": "الدعم",
+     "included": true,
+     "valueText": "أولوية خلال ٢٤ ساعة",
+     "comingSoon": false
+    }
+   ]
+  },
+  {
+   "code": "advanced",
+   "nameAr": "المتقدّمة",
+   "taglineAr": "محلّلان يقرآن عنك: واحدٌ للمخزون يقول ماذا تشتري، وآخرُ للمحاسبة يقول أين يتسرّب مالك.",
+   "priceMonthly": 350.0,
+   "priceYearly": 3500.0,
+   "currency": "SYP",
+   "isCurrent": false,
+   "features": [
+    {
+     "key": "stock.enabled",
+     "nameAr": "المبيعات والمخزون والمالية",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "accounts.max",
+     "nameAr": "الحسابات",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "بلا حد",
+     "comingSoon": false
+    },
+    {
+     "key": "sync.live",
+     "nameAr": "مزامنة لحظية بين الأجهزة",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "reports.archive.months",
+     "nameAr": "عمق أرشيف التقارير",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "بلا حد",
+     "comingSoon": false
+    },
+    {
+     "key": "export.files",
+     "nameAr": "تصدير PDF و Excel",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.nightly",
+     "nameAr": "تحديث أسعار الكتالوج ليلياً",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.sales",
+     "nameAr": "إشعار بيع المستخدمين",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "notify.push.alerts",
+     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "groupAr": "التنبيهات على الجهاز",
+     "included": true,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.inventory",
+     "nameAr": "محلّل المخزون",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.accounting",
+     "nameAr": "محلّل المحاسبة",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.ask.weekly",
+     "nameAr": "أسئلة المساعد اللغوي",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "40 سؤالاً أسبوعياً",
+     "comingSoon": false
+    },
+    {
+     "key": "ai.digest.weekly",
+     "nameAr": "ملخّص أسبوعي مكتوب",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "ai.digest.daily",
+     "nameAr": "ملخّص يومي مكتوب",
+     "groupAr": "الذكاء",
+     "included": true,
+     "valueText": "",
+     "comingSoon": true
+    },
+    {
+     "key": "support.tier",
+     "nameAr": "مستوى الدعم",
+     "groupAr": "الدعم",
+     "included": true,
+     "valueText": "قناة مباشرة",
+     "comingSoon": false
+    }
+   ]
+  }
+ ]
+}

@@ -58,6 +58,7 @@ const List<NavEntry> navCatalog = [
   NavEntry(AppRoutes.prescriptionsReport, 'الوصفات الطبية', Icons.medical_services_outlined),
   NavEntry(AppRoutes.accountReport, 'كشف حساب', Icons.account_balance_wallet_outlined),
   NavEntry(AppRoutes.balanceSheetReport, 'الميزانية العمومية', Icons.account_balance_outlined),
+  NavEntry(AppRoutes.subscription, 'باقتي', Icons.workspace_premium_outlined),
   NavEntry(AppRoutes.settings, 'الإعدادات', Icons.settings_outlined),
   NavEntry(AppRoutes.shortcuts, 'الاختصارات', Icons.keyboard_outlined),
   NavEntry(AppRoutes.profile, 'الحساب الشخصي', Icons.person_outline),

@@ -19,6 +19,7 @@ import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/roles/roles_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/subscription_providers.dart';
 import 'package:saydaliati/features/users/user_providers.dart';
 
 part 'sync_providers.g.dart';
@@ -151,6 +152,7 @@ void invalidateForType(Ref ref, String entityType) {
       // /auth/me (مصدرُ صلاحيات المستخدم الحالي) وقوائمِ الإدارة —
       // فيظهر المنحُ والسحبُ لحظتَهما بدل انتظار إعادة تشغيل.
       ref.invalidate(currentUserProvider);
+      ref.invalidate(mySubscriptionProvider);
       ref.invalidate(rolesListProvider);
       ref.invalidate(staffUsersProvider);
   }

@@ -7,6 +7,7 @@ import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/debts/debt_providers.dart';
 import 'package:saydaliati/features/roles/roles_providers.dart';
+import 'package:saydaliati/features/subscription/subscription_providers.dart';
 import 'package:saydaliati/features/users/user_providers.dart';
 import 'package:saydaliati/features/vouchers/voucher_providers.dart';
 
@@ -42,6 +43,7 @@ class AutoRefreshService extends _$AutoRefreshService {
       // صلاحياتُ المستخدم الحالي (/auth/me): شبكةُ أمانٍ حين لا قناة —
       // المنحُ لا يولّد 403 فلا يُبطل الكاشَ بنفسه.
       ref.invalidate(currentUserProvider);
+      ref.invalidate(mySubscriptionProvider);
       ref.invalidate(currenciesProvider);
       ref.invalidate(accountsListProvider);
     }

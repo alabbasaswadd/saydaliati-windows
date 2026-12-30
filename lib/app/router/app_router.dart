@@ -52,6 +52,7 @@ import 'package:saydaliati/features/sales/presentation/pages/sale_returns_list_p
 import 'package:saydaliati/features/sales/presentation/pages/sales_list_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sales_page.dart';
 import 'package:saydaliati/features/settings/presentation/pages/settings_page.dart';
+import 'package:saydaliati/features/subscription/presentation/pages/subscription_page.dart';
 import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/splash/splash_page.dart';
@@ -467,6 +468,9 @@ GoRouter goRouter(Ref ref) {
           // ── تغيّرات الأسعار (index 33) ──────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.priceChanges, const CatalogPriceChangesPage()),
+          // ── باقتي (index 34) ───────────────────────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.subscription, const SubscriptionPage()),
         ],
       ),
     ],

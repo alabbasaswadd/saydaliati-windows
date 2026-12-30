@@ -444,6 +444,12 @@ const _mainSections = <_NavSection>[
 // الصيدلية المشترك ولا تسليم الصندوق لزميله.
 const _bottomItems = <_NavItem>[
   _NavItem(
+    index: 34,
+    label: 'باقتي',
+    icon: Icons.workspace_premium_outlined,
+    selectedIcon: Icons.workspace_premium,
+  ),
+  _NavItem(
     index: 20,
     label: 'الحساب الشخصي',
     icon: Icons.account_circle_outlined,
