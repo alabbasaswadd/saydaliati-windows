@@ -21,6 +21,7 @@ import 'package:saydaliati/features/currencies/presentation/pages/currencies_pag
 import 'package:saydaliati/features/customers/presentation/pages/customers_page.dart';
 import 'package:saydaliati/features/damaged_goods/presentation/pages/damaged_goods_page.dart';
 import 'package:saydaliati/features/debts/presentation/pages/debts_page.dart';
+import 'package:saydaliati/features/event_log/presentation/event_log_page.dart';
 import 'package:saydaliati/features/expenses/presentation/pages/expense_categories_page.dart';
 import 'package:saydaliati/features/expenses/presentation/pages/expenses_list_page.dart';
 import 'package:saydaliati/features/home/presentation/pages/analytics_page.dart';
@@ -53,6 +54,8 @@ import 'package:saydaliati/features/sales/presentation/pages/sales_list_page.dar
 import 'package:saydaliati/features/sales/presentation/pages/sales_page.dart';
 import 'package:saydaliati/features/settings/presentation/pages/settings_page.dart';
 import 'package:saydaliati/features/subscription/presentation/pages/subscription_page.dart';
+import 'package:saydaliati/features/subscription/presentation/pages/windows_locked_page.dart';
+import 'package:saydaliati/features/subscription/windows_access.dart';
 import 'package:saydaliati/features/shortages/shortages_page.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
 import 'package:saydaliati/features/splash/splash_page.dart';
@@ -153,13 +156,14 @@ const _routePermissions = <String, String>{
   AppRoutes.expiryReport: PermissionCodes.reportsView,
   AppRoutes.stocktakeReport: PermissionCodes.reportsView,
   AppRoutes.prescriptionsReport: PermissionCodes.reportsView,
-  AppRoutes.accountReport: PermissionCodes.reportsView,
+  AppRoutes.accountReport: PermissionCodes.accountingView,
   AppRoutes.balanceSheetReport: PermissionCodes.reportsView,
   AppRoutes.aiReport: PermissionCodes.reportsView,
   AppRoutes.analytics: PermissionCodes.reportsView,
   AppRoutes.settings: PermissionCodes.settingsManage,
   AppRoutes.users: PermissionCodes.usersView,
   AppRoutes.roles: PermissionCodes.rolesView,
+  AppRoutes.eventLog: PermissionCodes.usersView,
 };
 
 /// The app's [GoRouter] — desktop edition.
@@ -203,6 +207,8 @@ const _routePermissions = <String, String>{
 ///  31  /more/ai-report        – تقرير الذكاء الاصطناعي (hidden from sidebar)
 ///  32  /more/stocktake        – Stocktake (الجرد)
 ///  33  /more/price-changes    – Catalog price changes
+///  34  /more/subscription     – باقتي
+///  35  /more/event-log        – سجل الأحداث (users.view)
 @Riverpod(keepAlive: true)
 GoRouter goRouter(Ref ref) {
   GoRoute rootRoute(String path, Widget Function(GoRouterState) build) =>
@@ -224,6 +230,7 @@ GoRouter goRouter(Ref ref) {
   // route that was blocked at first render must re-evaluate once they land.
   ref.listen(currentUserPermissionsProvider, (_, _) => refresh.value++);
   ref.listen(stockFeatureEnabledProvider, (_, _) => refresh.value++);
+  ref.listen(windowsLockedProvider, (_, _) => refresh.value++);
   ref.onDispose(refresh.dispose);
 
   return GoRouter(
@@ -246,6 +253,10 @@ GoRouter goRouter(Ref ref) {
       final onAuth = loc == AppRoutes.login || loc == AppRoutes.register;
 
       if (authed) {
+        final onLocked = loc == AppRoutes.windowsLocked;
+        if (ref.read(windowsLockedProvider)) {
+          return onLocked ? null : AppRoutes.windowsLocked;
+        }
         // نقطة البيع هي واجهة الإقلاع — لا الداشبورد ولا المبيعات.
         //
         // الصيدلية تفتح على البيع: الكاشير يصل فيبدأ فاتورةً، ولا يمرّ على
@@ -256,7 +267,7 @@ GoRouter goRouter(Ref ref) {
         // أعلاه فيُعاد تشغيل هذا التوجيه عند تبدّله.
         final stockOn = ref.read(stockFeatureEnabledProvider);
         final landing = stockOn ? AppRoutes.pos : AppRoutes.products;
-        if (onAuth || onIntro || onSplash) return landing;
+        if (onAuth || onIntro || onSplash || onLocked) return landing;
         if (!stockOn && _stockOnlyLocations.contains(loc)) {
           return AppRoutes.products;
         }
@@ -282,6 +293,7 @@ GoRouter goRouter(Ref ref) {
       rootRoute(AppRoutes.intro, (s) => const IntroPage()),
       rootRoute(AppRoutes.login, (s) => const LoginPage()),
       rootRoute(AppRoutes.register, (s) => const RegisterPage()),
+      rootRoute(AppRoutes.windowsLocked, (s) => const WindowsLockedPage()),
       rootRoute(AppRoutes.about, (s) => const AboutPage()),
 
       // ── Desktop shell with sidebar ─────────────────────────────────────
@@ -471,6 +483,9 @@ GoRouter goRouter(Ref ref) {
           // ── باقتي (index 34) ───────────────────────────────────────────
           // تُضاف في النهاية عمداً (نفس السبب أعلاه).
           branch(AppRoutes.subscription, const SubscriptionPage()),
+          // ── سجل الأحداث (index 35) ─────────────────────────────────────
+          // تُضاف في النهاية عمداً (نفس السبب أعلاه).
+          branch(AppRoutes.eventLog, const EventLogPage()),
         ],
       ),
     ],

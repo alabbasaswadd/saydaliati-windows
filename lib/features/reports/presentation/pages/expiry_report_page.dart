@@ -387,9 +387,8 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
       fields: [
         EntityField(
           key: 'expiry',
-          label: 'الصلاحية (شهر/سنة)',
-          initial:
-              '${current.month.toString().padLeft(2, '0')}/${current.year}',
+          label: 'الصلاحية (شهر/سنة أو يوم/شهر/سنة)',
+          initial: ExpiryMonth.format(current),
           isRequired: true,
         ),
       ],

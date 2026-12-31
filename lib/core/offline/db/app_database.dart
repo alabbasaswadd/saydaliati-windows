@@ -142,7 +142,33 @@ class AppDatabase extends _$AppDatabase {
       'CREATE INDEX IF NOT EXISTS cache_search '
       'ON cache_entries (entity_type, tenant_id, name, code, id)',
     );
+    // فهرسُ تعبيرٍ لا عمودٌ جديد: يُبنى من الحمولات الموجودة على كلّ جهاز بلا
+    // هجرةٍ ولا إعادة تنزيل، وجزئيٌّ على الكاتلوغ وحده.
+    // الاسمُ يتغيّر مع التعبير: `IF NOT EXISTS` ينظر إلى الاسم وحده.
+    await customStatement('DROP INDEX IF EXISTS cache_entries_catalog_rank');
+    await customStatement(
+      'CREATE INDEX IF NOT EXISTS cache_entries_catalog_price_rank '
+      'ON cache_entries (entity_type, tenant_id, $_catalogRankSql, name, id) '
+      "WHERE entity_type = 'catalog'",
+    );
   }
+
+  /// رتبةُ الصنف في تصفّح الكاتلوغ: ما له سعرُ نت أوّلاً، وفي كلّ قسمٍ ما يبدأ
+  /// اسمُه بالعربية قبل اللاتينيّ — فرزُ الاسم وحده يضع الحروف اللاتينية أوّلاً.
+  ///
+  /// نصٌّ واحد للفهرس وللاستعلام: SQLite يستعمل فهرسَ التعبير حين يطابقه
+  /// التعبيرُ في السؤال، وأيُّ اختلافٍ يردّه إلى مسحٍ وفرزٍ للجدول كلّه.
+  static const String _catalogRankSql =
+      "((CASE WHEN json_extract(payload_json, '\$.pricePharmacist') > 0 "
+      "OR json_extract(payload_json, '\$.netPrice') > 0 "
+      'THEN 0 ELSE 2 END) + '
+      "(CASE WHEN (name >= '\u0621' AND name < '\u064B') "
+      "OR (json_extract(payload_json, '\$.brandNameArabic') >= '\u0621' "
+      "AND json_extract(payload_json, '\$.brandNameArabic') < '\u064B') "
+      'THEN 0 ELSE 1 END))';
+
+  static const Expression<int> catalogRank =
+      CustomExpression<int>(_catalogRankSql);
 
   /// هل يحمل الجدولُ هذا العمود؟ `PRAGMA table_info` يُعدّد أعمدة الجدول
   /// باسمها، وهو السؤال الوحيد الذي يسبق إضافةَ عمودٍ في SQLite.

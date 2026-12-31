@@ -37,4 +37,23 @@ void main() {
     // اسم الورقة بلا المحارف المحظورة.
     expect(read('xl/workbook.xml'), contains('name="المخزون  تجربة 1"'));
   });
+
+  test('اسمُ الصيدلية وعنوانُ التقرير فوق الجدول، والفارغُ يُسقَط', () {
+    final zip = ZipDecoder().decodeBytes(buildXlsx(
+      sheetName: 's',
+      heading: const ['صيدلية الشفاء', '', 'كشف حساب'],
+      headers: const ['أ', 'ب'],
+      rows: const [
+        ['س', 7]
+      ],
+    ));
+    final sheet = utf8.decode(zip.files
+        .firstWhere((f) => f.name == 'xl/worksheets/sheet1.xml')
+        .content);
+    expect(sheet, contains('ySplit="3" topLeftCell="A4"'));
+    expect(sheet, matches(RegExp('<c r="A1"[^>]*s="2">.*صيدلية الشفاء')));
+    expect(sheet, matches(RegExp('<c r="A2"[^>]*s="2">.*كشف حساب')));
+    expect(sheet, matches(RegExp('<c r="A3"[^>]*s="1">')));
+    expect(sheet, contains('<c r="B4"><v>7</v></c>'));
+  });
 }

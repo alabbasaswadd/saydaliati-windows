@@ -12,6 +12,7 @@ import 'package:saydaliati/features/settings/presentation/pages/settings_page.da
 import 'package:saydaliati/features/settings/presentation/providers/appearance_provider.dart';
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/features/warehouses/domain/entities/warehouse.dart';
 
 /// لقطةٌ مرجعية لشاشة الإعدادات بعد إعادة تصميمها لسطح المكتب: خمسُ مجموعاتٍ
@@ -75,6 +76,7 @@ void main() {
           allowNegativeSaleProvider.overrideWith((ref) => false),
           lowStockThresholdProvider.overrideWith((ref) async => 10),
           assistantSalesAlertsProvider.overrideWith((ref) async => true),
+          planAccessProvider.overrideWithValue(PlanAccess.unknown),
           pendingOperationsCountProvider.overrideWith((ref) => Stream.value(3)),
           workModeControllerProvider.overrideWith(_FakeWorkMode.new),
           dataSyncControllerProvider.overrideWith(_FakeSync.new),

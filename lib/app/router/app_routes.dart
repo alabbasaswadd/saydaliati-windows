@@ -17,6 +17,7 @@ abstract final class AppRoutes {
   static const String intro = '/intro';
   static const String login = '/login';
   static const String register = '/register';
+  static const String windowsLocked = '/windows-locked';
   static const String about = '/more/about';
 
   // Bottom-nav tab roots
@@ -88,6 +89,7 @@ abstract final class AppRoutes {
   static const String balanceSheetReport = '/more/reports/balance-sheet';
   static const String settings = '/more/settings';
   static const String subscription = '/more/subscription';
+  static const String eventLog = '/more/event-log';
   static const String shortcuts = '/more/shortcuts';
   static const String profile = '/more/profile';
   static const String tutorials = '/more/tutorials';

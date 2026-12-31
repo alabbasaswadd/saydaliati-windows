@@ -5,6 +5,7 @@ import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/report_medicine_dialog.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
@@ -272,9 +273,11 @@ class _CatalogPaneState extends ConsumerState<_CatalogPane> {
     }
     if (_items.isEmpty) {
       if (_loading || !_exhausted) return const LoadingState();
-      return const EmptyState(
+      return EmptyState(
         icon: Icons.search_off,
         message: 'لا يوجد في الكاتلوغ دواءٌ بهذا الاسم أو الباركود',
+        actionLabel: AppStrings.reportMissing,
+        onAction: () => showReportMissingMedicine(context, widget.query),
       );
     }
 

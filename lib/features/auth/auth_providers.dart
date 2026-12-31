@@ -21,7 +21,6 @@ class AuthRemoteDataSource {
     required String governorate,
     String city = '',
     String address = '',
-    double usdExchangeRate = 0,
   }) async {
     final data = await _api.post(ApiEndpoints.authRegister, data: {
       'pharmacyName': pharmacyName,
@@ -32,7 +31,6 @@ class AuthRemoteDataSource {
       'governorate': governorate,
       'city': city,
       'address': address,
-      'usdExchangeRate': usdExchangeRate,
     });
     return (data as Map).cast<String, dynamic>();
   }

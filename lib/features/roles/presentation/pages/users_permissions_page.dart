@@ -7,6 +7,7 @@ import 'package:saydaliati/features/roles/domain/entities/app_role.dart';
 import 'package:saydaliati/features/roles/presentation/pages/role_form_dialog.dart';
 import 'package:saydaliati/features/roles/presentation/pages/role_permissions_dialog.dart';
 import 'package:saydaliati/features/roles/roles_providers.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/features/users/domain/entities/staff_user.dart';
 import 'package:saydaliati/features/users/presentation/pages/staff_user_form_dialog.dart';
 import 'package:saydaliati/features/users/user_providers.dart';
@@ -105,6 +106,10 @@ class _UsersAndPermissionsPageState
   // ── Users ──────────────────────────────────────────────────────────────────
 
   Future<void> _createUser(BuildContext context) async {
+    final users = ref.read(staffUsersProvider).value ?? const <StaffUser>[];
+    if (!planHasRoomForUser(context, users.where((u) => u.isActive).length)) {
+      return;
+    }
     final values = await showStaffUserFormDialog(context);
     if (values == null || !context.mounted) return;
     final result = await ref.read(userRepositoryProvider).createStaffUser(

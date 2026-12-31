@@ -51,7 +51,7 @@ class _FakeSource implements DebtRemoteDataSource {
 
   @override
   Future<Map<String, dynamic>> statement(int partyType, String partyId,
-      {DateTime? from, DateTime? to}) async {
+      {DateTime? from, DateTime? to, bool includeSettled = false}) async {
     requested.add(partyId);
     return statements[partyId]!;
   }
@@ -97,6 +97,22 @@ void main() {
       ]),
     );
     expect(other.map((d) => d.remaining), [800, 500]);
+  });
+
+  test('المدفوعةُ فوراً تظهر في الكشف ولا تمسّ المفتوح ولا الرصيد', () {
+    final json = _json([
+      (100, 1000, 0, 1, 'قيد فاتورة مبيعات رقم 1'),
+      (50, 700, 0, 1, 'قيد فاتورة مبيعات رقم 2'),
+      (50, 0, 700, 3, 'سداد نقدي — فاتورة مبيعات رقم 2'),
+    ]);
+    for (final e in (json['entries'] as List).skip(1)) {
+      (e as Map<String, dynamic>)['settled'] = true;
+    }
+    final s = PartyStatement.fromJson(PartyType.customer, json);
+    expect(s.entries, hasLength(3));
+    expect(s.closingBalance, 1000);
+    final open = openDebtsOf(s, now: _now).single;
+    expect((open.remaining, open.ageDays), (1000, 100));
   });
 
   test('المورّد: الدائن دينٌ، والرصيد يُقلَب موجباً مع رصيدٍ سابق', () {

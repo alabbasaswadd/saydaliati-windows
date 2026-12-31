@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+import 'package:saydaliati/app/router/app_routes.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/notifications/domain/app_notification.dart';
@@ -119,9 +121,14 @@ List<(String, List<AppNotification>)> _groupByDate(List<AppNotification> items) 
   ];
 }
 
-/// Mark the notification read and, if it carries a link (e.g. a video), open it.
+/// Mark the notification read, then open what it is about: the expiry report, or
+/// the link it carries (e.g. a video).
 Future<void> _onTap(BuildContext context, WidgetRef ref, AppNotification n) async {
   ref.read(notificationCenterProvider.notifier).markRead(n.id);
+  if (n.type == NotificationType.expiry) {
+    context.go(AppRoutes.expiryReport);
+    return;
+  }
   final url = n.linkUrl;
   if (url != null) {
     await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);

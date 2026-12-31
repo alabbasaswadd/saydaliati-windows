@@ -21,9 +21,15 @@ import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_pane.dart';
 import 'package:saydaliati/features/sales/data/repositories/batch_repository_impl.dart';
 import 'package:saydaliati/features/sales/domain/entities/create_sale_input.dart';
+import 'package:saydaliati/features/sales/data/dtos/sale_dto.dart';
+import 'package:saydaliati/features/sales/data/mappers/sale_mapper.dart';
 import 'package:saydaliati/features/sales/domain/entities/medicine_batch.dart';
+import 'package:saydaliati/features/sales/domain/entities/sale.dart';
 import 'package:saydaliati/features/sales/domain/repositories/sale_repository.dart';
+import 'package:saydaliati/features/sales/presentation/providers/sale_invoice_printer.dart';
+import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 
@@ -31,10 +37,16 @@ class _Sales extends Fake implements SaleRepository {
   final sent = <CreateSaleInput>[];
 
   @override
-  Future<Result<bool>> createSale(CreateSaleInput input) async {
+  Future<Result<String>> createSale(CreateSaleInput input) async {
     sent.add(input);
-    return const Result.success(true);
+    return Result.success(offline ? '' : 's1');
   }
+
+  bool offline = false;
+
+  @override
+  Future<Result<Sale>> getSale(String id) async =>
+      Result.success(SaleDto.fromJson({'id': id, 'invoiceNumber': 42}).toEntity());
 }
 
 class _Batches extends Fake implements BatchRepository {
@@ -61,9 +73,11 @@ class _Accounts extends Fake implements AccountRepository {
 
 void main() {
   late _Sales sales;
+  late List<SaleInvoiceDoc> printed;
 
   Future<void> pump(WidgetTester tester) async {
     sales = _Sales();
+    printed = [];
     final key = GlobalKey<PosInvoicePaneState>();
     final quantities = ValueNotifier<Map<String, double>>(const {});
     addTearDown(quantities.dispose);
@@ -95,6 +109,9 @@ void main() {
         defaultWarehouseIdProvider.overrideWith((ref) async => 'w'),
         batchRepositoryProvider.overrideWithValue(_Batches()),
         saleRepositoryProvider.overrideWithValue(sales),
+        reportPharmacyNameProvider.overrideWithValue(() async => 'صيدلية'),
+        saleInvoicePrinterProvider.overrideWithValue(
+            (doc, {required pharmacyName}) async => printed.add(doc)),
         accountRepositoryProvider.overrideWithValue(_Accounts()),
       ],
       child: MaterialApp(
@@ -142,6 +159,31 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
     await tester.pump(const Duration(milliseconds: 300));
   }
+
+  testWidgets('«حفظ وطباعة» تطبع ما حُفظ برقمه وطريقة دفعه', (tester) async {
+    await pump(tester);
+    await choose(tester, PaymentMethod.bankTransfer);
+    await tester.tap(find.text('حفظ وطباعة'));
+    await tester.pumpAndSettle();
+    expect(sales.sent, hasLength(1));
+    final doc = printed.single;
+    expect(
+      (doc.invoiceNumber, doc.total, doc.paymentLabel, doc.lines.single.quantity),
+      (42, 100.0, PaymentMethod.bankTransfer.label, 1.0),
+    );
+  });
+
+  testWidgets('«حفظ الفاتورة» لا تطبع، وبلا اتصالٍ تُطبع بلا رقم',
+      (tester) async {
+    await pump(tester);
+    await save(tester);
+    expect(printed, isEmpty);
+    await pump(tester);
+    sales.offline = true;
+    await tester.tap(find.text('حفظ وطباعة'));
+    await tester.pumpAndSettle();
+    expect(printed.single.invoiceNumber, 0);
+  });
 
   testWidgets('الافتراضي نقدي، والصندوق يختاره الخادم', (tester) async {
     await pump(tester);

@@ -15,7 +15,8 @@ abstract final class AppTheme {
         scheme: const ColorScheme.light(
           primary: AppColors.primary,
           onPrimary: AppColors.onPrimary,
-          primaryContainer: AppColors.primaryLight,
+          primaryContainer: AppColors.primaryContainer,
+          onPrimaryContainer: AppColors.onPrimaryContainer,
           secondary: AppColors.secondary,
           onSecondary: AppColors.onPrimary,
           secondaryContainer: AppColors.secondaryContainer,
@@ -54,7 +55,8 @@ abstract final class AppTheme {
         scheme: const ColorScheme.dark(
           primary: AppColors.primaryLight,
           onPrimary: Color(0xFF05231A),
-          primaryContainer: AppColors.primaryDark,
+          primaryContainer: AppColors.primaryContainerDark,
+          onPrimaryContainer: AppColors.onPrimaryContainerDark,
           secondary: AppColors.secondary,
           onSecondary: AppColors.onPrimary,
           secondaryContainer: AppColors.secondaryContainerDark,
@@ -151,6 +153,11 @@ abstract final class AppTheme {
       // Desktop: buttons size to their content (min 96×50). Full-width CTAs
       // opt in explicitly (AppButton.fullWidth / SizedBox) — the old
       // Size.fromHeight() forced width: infinity on EVERY button.
+      // الزرُّ العائم إجراءُ الصفحة الأول: لونُه الأساسي لا لونُ الحاوية الباهت.
+      floatingActionButtonTheme: FloatingActionButtonThemeData(
+        backgroundColor: scheme.primary,
+        foregroundColor: scheme.onPrimary,
+      ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           minimumSize: const Size(96, AppSizes.buttonHeight),

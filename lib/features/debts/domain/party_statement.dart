@@ -29,6 +29,7 @@ class PartyStatementEntry {
     required this.credit,
     required this.balance,
     this.currencyCode,
+    this.settled = false,
   });
 
   final String id;
@@ -41,6 +42,10 @@ class PartyStatementEntry {
   /// الرصيد بعد الحركة — موجبٌ يعني «مستحقّ» في الاتجاهين، كصفحة الديون.
   final double balance;
   final String? currencyCode;
+
+  /// فاتورةٌ دُفعت لحظةَ إصدارها، أو سدادُها — زوجٌ صافيه صفر يُعرض في الكشف
+  /// ولا يمسّ الرصيد ولا الديون المفتوحة.
+  final bool settled;
 }
 
 /// كشف طرف (عميل/مورّد) من حسابه في دفتر الأستاذ.
@@ -96,6 +101,7 @@ class PartyStatement {
       credit: isDebit ? 0 : amount,
       balance: signed(e['runningBalance']),
       currencyCode: e['currencyCode'] as String?,
+      settled: e['settled'] == true,
     );
   }
 
@@ -138,6 +144,7 @@ List<OpenDebt> openDebtsOf(PartyStatement statement, {DateTime? now}) {
   var pool = 0.0;
 
   for (final e in statement.entries) {
+    if (e.settled) continue;
     final charge = isCustomer ? e.debit : e.credit;
     final settled = isCustomer ? e.credit : e.debit;
     if (charge > 0) {

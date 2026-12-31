@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/network/api_envelope.dart';
 import 'package:saydaliati/core/session/session_controller.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
 
@@ -21,6 +22,8 @@ class AuthInterceptor extends Interceptor {
   AuthInterceptor(this._ref);
 
   final Ref _ref;
+
+  DateTime? _planRefreshedAt;
 
   @override
   void onRequest(
@@ -65,6 +68,18 @@ class AuthInterceptor extends Interceptor {
       // network-error toast. Scheduling the invalidate for the next microtask
       // runs it outside that request's dependency-resolution frame.
       scheduleMicrotask(() => _ref.invalidate(currentUserProvider));
+    }
+    // رفضٌ لحدٍّ في الباقة: ما يحفظه التطبيقُ عنها قديم. مخنوقٌ لأن الرفضَ قد
+    // يأتي من عشراتِ الطلبات معاً، وإعادةُ القراءة تعيد بناءَ شاشاتٍ تطلب ثانيةً.
+    if (sentToken &&
+        err.response?.statusCode == 422 &&
+        ApiEnvelope.from(err.response?.data).errors.containsKey('Entitlement')) {
+      final now = DateTime.now();
+      final last = _planRefreshedAt;
+      if (last == null || now.difference(last) > const Duration(seconds: 30)) {
+        _planRefreshedAt = now;
+        scheduleMicrotask(() => _ref.invalidate(currentUserProvider));
+      }
     }
     handler.next(err);
   }

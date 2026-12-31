@@ -21,6 +21,7 @@ import 'package:saydaliati/features/medicines/presentation/widgets/catalog_loadi
 import 'package:saydaliati/features/onboarding/presentation/welcome_tour.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_welcome.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/offline_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -64,6 +65,8 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       // جولة الترحيب أولاً عند أول فتح، ثم إعلانات الإصدار — حتى لا تتزاحم
       // نافذتان على المستخدم الجديد في اللحظة نفسها.
       await _maybeShowWelcome();
+      if (!mounted) return;
+      await maybeShowPlanWelcome(context, ref);
       if (!mounted) return;
       _showAnnouncements();
     });
@@ -235,6 +238,14 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         showUpdateDialog(context, next.info!, mandatory: next.isMandatory);
       });
     });
+
+    // فُعّلت الباقةُ والبرنامجُ مفتوح: تُعرض الآن إلّا فوق شاشة البيع (الفرع 0)
+    // — قارئُ الباركود يكتب فيها — فتُؤجَّل إلى الفتح التالي.
+    listenPlanWelcome(
+      context,
+      ref,
+      canInterrupt: () => widget.shell.currentIndex != 0,
+    );
 
     final location = GoRouterState.of(context).uri.path;
     final activeTab = ref.watch(openTabsProvider).active;

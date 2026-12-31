@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:riverpod_annotation/riverpod_annotation.dart';
 import 'package:saydaliati/core/config/app_config.dart';
 import 'package:saydaliati/core/offline/cache/cache_freshness.dart';
@@ -10,6 +11,8 @@ import 'package:saydaliati/core/session/session_state.dart';
 import 'package:saydaliati/core/sync/sync_entity_types.dart';
 import 'package:saydaliati/core/sync/sync_providers.dart';
 import 'package:saydaliati/core/sync/sync_realtime_service.dart';
+import 'package:saydaliati/features/auth/auth_providers.dart';
+import 'package:saydaliati/features/subscription/subscription_providers.dart';
 
 part 'live_sync_controller.g.dart';
 
@@ -59,6 +62,12 @@ class LiveSyncController extends _$LiveSyncController {
   final Set<String> _queued = {};
   bool _running = false;
   bool _again = false;
+
+  /// الفتحُ يقرأ الحسابَ بنفسه.
+  DateTime _accountReadAt = DateTime.now();
+
+  @visibleForTesting
+  static Duration accountGap = const Duration(minutes: 1);
 
   /// نافذةُ تجميع: فاتورةٌ واحدة تُعلن الأدويةَ والكمياتِ معاً، وحفظةٌ واحدة
   /// قد تُعلن أكثر. فتُجمَّع الإعلاناتُ المتلاحقة في سحبةٍ واحدة.
@@ -110,7 +119,10 @@ class LiveSyncController extends _$LiveSyncController {
       tokenProvider: session.awaitToken,
       onCacheChanged: _onAnnouncement,
       // أوّلُ اتصالٍ وكلُّ عودةٍ بعد انقطاع: ما جرى في الفجوة لم يصل إعلانُه.
-      onReconnected: () => unawaited(refreshNow()),
+      onReconnected: () {
+        _refreshAccount();
+        unawaited(refreshNow());
+      },
     );
     _channel = channel;
     await channel.connect();
@@ -122,8 +134,21 @@ class LiveSyncController extends _$LiveSyncController {
   /// محاولةِ فتحٍ قد تكون فشلت والخادمُ نائم، و`withAutomaticReconnect` لا
   /// يعمل قبل اتصالٍ ناجحٍ واحد — ثم تسحب ما فات.
   Future<void> resume() async {
+    _refreshAccount();
     await _openChannel();
     await refreshNow();
+  }
+
+  /// الباقةُ والصلاحيات لا مؤشّرَ لهما: ما أُعلن والقناةُ مغلقة لا يُستدرك إلّا
+  /// بقراءةٍ جديدة. وأشيعُه: يطلب الصيدلي الباقةَ في واتساب ثمّ يعود وقد فُعّلت.
+  /// مخنوقٌ لأن «العودة» على الويب وويندوز تقع مع كلِّ تبدّلِ تركيز.
+  void _refreshAccount() {
+    if (!_signedInAndOnline) return;
+    final now = DateTime.now();
+    if (now.difference(_accountReadAt) < accountGap) return;
+    _accountReadAt = now;
+    ref.invalidate(currentUserProvider);
+    ref.invalidate(mySubscriptionProvider);
   }
 
   Future<void> _closeChannel() async {

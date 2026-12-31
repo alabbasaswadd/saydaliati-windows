@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/report_medicine_dialog.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/pages/medicine_detail_page.dart';
@@ -277,6 +278,17 @@ class _MedicinesPageState extends ConsumerState<MedicinesPage> {
                         icon: Icons.travel_explore,
                         isLoading: _onlineLoading,
                         onPressed: _searchOnline,
+                      ),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Center(
+                      child: AppButton.outline(
+                        label: AppStrings.reportMissing,
+                        icon: Icons.flag_outlined,
+                        fullWidth: false,
+                        small: true,
+                        onPressed: () =>
+                            showReportMissingMedicine(context, _query),
                       ),
                     ),
                   ],

@@ -276,12 +276,12 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       context,
       title: 'تأكيد التسوية',
       message: [
-        'ستُضبط كميةُ كلّ دفعةٍ إلى الرقم المكتوب، والفرقُ يُصدِر فاتورةً '
-            'حقيقية (شراءً عند الزيادة، بيعاً عند النقص):',
+        'ستُضبط كميةُ كلّ دفعةٍ إلى الرقم المكتوب، والفرقُ يُسجَّل فاتورةَ '
+            'تسويةٍ بسندها المحاسبي (تُعدَّل وتُحذف من تقرير التسويات):',
         '',
         for (final b in pending) '• ${_lineLabel(b)}',
       ].join('\n'),
-      confirmLabel: 'إصدار الفواتير',
+      confirmLabel: 'تسجيل التسوية',
       icon: Icons.fact_check_outlined,
     );
     if (!confirmed || !mounted) return;

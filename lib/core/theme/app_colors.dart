@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// The app's color tokens — a fresh, clinical palette for a pharmacy app.
-/// A clean emerald-green primary (health / medical) with a calm blue accent and
+/// A deep olive-green primary (زيتي — the plan cards' colour) with a calm blue accent and
 /// clear semantic colors; professional, never loud.
 ///
 /// Tokens are grouped as light and dark sets and assembled into [ColorScheme]s
@@ -10,10 +10,23 @@ import 'package:flutter/material.dart';
 abstract final class AppColors {
   const AppColors._();
 
-  // ---- Brand (pharmacy emerald green) ----
-  static const Color primary = Color(0xFF0FA06A); // emerald green
-  static const Color primaryDark = Color(0xFF0B7A50);
-  static const Color primaryLight = Color(0xFF45C295);
+  // ---- Brand (olive green) ----
+  static const Color primary = Color(0xFF096844); // زيتي
+  static const Color primaryDark = Color(0xFF064D32);
+  static const Color primaryLight = Color(0xFF5DBB93);
+
+  /// أساسُ تدرّج بطاقات الباقات: منه اشتُقّ الزيتيُّ الأساسيّ ([primary] هو
+  /// طرفُ بطاقة الباقة العليا). ثابتٌ بذاته كي لا تغمق البطاقات مع الأساسيّ.
+  static const Color planBase = Color(0xFF0B7A50);
+  static const Color planBright = Color(0xFF0FA06A);
+
+  /// حاويةُ الأساسيّ ونصُّها — تُملأ الخانتان معاً: المتروكة تسقط إلى أبيض
+  /// `onPrimary` فلا يُقرأ على سطحٍ فاتح.
+  static const Color primaryContainer = Color(0xFFC6E0D4);
+  static const Color onPrimaryContainer = Color(0xFF042E1E);
+  static const Color primaryContainerDark = Color(0xFF0B4D34);
+  static const Color onPrimaryContainerDark = Color(0xFFC6E0D4);
+
   static const Color secondary = Color(0xFF2F80ED); // medical blue accent
 
   /// حاويةُ اللون الثانوي — **تُملأ صراحةً**. الخانةُ المتروكة في

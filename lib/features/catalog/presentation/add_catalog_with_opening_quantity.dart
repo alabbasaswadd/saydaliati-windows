@@ -8,8 +8,10 @@ import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_pricing.dart';
+import 'package:saydaliati/features/catalog/domain/net_price_hint.dart';
+import 'package:saydaliati/features/catalog/presentation/ensure_catalog_rate.dart';
 import 'package:saydaliati/features/catalog/presentation/opening_batches_dialog.dart';
-import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
@@ -22,6 +24,7 @@ import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
@@ -57,6 +60,9 @@ Future<Medicine?> addCatalogItemWithOpeningQuantity({
     if (confirmed != true || !context.mounted) return null;
   }
 
+  await ensureCatalogRate(context, ref, [item]);
+  if (!context.mounted) return null;
+
   // الحوار يحفظ بنفسه ولا يُغلق إلا بعد أن يتمّ الحفظ، فينتظر الصيدلي حيث هو
   // بدل أن يرى نافذةً تختفي ولا يدري أكُتب شيء أم لا.
   return showOpeningBatchesDialog(
@@ -79,19 +85,13 @@ Future<Medicine?> addCatalogItemWithOpeningQuantity({
 /// مخزون (وضع الكمية صفر في نقطة الكاتلوغ)، والثاني يُسجّل مخزوناً تملكه
 /// الصيدلية **مقابل رأس المال** لا مقابل مورّدٍ لم تشترِ منه. واستلامُه
 /// كفاتورة شراء كان يخترع فاتورةً لا وجود لها.
-/// سعر مبيع صنف الكاتلوغ بالعملة الأساسية — الكاتلوغ يُسعّر بعملته،
-/// والصيدلية تمسك دفاترها بعملةٍ واحدة.
-double catalogSalePriceInBase(WidgetRef ref, CatalogItem item) {
-  if (item.pricePublic <= 0 || item.currency.isEmpty) return item.pricePublic;
-  final base = ref.read(baseCurrencyProvider);
-  final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
-  final itemCurrency =
-      currencies.where((c) => c.code == item.currency).firstOrNull;
-  if (itemCurrency == null || base == null || itemCurrency.id == base.id) {
-    return item.pricePublic;
-  }
-  return convertToBase(item.pricePublic, base, itemCurrency);
-}
+/// [catalogSalePriceInBase] بعملات الصيدلية كما هي الآن.
+double catalogSalePriceNow(WidgetRef ref, CatalogItem item) =>
+    catalogSalePriceInBase(
+      item,
+      ref.read(baseCurrencyProvider),
+      ref.read(currenciesProvider).value ?? const <Currency>[],
+    );
 
 /// يُنشئ دواء الصيدلية من صنف الكاتلوغ **بلا مخزون**، ويعيده جاهزاً لسطر
 /// فاتورة (بوحداته). الخادم يعيد استعمال الدواء إن كان مُضافاً من قبل،
@@ -113,7 +113,7 @@ Future<Medicine?> createMedicineFromCatalog({
         catalogId: item.id,
         quantity: 0,
         purchasePrice: 0,
-        salePrice: catalogSalePriceInBase(ref, item),
+        salePrice: catalogSalePriceNow(ref, item),
         barcode: barcode,
       );
 
@@ -149,7 +149,7 @@ Future<Medicine?> _createWithOpeningBatches({
   String? scannedBarcode,
 }) async {
   final base = ref.read(baseCurrencyProvider);
-  final salePrice = catalogSalePriceInBase(ref, item);
+  final salePrice = catalogSalePriceNow(ref, item);
 
   final barcode = item.barcode.trim().isNotEmpty
       ? item.barcode.trim()
@@ -187,10 +187,17 @@ Future<Medicine?> _createWithOpeningBatches({
         orElse: () => created.units.first,
       ),
     );
+    // سعرُ النت إن عُرف وشملته الباقة، وإلا فالتقدير من سعر المبيع.
     // المحافظة غير متاحة في نسخة ويندوز، فتُستعمل النسبة الوطنية — انظر
     // [OpeningBalancePricing.discountFor]. والكلفة تبقى قابلة للتعديل من
     // شاشة فواتير أول المدّة.
-    final cost = OpeningBalancePricing.suggestedCost(salePrice, '');
+    final cost = netPriceHintOfItem(
+          item,
+          access: ref.read(planAccessProvider),
+          base: base,
+          currencies: ref.read(currenciesProvider).value ?? const <Currency>[],
+        ).forUnit(unit) ??
+        OpeningBalancePricing.suggestedCost(salePrice, '');
     final totalQuantity = batches.fold<double>(0, (sum, b) => sum + b.quantity);
 
     final result = await ref.read(purchaseRepositoryProvider).create(

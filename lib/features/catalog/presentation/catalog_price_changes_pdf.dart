@@ -6,21 +6,26 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_price_change.dart';
+import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
 import 'package:saydaliati/shared/utils/pdf_rtl_table.dart';
 
 /// موقعنا — رمز QR في تذييل الملف (كما في [medicine_pdf]).
 const String _siteUrl = 'https://codetechsyria.com/saydaliati';
-const PdfColor _brand = PdfColor.fromInt(0xFF0E7C66);
+const PdfColor _brand = PdfColor.fromInt(0xFF096844);
 
 /// ملف PDF بتغيّرات أسعار الكاتلوغ في فترةٍ ما: الدواء، الشركة، السعر قبل
 /// وبعد، ونسبة التغيّر — ما تعرضه شاشة «تغيّرات الأسعار»، وثيقةً تُحفظ أو
 /// تُرسَل. منقولة من تطبيق الموبايل ومكيَّفة لسجلّ التغيّرات المؤرَّخ.
 Future<Uint8List> buildCatalogPriceChangesPdf(
   List<CatalogPriceChange> changes, {
+  required String pharmacyName,
   required String periodLabel,
 }) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
+  // خطوطٌ من أصول التطبيق: الملفُّ يُبنى بلا إنترنت.
+  final regular =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf'));
+  final bold =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Bold.ttf'));
   final nf = NumberFormat('#,##0.##');
   String money(num? v, String symbol) =>
       v == null ? '—' : '${nf.format(v)} $symbol';
@@ -67,9 +72,14 @@ Future<Uint8List> buildCatalogPriceChangesPdf(
               pw.Column(
                 crossAxisAlignment: pw.CrossAxisAlignment.start,
                 children: [
-                  pw.Text('صيدليتي',
-                      style: pw.TextStyle(
-                          font: bold, fontSize: 22, color: PdfColors.white)),
+                  pw.ConstrainedBox(
+                    constraints: const pw.BoxConstraints(maxWidth: 300),
+                    child: pw.Text(
+                        bidiSafe(
+                            pharmacyName.isEmpty ? 'صيدليتي' : pharmacyName),
+                        style: pw.TextStyle(
+                            font: bold, fontSize: 18, color: PdfColors.white)),
+                  ),
                   pw.Text('تغيّرات أسعار الكاتلوغ العام',
                       style: pw.TextStyle(
                           font: regular,
@@ -86,8 +96,8 @@ Future<Uint8List> buildCatalogPriceChangesPdf(
         ),
         pw.SizedBox(height: 16),
         pw.Text(
-          '$periodLabel · $moved تغيّر سعر'
-          '${added > 0 ? ' · $added صنف جديد' : ''}',
+          bidiSafe('$periodLabel · $moved تغيّر سعر'
+              '${added > 0 ? ' · $added صنف جديد' : ''}'),
           style: pw.TextStyle(font: bold, fontSize: 14),
         ),
         pw.SizedBox(height: 10),
@@ -164,10 +174,11 @@ Future<Uint8List> buildCatalogPriceChangesPdf(
 /// يبني الملف ويفتح نافذة الحفظ/المشاركة.
 Future<void> shareCatalogPriceChangesPdf(
   List<CatalogPriceChange> changes, {
+  required String pharmacyName,
   required String periodLabel,
 }) async {
-  final bytes =
-      await buildCatalogPriceChangesPdf(changes, periodLabel: periodLabel);
+  final bytes = await buildCatalogPriceChangesPdf(changes,
+      pharmacyName: pharmacyName, periodLabel: periodLabel);
   final stamp = DateFormat('yyyy-MM-dd').format(DateTime.now());
   await Printing.sharePdf(
       bytes: bytes, filename: 'saydaliati-price-changes-$stamp.pdf');

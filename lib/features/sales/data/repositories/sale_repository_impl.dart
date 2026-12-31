@@ -33,7 +33,7 @@ class SaleRepositoryImpl implements SaleRepository {
   static const _uuid = Uuid();
 
   @override
-  Future<Result<bool>> createSale(CreateSaleInput input) {
+  Future<Result<String>> createSale(CreateSaleInput input) {
     // نفس المعرّف يُستخدم لصفّ الطابور وللبيعة ذاتها (`clientRequestId`
     // بالحمولة) — الخادم يكتشف به إعادة إرسال نفس الطلب (مهلة شبكة وصلت
     // فعلاً، أو مزامنة تعطّلت بعد نجاحها) فيُعيد البيعة الموجودة بدل تكرارها.
@@ -44,15 +44,12 @@ class SaleRepositoryImpl implements SaleRepository {
       tenantId: tenantId,
       isOnline: isOnline,
     );
-    return gate.run<bool>(
+    return gate.run<String>(
       id: id,
       kind: kSaleOutboxKind,
       payload: payload,
-      online: () async {
-        await remote.create(payload);
-        return true;
-      },
-      optimistic: true,
+      online: () async => await remote.create(payload) ?? '',
+      optimistic: '',
       // Queued offline → decrement the cached on-hand quantities optimistically
       // so the POS reflects the sale until the real push re-pulls from server.
       onQueued: () async {

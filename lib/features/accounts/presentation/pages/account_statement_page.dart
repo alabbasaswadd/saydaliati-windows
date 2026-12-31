@@ -5,9 +5,14 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/accounts/domain/statement_words.dart';
+import 'package:saydaliati/features/accounts/presentation/utils/account_statement_excel.dart';
 import 'package:saydaliati/features/accounts/presentation/utils/account_statement_pdf.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_side_sheet.dart';
@@ -30,6 +35,7 @@ class AccountStatementPage extends ConsumerStatefulWidget {
 class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
   final _scaffoldKey = GlobalKey<ScaffoldState>();
   ReportPeriod? _period;
+  late final _words = StatementWords.of(widget.account);
 
   static const _fDate = 'date';
   static const _fDesc = 'desc';
@@ -42,6 +48,12 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(planAccessProvider).denies(PlanKeys.accountStatement)) {
+      return Scaffold(
+        appBar: AppBar(title: Text('كشف حساب — ${widget.account.name}')),
+        body: const PlanNoticeView(featureKey: PlanKeys.accountStatement),
+      );
+    }
     final theme = Theme.of(context);
     final async = ref.watch(accountStatementProvider(
       widget.account.id,
@@ -60,16 +72,32 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
             onPressed: () async {
               final s = async.value;
               if (s == null) return;
+              if (!planAllows(context, PlanKeys.export)) return;
               try {
                 await shareAccountStatementPdf(
                   s,
-                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                  pharmacyName: await ref.read(reportPharmacyNameProvider)(),
                   from: _period?.start,
                   to: _period?.end,
+                  words: _words,
                 );
               } catch (e) {
                 if (context.mounted) showFailureSnackbar(context, e);
               }
+            },
+          ),
+          ExcelExportButton(
+            onExport: () async {
+              final s = async.value;
+              return s == null
+                  ? null
+                  : exportAccountStatementExcel(
+                      s,
+                      words: _words,
+                      pharmacyName: await ref.read(reportPharmacyNameProvider)(),
+                      from: _period?.start,
+                      to: _period?.end,
+                    );
             },
           ),
           IconButton(
@@ -124,11 +152,23 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
       ),
       child: Row(
         children: [
-          _balanceChip(theme, 'الرصيد الافتتاحي', statement.openingBalance,
+          _balanceChip(theme, 'الرصيد قبل الفترة', statement.openingBalance,
               statement.baseCurrencyCode),
           const SizedBox(width: AppSpacing.lg),
           _balanceChip(theme, 'الرصيد الختامي', statement.closingBalance,
               statement.baseCurrencyCode),
+          const SizedBox(width: AppSpacing.lg),
+          Flexible(
+            child: Text(
+              statement.closingBalance == 0
+                  ? _words.meaningOf(0)
+                  : '${_words.meaningOf(statement.closingBalance)}: '
+                      '${Formatters.number(statement.closingBalance.abs())}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
           const Spacer(),
           // وحدة القياس تُقال صريحةً: كل أرقام الكشف بالعملة الأساسية، وعملة
           // الحساب الخاصة (إن كان صندوق عملة) شيء آخر يُعرض في عمودَيه.
@@ -209,13 +249,13 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
         // رغم أن كلا المبلغين معروضان بالأساسية.
         appGridTextColumn('العملة', _fCurrency,
             width: 90, textAlign: TrinaColumnTextAlign.center),
-        appGridNumberColumn(amountTitle('مدين'), _fDebit, width: 130,
+        appGridNumberColumn(amountTitle(_words.debitTitle), _fDebit, width: 170,
             renderer: (ctx) {
           final v = ctx.cell.value;
           final n = v is num ? v.toDouble() : 0.0;
           return _amountCell(n == 0 ? '' : Formatters.number(n));
         }),
-        appGridNumberColumn(amountTitle('دائن'), _fCredit, width: 130,
+        appGridNumberColumn(amountTitle(_words.creditTitle), _fCredit, width: 170,
             renderer: (ctx) {
           final v = ctx.cell.value;
           final n = v is num ? v.toDouble() : 0.0;
@@ -231,13 +271,13 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
         }),
         // صناديق العملات وحدها تحمل مبالغ بعملتها، مجمَّدة لحظة الترحيل.
         if (own != null) ...[
-          appGridNumberColumn('مدين ($own)', _fOrigDebit, width: 130,
+          appGridNumberColumn('${_words.debit} ($own)', _fOrigDebit, width: 130,
               renderer: (ctx) {
             final v = ctx.cell.value;
             final n = v is num ? v.toDouble() : 0.0;
             return _amountCell(n == 0 ? '' : Formatters.number(n));
           }),
-          appGridNumberColumn('دائن ($own)', _fOrigCredit, width: 130,
+          appGridNumberColumn('${_words.credit} ($own)', _fOrigCredit, width: 130,
               renderer: (ctx) {
             final v = ctx.cell.value;
             final n = v is num ? v.toDouble() : 0.0;

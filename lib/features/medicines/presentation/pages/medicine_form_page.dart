@@ -6,6 +6,7 @@ import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_barcode_lookup.dart';
 import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
+import 'package:saydaliati/features/catalog/presentation/ensure_catalog_rate.dart';
 import 'package:saydaliati/features/categories/category_providers.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
 import 'package:saydaliati/features/medicine_units/domain/entities/unit.dart';
@@ -16,6 +17,7 @@ import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/onboarding/onboarding_coach.dart';
 import 'package:saydaliati/features/onboarding/onboarding_controller.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
@@ -137,7 +139,7 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
   /// في وضع التعديل: سعرُ دواءٍ قائمٍ قرارُ الصيدلية لا الكاتلوغ.
   ///
   /// والسعرُ يُحوَّل إلى العملة الأساسية: الكاتلوغ قد يُسعّر بالدولار
-  /// والدفاترُ بعملةٍ واحدة (نفس [catalogSalePriceInBase] في بقية المسارات).
+  /// والدفاترُ بعملةٍ واحدة (نفس [catalogSalePriceNow] في بقية المسارات).
   Future<void> _seedFromCatalog(String code) async {
     final needle = code.trim();
     if (widget.isEdit || needle.isEmpty || needle == _lastLookedUpBarcode) {
@@ -147,7 +149,9 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
     final item = await catalogItemByBarcode(ref, needle);
     if (!mounted || item == null) return;
 
-    final price = catalogSalePriceInBase(ref, item);
+    await ensureCatalogRate(context, ref, [item]);
+    if (!mounted) return;
+    final price = catalogSalePriceNow(ref, item);
     if (price <= 0) return;
 
     // الوحدة الأساسية هي صاحبةُ السعر — بقيّةُ الوحدات تُشتقّ منها بمعامل
@@ -333,6 +337,9 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
 
   @override
   Widget build(BuildContext context) {
+    // الخادمُ يتجاهل ما يُكتب هنا حين لا تشمله الباقة، فلا يُقبل أصلاً.
+    final netDenied =
+        ref.watch(planAccessProvider).denies(PlanKeys.netPrices);
     final categories = ref.watch(categoriesProvider).value ?? const [];
     final manufacturers = ref.watch(manufacturersProvider).value ?? const [];
     final units = ref.watch(unitsProvider).value ?? const [];
@@ -434,12 +441,15 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
                         // للدواء تأتي من النشرة، ولا يملأ أيٌّ منهما سطراً.
                         AppNumberField(
                           controller: _netPrice,
+                          enabled: !netDenied,
                           label: AppStrings.netPriceLabel,
                           suffixIcon: Padding(
                             padding: const EdgeInsets.only(left: AppSpacing.xs),
                             child: TextButton(
-                              onPressed: () => setState(
-                                  () => _netPriceInUsd = !_netPriceInUsd),
+                              onPressed: netDenied
+                                  ? null
+                                  : () => setState(
+                                      () => _netPriceInUsd = !_netPriceInUsd),
                               child: Text(_netPriceInUsd ? r'$' : 'ل.س'),
                             ),
                           ),

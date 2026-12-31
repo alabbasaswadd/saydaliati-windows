@@ -23,10 +23,17 @@ class SupplierRepositoryImpl implements SupplierRepository {
   }
 
   @override
-  Future<Result<void>> create(
+  Future<Result<Supplier>> create(
           {required String name, String contactPerson = '', String email = ''}) =>
-      _guard(() => _remote.create(
-          {'name': name, 'contactPerson': contactPerson, 'email': email}));
+      _guard(() async {
+        final body = {
+          'name': name,
+          'contactPerson': contactPerson,
+          'email': email,
+        };
+        final id = await _remote.create(body);
+        return SupplierDto.fromJson({'id': id, ...body}).toEntity();
+      });
 
   @override
   Future<Result<void>> update({
@@ -41,10 +48,9 @@ class SupplierRepositoryImpl implements SupplierRepository {
   @override
   Future<Result<void>> delete(String id) => _guard(() => _remote.delete(id));
 
-  Future<Result<void>> _guard(Future<void> Function() action) async {
+  Future<Result<T>> _guard<T>(Future<T> Function() action) async {
     try {
-      await action();
-      return const Result.success(null);
+      return Result.success(await action());
     } catch (error) {
       return Result.failure(mapExceptionToFailure(error));
     }

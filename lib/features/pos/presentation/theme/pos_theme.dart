@@ -16,14 +16,14 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 abstract final class PosBrand {
   const PosBrand._();
 
-  /// اللون الأساسي — أخضر الصيدلية.
-  static const Color primary = Color(0xFF119B70);
+  /// اللون الأساسي — زيتيُّ التطبيق نفسه.
+  static const Color primary = Color(0xFF096844);
 
   /// نسخةٌ أغمق للنصّ على الأسطح الفاتحة جداً (تباينٌ كافٍ على [primarySoft]).
-  static const Color primaryDeep = Color(0xFF0C7554);
+  static const Color primaryDeep = Color(0xFF064D32);
 
   /// أخضرُ مخفَّف — خلفيّةُ الكرت المختار والشريحة تحت الفأرة.
-  static const Color primarySoft = Color(0xFFE8F4F0);
+  static const Color primarySoft = Color(0xFFE7F2ED);
 
   /// الخلفية العامّة — رماديّ فاتح جداً تحت الكروت البيضاء.
   static const Color background = Color(0xFFF5F7F8);
@@ -495,7 +495,7 @@ abstract final class PosCategory {
 
   /// لونٌ لكل شكل صيدلاني — ثابتٌ لا مشتقٌّ من تجزئة، فيتعلّمه الكاشير.
   static Color colorOf(DosageForm form) => switch (form) {
-    DosageForm.tablet => const Color(0xFF119B70), // أخضر العلامة
+    DosageForm.tablet => const Color(0xFF096844), // أخضر العلامة
     DosageForm.capsule => const Color(0xFF0E7490), // أزرق مخضرّ
     DosageForm.syrup => const Color(0xFFC2410C), // برتقالي محروق
     DosageForm.injection => const Color(0xFF2563EB), // أزرق طبّي

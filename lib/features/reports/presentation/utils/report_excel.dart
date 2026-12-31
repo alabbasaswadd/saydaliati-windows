@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/xlsx_export.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -21,6 +24,7 @@ class _ExcelExportButtonState extends State<ExcelExportButton> {
   bool _busy = false;
 
   Future<void> _run() async {
+    if (!planAllows(context, PlanKeys.export)) return;
     setState(() => _busy = true);
     try {
       final path = await widget.onExport();
@@ -51,7 +55,8 @@ class _ExcelExportButtonState extends State<ExcelExportButton> {
 }
 
 /// المخزون: صفٌّ لكل دواء × دفعة صلاحية (كما في الموبايل)، مع الكلفة والقيمة.
-Future<String?> exportInventoryExcel(InventoryReport? r) async {
+Future<String?> exportInventoryExcel(InventoryReport? r,
+    {required String pharmacyName}) async {
   if (r == null || r.items.isEmpty) return null;
   final rows = <List<Object?>>[];
   for (final it in r.items) {
@@ -84,6 +89,7 @@ Future<String?> exportInventoryExcel(InventoryReport? r) async {
   return saveAndOpenXlsx(
     baseName: 'inventory',
     sheetName: 'المخزون',
+    heading: [pharmacyName, 'تقرير المخزون — ${AppDate.ymd(DateTime.now())}'],
     headers: const [
       'الدواء',
       'تاريخ الصلاحية',
@@ -99,11 +105,13 @@ Future<String?> exportInventoryExcel(InventoryReport? r) async {
 }
 
 /// الجرد: صفٌّ لكل دواء بكمّيته وكلفته وقيمته بسعر الكلفة وبسعر المبيع.
-Future<String?> exportStocktakeExcel(Stocktake? s) async {
+Future<String?> exportStocktakeExcel(Stocktake? s,
+    {required String pharmacyName}) async {
   if (s == null || s.items.isEmpty) return null;
   return saveAndOpenXlsx(
     baseName: 'stocktake',
     sheetName: 'الجرد',
+    heading: [pharmacyName, 'الجرد — ${AppDate.ymd(DateTime.now())}'],
     headers: const [
       'الدواء',
       'الكمية الموجودة',

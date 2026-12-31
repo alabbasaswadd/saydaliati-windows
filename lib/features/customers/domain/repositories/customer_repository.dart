@@ -4,7 +4,8 @@ import 'package:saydaliati/features/customers/domain/entities/customer.dart';
 /// Manage customers (online-only).
 abstract interface class CustomerRepository {
   Future<Result<List<Customer>>> getCustomers();
-  Future<Result<void>> create({
+  /// يعيد العميلَ المُنشأ بمعرّفه، فيُختار فوراً حيث أُضيف.
+  Future<Result<Customer>> create({
     required String firstName,
     String lastName,
     String phone,

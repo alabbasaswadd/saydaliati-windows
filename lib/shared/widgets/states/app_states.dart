@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/errors/failure.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 
 /// **مؤشّر التحميل الوحيد في البرنامج**: شعار صيدليتي يتنفّس وتحته «جارٍ
@@ -108,7 +109,7 @@ class _LoadingStateState extends State<LoadingState>
   }
 }
 
-/// شعار صيدليتي (صورة التطبيق) بحجمٍ مربّع، مع بديلٍ أيقونيّ لو تعذّر
+/// شعار صيدليتي مفرَّغَ الخلفية (`app_icon` نفسُه بلا أرضيّته البيضاء)، مع بديلٍ أيقونيّ لو تعذّر
 /// تحميل الصورة.
 class AppLogo extends StatelessWidget {
   const AppLogo({this.size = 84, super.key});
@@ -117,19 +118,15 @@ class AppLogo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(size * 0.22),
-      child: Image.asset(
-        'assets/icon/app_icon.png',
-        width: size,
-        height: size,
-        fit: BoxFit.cover,
-        filterQuality: FilterQuality.medium,
-        errorBuilder: (_, _, _) => Icon(
-          Icons.local_pharmacy_rounded,
-          size: size * 0.6,
-          color: Theme.of(context).colorScheme.primary,
-        ),
+    return Image.asset(
+      'assets/icon/app_logo.png',
+      width: size,
+      height: size,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (_, _, _) => Icon(
+        Icons.local_pharmacy_rounded,
+        size: size * 0.6,
+        color: Theme.of(context).colorScheme.primary,
       ),
     );
   }
@@ -237,6 +234,11 @@ class ErrorState extends StatelessWidget {
   static Widget fromError(Object error, {VoidCallback? onRetry}) {
     if (error is NetworkFailure || error is TimeoutFailure) {
       return OfflineState(onRetry: onRetry);
+    }
+    // حدٌّ في الباقة لا عطل: «إعادة المحاولة» لا تفيد، والمخرجُ في الباقات.
+    if (planRefusalOf(error) case final refusal?) {
+      return PlanNoticeView(
+          featureKey: refusedFeatureOf(error), message: refusal);
     }
     final message =
         error is Failure ? error.displayMessage : AppStrings.errorDefault;

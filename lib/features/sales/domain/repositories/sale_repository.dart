@@ -7,7 +7,9 @@ abstract interface class SaleRepository {
   /// Creates a sale. Works offline-first: online it POSTs immediately; if the
   /// network drops (or the device is offline) it queues the sale for later sync
   /// and reports success optimistically.
-  Future<Result<bool>> createSale(CreateSaleInput input);
+  ///
+  /// يعيد معرّفَ الفاتورة، أو نصّاً فارغاً لما ينتظر المزامنة (لا رقمَ له بعد).
+  Future<Result<String>> createSale(CreateSaleInput input);
 
   Future<Result<List<Sale>>> getSales({
     int? limit,

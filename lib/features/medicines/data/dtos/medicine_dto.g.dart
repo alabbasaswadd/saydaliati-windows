@@ -31,6 +31,7 @@ MedicineDto _$MedicineDtoFromJson(Map<String, dynamic> json) => MedicineDto(
   currency: json['currency'] as String?,
   netPrice: json['netPrice'] as num?,
   isNetPriceInUsd: json['isNetPriceInUsd'] as bool?,
+  netPriceLocked: json['netPriceLocked'] as bool?,
   dosage: json['dosage'] as String?,
 );
 

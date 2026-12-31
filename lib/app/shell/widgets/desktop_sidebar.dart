@@ -337,7 +337,8 @@ const _mainSections = <_NavSection>[
       index: 14,
       label: 'كشف حساب',
       stockOnly: true,
-      requiredPermission: PermissionCodes.reportsView,
+      // الخادمُ يطلب صلاحية المحاسبة لقراءة الكشف.
+      requiredPermission: PermissionCodes.accountingView,
       icon: Icons.account_balance_wallet_outlined,
       selectedIcon: Icons.account_balance_wallet,
       route: AppRoutes.accountReport,
@@ -430,6 +431,14 @@ const _mainSections = <_NavSection>[
       selectedIcon: Icons.admin_panel_settings,
       route: AppRoutes.roles,
       requiredPermission: PermissionCodes.rolesView,
+    ),
+    _NavItem(
+      index: 35,
+      label: 'سجل الأحداث',
+      icon: Icons.history_outlined,
+      selectedIcon: Icons.history,
+      route: AppRoutes.eventLog,
+      requiredPermission: PermissionCodes.usersView,
     ),
   ]),
 ];

@@ -1,3 +1,5 @@
+import 'package:saydaliati/features/subscription/plan_access.dart';
+
 /// نصوصُ شاشة «باقتي».
 abstract final class SubscriptionStrings {
   const SubscriptionStrings._();
@@ -29,6 +31,78 @@ abstract final class SubscriptionStrings {
   static const String unavailableTitle = 'الباقات غير متاحة الآن';
   static const String unavailable =
       'لم تصل هذه الميزة إلى الخادم بعد. جرّب لاحقاً.';
+
+  static const String notInPlan = 'هذه الميزة غير متاحة في باقتك الحالية.';
+  static const String seePlans = 'عرض الباقات';
+  static const String later = 'لاحقاً';
+  static const String recheck = 'تحقّق من الاشتراك';
+  static const String stillLocked = 'باقتك الحالية لا تشمل نسخة ويندوز بعد.';
+
+  /// [serverName]: اسمُ ميزةٍ أُضيفت بعد نشر هذه النسخة، كما يرسله الخادم.
+  static String featureTitle(String? key, [String? serverName]) => switch (key) {
+        PlanKeys.export => 'تصدير التقارير',
+        PlanKeys.accounts => 'إضافة مستخدم',
+        PlanKeys.salesAlerts => 'إشعار مبيعات المستخدمين',
+        PlanKeys.advisorChat => 'المستشار الذكي',
+        PlanKeys.analyzers => 'محلّل المخزون',
+        PlanKeys.accounting => 'محلّل المحاسبة',
+        PlanKeys.windows => 'نسخة ويندوز',
+        PlanKeys.netPrices => 'أسعار النت',
+        PlanKeys.accountStatement => 'كشف حساب',
+        _ => serverName ?? 'غير متاح في باقتك',
+      };
+
+  static String featureMessage(String? key) => switch (key) {
+        PlanKeys.export =>
+          'تصدير التقارير وكشوف الحساب إلى PDF و Excel غير متاح في باقتك الحالية.',
+        PlanKeys.salesAlerts =>
+          'وصول إشعار عند كل بيعة أو مصروف يسجّله مستخدموك غير متاح في باقتك الحالية.',
+        PlanKeys.advisorChat =>
+          'يجيبك عن مبيعاتك ومخزونك وأرباحك من أرقام صيدليتك. غير متاح في باقتك الحالية.',
+        PlanKeys.analyzers =>
+          'توقّع النفاد وتحليل الصلاحية ودقّة التوقعات غير متاحة في باقتك الحالية.',
+        PlanKeys.accounting =>
+          'تحليل الأرباح والهوامش وفحص الفواتير غير متاح في باقتك الحالية.',
+        PlanKeys.windows =>
+          'العمل من برنامج الحاسوب غير متاح في باقتك الحالية. بياناتك محفوظة، ويمكنك المتابعة من تطبيق الهاتف.',
+        PlanKeys.netPrices =>
+          'سعر النت وهامش الربح عليه، واقتراحه سعراً للشراء في فواتيرك، غير متاحة في باقتك الحالية.',
+        PlanKeys.accountStatement =>
+          'اختيار الصندوق أو أي حساب، ومعرفة ما دخل إليه وما خرج منه وكم صار رصيده، غير متاح في باقتك الحالية.',
+        _ => notInPlan,
+      };
+
+  static const String welcomeIntro =
+      'خذ دقيقة لتعرف ما الذي صار متاحاً لك، ميزةً ميزة.';
+  static const String welcomeAlsoTitle = 'ومعك أيضاً';
+  static const String welcomeSoonTitle = 'قادم إلى باقتك قريباً';
+  static const String welcomeWhere =
+      'تجد كل هذا في أي وقت داخل «$title».';
+  static const String welcomeStart = 'اعرض المزايا';
+  static const String welcomeNext = 'التالي';
+  static const String welcomeBack = 'السابق';
+  static const String welcomeSkip = 'تخطّي';
+  static const String welcomeDone = 'ابدأ الاستخدام';
+  static String welcomeTitle(String plan) => 'باقة $plan صارت فعّالة';
+  static String welcomeFeatures(String plan) => 'مزايا باقة $plan';
+
+  static String unlockedBy(String plan) => 'تجدها في باقة $plan';
+  static String availableIn(String plan) => 'متاح في باقة $plan';
+
+  static const String netSuggested = 'سعر النت، مقترح لك ويمكنك تعديله';
+  static const String netUse = 'استخدمه';
+  static const String netUpsellBody =
+      'يُكتب هنا وحده بدل أن تبحث عنه. اضغط لترى الباقة.';
+  static String netIs(String amount) => 'سعر النت $amount';
+  static String netForThisMedicine(String? plan) => plan == null
+      ? 'سعر النت لهذا الدواء متاح في باقة أعلى'
+      : 'سعر النت لهذا الدواء متاح في باقة $plan';
+  static String netForInvoice(String? plan) => plan == null
+      ? 'سعر النت لأصناف في هذه الفاتورة متاح في باقة أعلى'
+      : 'سعر النت لأصناف في هذه الفاتورة متاح في باقة $plan';
+  static String accountsFull(int limit) => limit <= 1
+      ? 'باقتك الحالية بحساب واحد. رقِّ اشتراكك لإضافة مستخدمين.'
+      : 'بلغت حدّ الحسابات في باقتك ($limit). رقِّ اشتراكك لإضافة المزيد، أو عطّل حساباً لا يُستعمل.';
 
   static String everythingIn(String plan) => 'كل ما في $plan، وأيضاً:';
   static String request(String plan) => 'اطلب باقة $plan';

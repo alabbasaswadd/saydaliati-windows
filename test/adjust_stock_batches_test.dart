@@ -71,7 +71,7 @@ void main() {
   Future<void> confirm(WidgetTester tester) async {
     await tester.tap(find.text('تسوية'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('إصدار الفواتير'));
+    await tester.tap(find.text('تسجيل التسوية'));
     await tester.pumpAndSettle();
   }
 
@@ -203,7 +203,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('لا شيء تغيّر'), findsNothing);
     expect(find.textContaining('حذف الدفعة'), findsOneWidget);
-    await tester.tap(find.text('إصدار الفواتير'));
+    await tester.tap(find.text('تسجيل التسوية'));
     await tester.pumpAndSettle();
 
     expect(sent, hasLength(1));

@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/core/money/money_precision.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
@@ -10,7 +14,10 @@ import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/accounts/presentation/widgets/account_picker_field.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/net_price_hint.dart';
 import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
+import 'package:saydaliati/features/catalog/presentation/ensure_catalog_rate.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/net_price_hint_bar.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -35,6 +42,8 @@ import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/save_shortcut.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/shortcut_hints_bar.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/features/suppliers/domain/entities/supplier.dart';
 import 'package:saydaliati/features/suppliers/presentation/widgets/supplier_picker_field.dart';
 import 'package:saydaliati/features/suppliers/supplier_providers.dart';
@@ -65,10 +74,16 @@ String _plainNum(num v) =>
 
 class _PurLine {
   _PurLine({required this.medicine, required this.unitId, double unitPrice = 0}) {
-    price.text = unitPrice == 0 ? '' : _plainNum(unitPrice);
-    suggested = unitPrice == 0 ? null : unitPrice;
+    suggest(unitPrice);
     qty.text = '1';
   }
+
+  void suggest(double unitPrice) {
+    price.text = unitPrice == 0 ? '' : _plainNum(unitPrice);
+    suggested = unitPrice == 0 ? null : unitPrice;
+  }
+
+  NetPriceHint netHint = NetPriceHint.none;
 
   /// هل ما زالت القيمة هي المقترَحة (لم يلمسها المستخدم)؟
   bool get holdsSuggestion {
@@ -187,9 +202,36 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     return _plainNum(convertFromBase(unit.salePrice, base, selected));
   }
 
-  /// التكلفة المقترَحة لوحدة بعملة الفاتورة = سعر مبيعها × النسبة.
-  double _suggestedCost(MedicineUnit unit, Currency? base, Currency? selected) =>
-      convertFromBase(unit.salePrice * _costPercent / 100, base, selected);
+  /// التكلفة المقترَحة لوحدة بعملة الفاتورة: سعرُ النت إن عُرف، وإلا سعر
+  /// مبيعها × النسبة. ومَن لا تشمل باقتُه سعرَ النت يكتب سعرَه بنفسه: صفرٌ
+  /// هنا خانةٌ فارغة.
+  double _suggestedCost(MedicineUnit unit, NetPriceHint hint, Currency? base,
+          Currency? selected) =>
+      _netPriceOf(unit, hint, base, selected) ??
+      (_netDenied
+          ? 0
+          : convertFromBase(unit.salePrice * _costPercent / 100, base, selected));
+
+  bool get _netDenied =>
+      ref.read(planAccessProvider).denies(PlanKeys.netPrices);
+
+  /// سعرُ النت لوحدةٍ بعملة الفاتورة، أو `null` حين لا يُعرف.
+  double? _netPriceOf(MedicineUnit? unit, NetPriceHint hint, Currency? base,
+      Currency? selected) {
+    final net = hint.forUnit(unit);
+    return net == null
+        ? null
+        : MoneyPrecision.round(
+            convertFromBase(net, base, selected), selected?.code);
+  }
+
+  MedicineUnit? _unitOf(_PurLine line) =>
+      line.medicine.units.where((u) => u.unitId == line.unitId).firstOrNull;
+
+  Currency? _selectedCurrency(Currency? base) =>
+      (ref.read(currenciesProvider).value ?? const <Currency>[])
+          .where((c) => c.id == _effectiveCurrencyId(base))
+          .firstOrNull;
 
   /// تبديل عملة الفاتورة: يُحوِّل أسعار الأسطر المكتوبة بسعر الصرف.
   ///
@@ -241,9 +283,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             line.medicine.units.where((u) => u.unitId == line.unitId).firstOrNull;
 
         if (line.holdsSuggestion && unit != null) {
-          final cost = _suggestedCost(unit, base, to);
-          line.price.text = cost == 0 ? '' : _plainNum(cost);
-          line.suggested = cost;
+          line.suggest(_suggestedCost(unit, line.netHint, base, to));
           continue;
         }
 
@@ -282,9 +322,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             .where((u) => u.unitId == line.unitId)
             .firstOrNull;
         if (unit == null) continue;
-        final cost = _suggestedCost(unit, base, selected);
-        line.suggested = cost;
-        line.price.text = cost == 0 ? '' : _plainNum(cost);
+        line.suggest(_suggestedCost(unit, line.netHint, base, selected));
       }
     });
   }
@@ -471,7 +509,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   /// والدمج **مشروط بتطابق الوحدة**: الباركود للمادة لا للوحدة، فزيادةُ
   /// سطرٍ بالعلبة من مسحٍ يقصد حبّة تُفسد الكمية والكلفة. فإن لم يوجد سطر
   /// بالوحدة الافتراضية أُنشئ سطر جديد.
-  void _add(Medicine m, {bool fromScanner = false}) {
+  Future<void> _add(Medicine m, {bool fromScanner = false}) async {
     // ── كل سطر مادةٌ لحالها ──────────────────────────────────────────
     // لا دمج بحال: نفس المادة تُضاف سطراً ثانياً مستقلاً.
     //
@@ -483,6 +521,10 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       AppSnackbar.error(context, AppStrings.noPricedUnitForProduct);
       return;
     }
+    // قبل السطر لا بعده: تغيّرُ السعر يعيد بناء الشبكة، فيقطع الكتابةَ في
+    // خليّة الكمية التي تُفتَح للتوّ.
+    final hint = await netPriceHintOfMedicine(ref, m);
+    if (!mounted) return;
     // اختيار الوحدة الافتراضية تلقائياً (وإلا الأولى) — ويمكن تغييرها من القائمة.
     final unit =
         m.units.firstWhere((u) => u.isDefault, orElse: () => m.units.first);
@@ -490,10 +532,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
     final selected =
         currencies.where((c) => c.id == _effectiveCurrencyId(base)).firstOrNull;
-    // التكلفة المقترَحة = نسبة [_costPercent] من سعر مبيع هذه الوحدة، محوَّلةً
-    // لعملة الفاتورة. مجرّد اقتراح — التنويه أعلى الفاتورة يشرحه، والمستخدم
-    // يغيّر النسبة أو يكتب القيمة مباشرة في خلية السعر.
-    final cost = _suggestedCost(unit, base, selected);
+    // مجرّد اقتراح: المستخدم يغيّر النسبة أو يكتب القيمة في خلية السعر.
+    final cost = _suggestedCost(unit, hint, base, selected);
     if (fromScanner) {
       _PurLine? match;
       for (var i = _lines.length - 1; i >= 0; i--) {
@@ -512,7 +552,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
       }
     }
 
-    final line = _PurLine(medicine: m, unitId: unit.unitId, unitPrice: cost);
+    final line = _PurLine(medicine: m, unitId: unit.unitId, unitPrice: cost)
+      ..netHint = hint;
     // سعرُ العموم الحالي للوحدة، بعملة الفاتورة كالكلفة تماماً — فالعمودان
     // متجاوران ولا يصحّ أن يُقرأ أحدهما بالدولار والآخر بالليرة.
     line.salePrice.text = _salePriceText(unit, base, selected);
@@ -562,6 +603,18 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         (_supplierId == null || _supplierId!.isEmpty)) {
       AppSnackbar.error(context, AppStrings.creditPurchaseNeedsSupplier);
       return;
+    }
+    // نسيانُ الخانة الفارغة يُسجّل البضاعةَ بكلفة صفر فيصير كلُّ بيعٍ منها
+    // ربحاً كاملاً. والصفرُ المكتوب مقبول.
+    if (_netDenied) {
+      final blank = _lines
+          .where((l) => !l.isBonusOnly && l.price.text.trim().isEmpty)
+          .firstOrNull;
+      if (blank != null) {
+        AppSnackbar.error(context,
+            AppStrings.purchasePriceMissing(blank.medicine.displayName));
+        return;
+      }
     }
     // أقلامٌ لم تُحمَّل: يُستأذَن عليها بالاسم قبل أن يمحوها الحفظ. ولا يُمنَع
     // الحفظُ منعاً باتّاً — دواءٌ حُذف من الكاتلوغ فعلاً كان سيُجمّد فاتورتَه
@@ -646,6 +699,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         ref.invalidate(purchasesListProvider);
         ref.invalidate(openingBalancesListProvider);
         ref.invalidate(dashboardProvider);
+        ref.invalidate(stockListProvider);
+        refreshLedgerViews(ref);
         // Mirror any scanned barcodes into the offline cache (safety net for the
         // offline-fallback case); the catalog invalidate below re-pulls the
         // authoritative server copy which already carries them.
@@ -727,6 +782,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     final catalog = ref.watch(medicineCatalogProvider).value ?? const [];
     final currencies = ref.watch(currenciesProvider).value ?? const <Currency>[];
     final base = ref.watch(baseCurrencyProvider);
+    final netDenied = ref.watch(planAccessProvider).denies(PlanKeys.netPrices);
     final warehouseAsync = ref.watch(defaultWarehouseIdProvider);
     final warehouseId = warehouseAsync.value;
     final selectedCurrency = currencies
@@ -746,7 +802,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
         ref: ref,
         catalog: catalog,
         code: code,
-        onFound: (m) => _add(m, fromScanner: true),
+        onFound: (m) => unawaited(_add(m, fromScanner: true)),
         // علبةٌ ليست في «أدويتي»: تُبحث في الكاتلوغ وتصير سطراً هنا مباشرةً.
         onCatalogItem: (item, scanned) async {
           await _addFromCatalog(item, scannedCode: scanned, fromScanner: true);
@@ -887,7 +943,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
                       // نسبةُ الكلفة شريحةٌ في الصفّ لا شريطٌ فوقه: كانت
                       // تحجز سطراً كاملاً بعرض الشاشة لجملةٍ تُقرأ مرّةً
                       // ويُعمَل بها دائماً — ونصُّها الآن في تلميحها.
-                      (
+                      if (!netDenied)
+                        (
                         flex: 2,
                         child: _CostPercentField(
                           percent: _costPercent,
@@ -925,6 +982,12 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
           ),
           const ShortcutHintsBar(),
           const Divider(height: 1),
+          if (_lines.any((l) => l.netHint.locked && !l.isBonusOnly))
+            const Padding(
+              padding: EdgeInsets.fromLTRB(
+                  AppSpacing.lg, AppSpacing.md, AppSpacing.lg, 0),
+              child: NetPriceUpsell(),
+            ),
           // الجدول دائم الظهور: آخر صف فيه هو "صف جديد" تُختار المادة من خليته.
           Expanded(
             child: Padding(
@@ -961,15 +1024,15 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     }
     if (picked == null || !mounted) return;
     if (line == null) {
-      _add(picked);
+      await _add(picked);
       return;
     }
     // استبدال مادة صف موجود: دائماً سطر جديد في نفس الموضع، بلا دمج.
-    final index = _lines.indexOf(line);
-    if (index < 0) return;
+    if (!_lines.contains(line)) return;
     final before = _lines.length;
-    _add(picked);
-    if (_lines.length > before) {
+    await _add(picked);
+    final index = _lines.indexOf(line);
+    if (mounted && index >= 0 && _lines.length > before) {
       setState(() {
         final fresh = _lines.removeLast();
         _lines[index] = fresh;
@@ -1002,7 +1065,7 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
   }) async {
     final created = await _medicineFromCatalog(item, scannedCode: scannedCode);
     if (created == null || !mounted) return false;
-    _add(created, fromScanner: fromScanner);
+    await _add(created, fromScanner: fromScanner);
     return true;
   }
 
@@ -1015,6 +1078,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     if (_catalogBusy) return null;
     setState(() => _catalogBusy = true);
     try {
+      await ensureCatalogRate(context, ref, [item]);
+      if (!mounted) return null;
       final created = await createMedicineFromCatalog(
         ref: ref,
         item: item,
@@ -1197,11 +1262,10 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
     if (!mounted) return null;
 
     return result.fold(
-      (_) {
+      (created) {
         ref.invalidate(suppliersProvider);
         AppSnackbar.success(context, AppStrings.createdSuccess);
-        // المستودعُ لا يُعيد الكيانَ المُنشأ، فيُلتقط من القائمة بعد إبطالها.
-        return null;
+        return created.id.isEmpty ? null : created;
       },
       (failure) {
         showFailureSnackbar(context, failure);
@@ -1340,7 +1404,16 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             if (l == null) return const SizedBox.shrink();
             return PopupMenuButton<String>(
               tooltip: AppStrings.unitLabel,
-              onSelected: (v) => setState(() => l.unitId = v),
+              onSelected: (v) => setState(() {
+                final untouched = l.holdsSuggestion && !l.isBonusOnly;
+                l.unitId = v;
+                final unit = _unitOf(l);
+                if (untouched && !l.netHint.isEmpty && unit != null) {
+                  final base = ref.read(baseCurrencyProvider);
+                  l.suggest(_suggestedCost(
+                      unit, l.netHint, base, _selectedCurrency(base)));
+                }
+              }),
               itemBuilder: (_) => [
                 for (final u in l.medicine.units)
                   PopupMenuItem(value: u.unitId, child: Text(u.unitName)),
@@ -1366,6 +1439,47 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
           textAlign: TrinaColumnTextAlign.center,
           enableEditingMode: true,
           checkReadOnly: (row, cell) => isNewRow(row),
+          renderer: (ctx) {
+            final l = lineOf(ctx.row);
+            final v = ctx.cell.value;
+            final amount =
+                v is num ? v.toDouble() : double.tryParse(v?.toString() ?? '');
+            final value = Directionality(
+              textDirection: TextDirection.ltr,
+              child: Text(
+                amount == null ? '' : Formatters.number(amount),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            );
+            if (l == null || l.isBonusOnly || l.netHint.isEmpty) return value;
+            final base = ref.read(baseCurrencyProvider);
+            final net = _netPriceOf(
+                _unitOf(l), l.netHint, base, _selectedCurrency(base));
+            return Row(
+              children: [
+                Expanded(
+                  child: amount == null
+                      ? Text(
+                          AppStrings.purchasePriceHint,
+                          textAlign: TextAlign.center,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                              color: theme.hintColor, fontSize: 12),
+                        )
+                      : value,
+                ),
+                NetPriceMark(
+                  hint: l.netHint,
+                  applied: net != null && amount == net,
+                  amountLabel: net == null ? null : Formatters.number(net),
+                  onApply: () => setState(() => l.suggest(net!)),
+                ),
+              ],
+            );
+          },
         ),
         // سعرُ العموم — سعرُ بيع وحدةِ السطر، قابلٌ للتعديل من هنا.
         //
@@ -1575,13 +1689,8 @@ class _PurchaseCreatePageState extends ConsumerState<PurchaseCreatePage> {
             if (hasBonus)
               _fReceived: TrinaCell(
                   value: (double.tryParse(l.qty.text.trim()) ?? 0) + l.bonusQty),
-            // أول المدة: اليوم ظاهرٌ دائماً حتى لآخر الشهر (يوم/شهر/سنة).
             _fExpiry: TrinaCell(
-                value: l.expiry == null
-                    ? ''
-                    : widget.isOpeningBalance
-                        ? ExpiryMonth.formatFull(l.expiry!)
-                        : ExpiryMonth.format(l.expiry!)),
+                value: l.expiry == null ? '' : ExpiryMonth.format(l.expiry!)),
             if (needsBarcode)
               _fBarcode: TrinaCell(
                   value: l.medicine.barcode.isNotEmpty

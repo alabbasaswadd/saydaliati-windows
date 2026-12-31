@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/purchases/domain/entities/purchase_return.dart';
@@ -174,6 +175,7 @@ class _PurchaseReturnPageState extends ConsumerState<PurchaseReturnPage> {
         ref
           ..invalidate(stockListProvider)
           ..invalidate(dashboardProvider);
+        refreshLedgerViews(ref);
         AppSnackbar.success(context, 'تم تسجيل مرتجع المشتريات بنجاح');
         Navigator.of(context).pop(true);
       },

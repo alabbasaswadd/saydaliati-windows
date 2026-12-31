@@ -63,6 +63,8 @@ class VoucherRepositoryImpl implements VoucherRepository {
       originType: j['originType'] as String?,
       originId: j['originId'] as String?,
       originNumber: (j['originNumber'] as num?)?.toInt(),
+      currencyId: j['currencyId'] as String?,
+      exchangeRate: (j['exchangeRate'] as num?)?.toDouble(),
     );
   }
 

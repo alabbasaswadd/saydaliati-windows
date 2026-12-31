@@ -12,6 +12,7 @@ import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
+import 'package:saydaliati/features/currencies/presentation/widgets/exchange_rate_dialog.dart';
 import 'package:saydaliati/features/customers/customer_providers.dart';
 import 'package:saydaliati/features/customers/domain/entities/customer.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
@@ -23,7 +24,10 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_panel.d
 import 'package:saydaliati/features/pos/presentation/widgets/pos_toolbar.dart';
 import 'package:saydaliati/features/sales/domain/entities/create_sale_input.dart';
 import 'package:saydaliati/features/sales/domain/entities/medicine_batch.dart';
+import 'package:saydaliati/features/sales/presentation/providers/sale_invoice_printer.dart';
+import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
@@ -155,6 +159,18 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     _discountCtrl.text = _invoiceDiscount > 0
         ? Formatters.editable(_invoiceDiscount)
         : '';
+  }
+
+  /// عملةٌ بلا سعر صرف لا تُختار قبل تحديده: تحويلُها يعيد المبلغ كما هو،
+  /// فيُباع ما سعرُه مئةُ ليرة بمئة دولار.
+  Future<void> _selectCurrency(Currency picked) async {
+    final c = await ensureCurrencyRated(context, ref, picked);
+    if (c == null || !mounted) return;
+    final from = _selectedCurrency(_base, _currencies);
+    setState(() {
+      _currencyId = c.id;
+      _repriceLines(_base, from, c);
+    });
   }
 
   // ── الأسطر ───────────────────────────────────────────────────────────────
@@ -444,7 +460,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     return ok && mounted;
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool print = false}) async {
     // حارسُ النقر المزدوج يُرفَع قبل أول await لا بعده: جلبُ المستودع
     // وحارسُ المخزون جولتا شبكةٍ يبقى الزرُّ خلالهما مفعَّلاً، ونقرتان
     // بفاصل جزءٍ من الثانية كانتا تدخلان هنا مرتين بمفتاحَي
@@ -491,7 +507,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
       if (!await _passesStockGuard()) return;
       if (!mounted) return;
 
-      await _submitInvoice(base, warehouseId);
+      await _submitInvoice(base, warehouseId, print: print);
     } finally {
       if (mounted) setState(() => _submitting = false);
     }
@@ -511,7 +527,63 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     return bankAccountFor(accounts, currencyId)?.id;
   }
 
-  Future<void> _submitInvoice(Currency base, String warehouseId) async {
+  /// الفاتورةُ كما يراها الكاشير على الشاشة: بأسطرها وعملتها ومبالغها.
+  SaleInvoiceDoc _printable(
+    String currencyCode,
+    PaymentMethod method,
+    DateTime date,
+  ) {
+    final customer = (ref.read(customersProvider).value ?? const <Customer>[])
+        .where((c) => c.id == _customerId)
+        .firstOrNull;
+    return SaleInvoiceDoc(
+      invoiceNumber: 0,
+      date: date,
+      customerName: customer?.fullName ?? '',
+      paymentLabel: method.label,
+      currencyCode: currencyCode,
+      discount: _invoiceDiscount,
+      total: _net,
+      lines: mergeFreeLines([
+        for (final l in _lines)
+          (
+            name: l.medicine.displayName,
+            unit: l.unit.unitName,
+            quantity: l.quantity,
+            price: l.unitPrice,
+            discount: l.discount,
+            total: l.total,
+          ),
+      ]),
+    );
+  }
+
+  /// يطبع بعد الحفظ دون أن يحبس الشاشة: الزبونُ التالي لا ينتظر الطابعة.
+  /// الحفظُ تمّ، ففشلُ الطباعة رسالةٌ لا تراجُع — وتُعاد من سجلّ المبيعات.
+  Future<void> _print(SaleInvoiceDoc doc, String saleId) async {
+    try {
+      final sales = ref.read(saleRepositoryProvider);
+      final printer = ref.read(saleInvoicePrinterProvider);
+      final pharmacyName = await ref.read(reportPharmacyNameProvider)();
+      final saved =
+          saleId.isEmpty ? null : (await sales.getSale(saleId)).valueOrNull;
+      await printer(
+        saved == null ? doc : doc.numbered(saved.invoiceNumber),
+        pharmacyName: pharmacyName,
+      );
+    } catch (_) {
+      if (mounted) {
+        AppSnackbar.error(context,
+            'حُفظت الفاتورة وتعذّرت طباعتها — تُطبع من سجلّ المبيعات');
+      }
+    }
+  }
+
+  Future<void> _submitInvoice(
+    Currency base,
+    String warehouseId, {
+    required bool print,
+  }) async {
     final selected = _selectedCurrency(base, _currencies);
     final payMethod = _payMethod;
     final paymentAccountId =
@@ -561,7 +633,14 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
     final result = await ref.read(saleRepositoryProvider).createSale(input);
     if (!mounted) return;
 
-    result.fold((_) {
+    result.fold((saleId) {
+      if (print) {
+        // تُلتقط قبل أن تُفرَّغ اللوحة.
+        unawaited(_print(
+          _printable(selected?.code ?? base.code, payMethod, input.saleDate),
+          saleId,
+        ));
+      }
       _clearInvoice();
       setState(() {
         _customerId = null;
@@ -595,11 +674,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
           customers: customers,
           selectedCurrencyId: selected?.id,
           selectedCustomerId: _customerId,
-          onCurrencySelected: (c) => setState(() {
-            final from = selected;
-            _currencyId = c.id;
-            _repriceLines(base, from, c);
-          }),
+          onCurrencySelected: _selectCurrency,
           onCustomerSelected: (c) => setState(() => _customerId = c.id),
           onCustomerCleared: () => setState(() => _customerId = null),
           onClearInvoice: _lines.isEmpty ? null : _clearInvoice,
@@ -621,6 +696,7 @@ class PosInvoicePaneState extends ConsumerState<PosInvoicePane> {
             paymentMethod: _payMethod,
             onPaymentMethodChanged: (m) => setState(() => _payMethod = m),
             onSave: _save,
+            onSaveAndPrint: () => _save(print: true),
           ),
         ),
       ],

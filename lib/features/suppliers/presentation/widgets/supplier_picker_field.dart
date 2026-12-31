@@ -7,7 +7,7 @@ import 'package:saydaliati/shared/widgets/states/app_states.dart';
 /// حقل اختيار مورّد بالبحث: يعرض المورّد المختار، وبالنقر يفتح بوب أب بحث —
 /// كتابة الاسم تُصفّي القائمة فوراً. نفس أسلوب [AccountPickerField]، يُستخدَم
 /// بواجهة فاتورة المشتريات.
-class SupplierPickerField extends StatelessWidget {
+class SupplierPickerField extends StatefulWidget {
   const SupplierPickerField({
     required this.suppliers,
     required this.selectedId,
@@ -38,28 +38,40 @@ class SupplierPickerField extends StatelessWidget {
   final Future<Supplier?> Function(String name)? onCreate;
 
   @override
+  State<SupplierPickerField> createState() => _SupplierPickerFieldState();
+}
+
+class _SupplierPickerFieldState extends State<SupplierPickerField> {
+  /// آخرُ ما اختير هنا: المضافُ للتوّ يُعرض باسمه قبل أن تُحدَّث القائمة.
+  Supplier? _picked;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selected = suppliers.where((s) => s.id == selectedId).firstOrNull;
+    final selected =
+        widget.suppliers.where((s) => s.id == widget.selectedId).firstOrNull ??
+            (_picked?.id == widget.selectedId ? _picked : null);
 
     return InkWell(
       borderRadius: AppRadius.brMd,
       onTap: () async {
         final picked = await showSupplierPicker(
           context,
-          suppliers,
-          onCreate: onCreate,
+          widget.suppliers,
+          onCreate: widget.onCreate,
         );
-        if (picked != null) onSelected(picked);
+        if (picked == null || !mounted) return;
+        _picked = picked;
+        widget.onSelected(picked);
       },
       child: InputDecorator(
         decoration: InputDecoration(
-          labelText: label,
+          labelText: widget.label,
           prefixIcon: const Icon(Icons.local_shipping_outlined),
-          suffixIcon: allowClear && selected != null
+          suffixIcon: widget.allowClear && selected != null
               ? IconButton(
                   icon: const Icon(Icons.close, size: 18),
-                  onPressed: onCleared,
+                  onPressed: widget.onCleared,
                 )
               : const Padding(
                   padding: EdgeInsets.only(right: AppSpacing.sm),
@@ -67,7 +79,7 @@ class SupplierPickerField extends StatelessWidget {
                 ),
         ),
         child: Text(
-          selected != null ? selected.name : (hint ?? 'اختر مورّداً'),
+          selected != null ? selected.name : (widget.hint ?? 'اختر مورّداً'),
           overflow: TextOverflow.ellipsis,
           style: selected == null
               ? theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)

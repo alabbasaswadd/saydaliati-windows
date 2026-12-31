@@ -6,14 +6,15 @@ import 'package:intl/intl.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale.dart';
 import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
 import 'package:saydaliati/shared/utils/pdf_rtl_table.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
-const PdfColor _brandDark = PdfColor.fromInt(0xFF0B7A50);
+const PdfColor _brand = PdfColor.fromInt(0xFF096844);
+const PdfColor _brandDark = PdfColor.fromInt(0xFF064D32);
 const PdfColor _brandSoft = PdfColor.fromInt(0xFFE8F5EE);
 const PdfColor _stripe = PdfColor.fromInt(0xFFF7F9F8);
 const PdfColor _hairline = PdfColor.fromInt(0xFFDDE5E1);
@@ -62,6 +63,7 @@ class SaleInvoiceDoc {
     required this.lines,
   });
 
+  /// صفرٌ لفاتورةٍ لم تصل الخادم بعد: الرقمُ يُعطى هناك.
   final int invoiceNumber;
   final DateTime date;
   final String customerName;
@@ -72,7 +74,21 @@ class SaleInvoiceDoc {
   final double discount;
   final double total;
   final List<SaleInvoiceLine> lines;
+
+  SaleInvoiceDoc numbered(int number) => SaleInvoiceDoc(
+        invoiceNumber: number,
+        date: date,
+        customerName: customerName,
+        paymentLabel: paymentLabel,
+        currencyCode: currencyCode,
+        discount: discount,
+        total: total,
+        lines: lines,
+      );
 }
+
+String _numberLabel(int invoiceNumber) =>
+    invoiceNumber > 0 ? '#$invoiceNumber' : 'الرقم بعد المزامنة';
 
 /// يُخرج البونص من أسطر البيع.
 ///
@@ -137,16 +153,21 @@ SaleInvoiceDoc saleInvoiceDoc(
       ]),
     );
 
-/// فاتورة المبيعات كـ PDF (A4، من اليمين إلى اليسار) بهوية صيدليتي.
+/// فاتورة المبيعات كـ PDF (من اليمين إلى اليسار) بهوية صيدليتي: A4، أو إيصالٌ
+/// بعمودٍ واحد حين تكون [format] لفّةً ضيّقة (٥٨/٨٠ مم).
 Future<Uint8List> buildSaleInvoicePdf(
   SaleInvoiceDoc inv, {
   required String pharmacyName,
+  PdfPageFormat format = PdfPageFormat.a4,
 }) async {
   // خطوطٌ ثابتة من أصول التطبيق: الفاتورة تُطبع بلا إنترنت.
   final regular =
       pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf'));
   final bold =
       pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Bold.ttf'));
+  if (format.width < _receiptMaxWidth) {
+    return _buildReceipt(inv, pharmacyName, format, regular, bold);
+  }
   pw.MemoryImage? logo;
   try {
     final bytes = await rootBundle.load('assets/icon/app_icon.png');
@@ -187,7 +208,7 @@ Future<Uint8List> buildSaleInvoicePdf(
   doc.addPage(
     pw.MultiPage(
       textDirection: pw.TextDirection.rtl,
-      pageFormat: PdfPageFormat.a4,
+      pageFormat: format,
       margin: const pw.EdgeInsets.all(32),
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
       footer: (ctx) => _footer(ctx),
@@ -245,6 +266,121 @@ Future<Uint8List> buildSaleInvoicePdf(
   return doc.save();
 }
 
+/// أعرضُ ما يُعدّ لفّةَ إيصالات؛ فوقه صفحةٌ تتّسع لجدول A4 (وA5 كذلك).
+const double _receiptMaxWidth = 120 * PdfPageFormat.mm;
+
+/// إيصالُ الطابعة الحرارية: أسودُ على أبيض بلا تعبئاتٍ ولا شعار — الرأسُ
+/// الحراريّ لا يطبع لوناً، والمساحاتُ المملوءة تخرج رمادياً منقّطاً.
+Future<Uint8List> _buildReceipt(
+  SaleInvoiceDoc inv,
+  String pharmacyName,
+  PdfPageFormat format,
+  pw.Font regular,
+  pw.Font bold,
+) async {
+  final nf = NumberFormat('#,##0.##', 'en');
+  String money(double v) => '${nf.format(v)} ${inv.currencyCode}'.trim();
+  pw.Widget pair(String label, String value, {bool strong = false}) => pw.Padding(
+        padding: const pw.EdgeInsets.symmetric(vertical: 1),
+        child: pw.Row(
+          crossAxisAlignment: pw.CrossAxisAlignment.start,
+          children: [
+            pw.Text(label,
+                style: pw.TextStyle(
+                    font: strong ? bold : null, fontSize: strong ? 11 : 8)),
+            pw.SizedBox(width: 6),
+            pw.Expanded(
+              child: pw.Text(bidiSafe(value),
+                  textAlign: pw.TextAlign.left,
+                  style: pw.TextStyle(font: bold, fontSize: strong ? 11 : 8)),
+            ),
+          ],
+        ),
+      );
+  final rule = pw.Divider(height: 8, thickness: 0.6);
+  final doc = pw.Document(title: 'فاتورة مبيعات ${inv.invoiceNumber}')
+    ..addPage(
+      pw.MultiPage(
+        textDirection: pw.TextDirection.rtl,
+        pageFormat: format.copyWith(
+          marginLeft: 4 * PdfPageFormat.mm,
+          marginRight: 4 * PdfPageFormat.mm,
+          marginTop: 3 * PdfPageFormat.mm,
+          marginBottom: 3 * PdfPageFormat.mm,
+        ),
+        theme: pw.ThemeData.withFont(base: regular, bold: bold),
+        crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+        build: (_) => [
+          pw.Center(
+            child: pw.Text(
+              bidiSafe(pharmacyName.trim().isEmpty ? 'صيدليتي' : pharmacyName),
+              textAlign: pw.TextAlign.center,
+              style: pw.TextStyle(font: bold, fontSize: 13),
+            ),
+          ),
+          rule,
+          pair('فاتورة مبيعات', _numberLabel(inv.invoiceNumber)),
+          pair('التاريخ', AppDate.ymdHm(inv.date)),
+          pair(
+            'العميل',
+            inv.customerName.trim().isEmpty ? 'زبون عام' : inv.customerName,
+          ),
+          pair('طريقة الدفع', inv.paymentLabel),
+          rule,
+          for (final l in inv.lines) ...[
+            pw.Text(bidiSafe(l.name),
+                style: pw.TextStyle(font: bold, fontSize: 8.5)),
+            pair(
+              [
+                if (l.quantity > 0) '${nf.format(l.quantity)} × ${nf.format(l.price)}',
+                if (l.bonus > 0) bidiSafe('بونص ${nf.format(l.bonus)}'),
+                if (l.discount > 0) bidiSafe('حسم ${nf.format(l.discount)}'),
+              ].join('  '),
+              nf.format(l.total),
+            ),
+          ],
+          rule,
+          if (inv.discount > 0) ...[
+            pair('المجموع', money(inv.lines.fold(0, (s, l) => s + l.total))),
+            pair('حسم الفاتورة', money(inv.discount)),
+          ],
+          pair('الإجمالي', money(inv.total), strong: true),
+          pw.SizedBox(height: 6),
+          pw.Center(
+            child: pw.Text('شكرا لزيارتكم',
+                style: const pw.TextStyle(fontSize: 8)),
+          ),
+        ],
+      ),
+    );
+  return doc.save();
+}
+
+/// يطبع الفاتورة على طابعة ويندوز الافتراضية بلا نافذة، وبورقها المضبوط في
+/// تعريفها. ولا طابعةَ افتراضيةً جاهزة ⇒ نافذةُ النظام ليختار الكاشير.
+Future<void> printSaleInvoiceDoc(
+  SaleInvoiceDoc inv, {
+  required String pharmacyName,
+}) async {
+  final printer = (await Printing.listPrinters())
+      .where((p) => p.isDefault && p.isAvailable)
+      .firstOrNull;
+  Future<Uint8List> layout(PdfPageFormat format) =>
+      buildSaleInvoicePdf(inv, pharmacyName: pharmacyName, format: format);
+  final name = 'invoice-${inv.invoiceNumber}';
+  if (printer == null) {
+    await Printing.layoutPdf(
+        onLayout: layout, name: name, usePrinterSettings: true);
+  } else {
+    await Printing.directPrintPdf(
+      printer: printer,
+      onLayout: layout,
+      name: name,
+      usePrinterSettings: true,
+    );
+  }
+}
+
 pw.Widget _header(
   pw.MemoryImage? logo,
   pw.Font bold,
@@ -285,8 +421,10 @@ pw.Widget _header(
             pw.Text('فاتورة مبيعات',
                 style: pw.TextStyle(
                     font: bold, fontSize: 15, color: PdfColors.white)),
-            pw.Text('#$invoiceNumber',
-                textDirection: pw.TextDirection.ltr,
+            pw.Text(_numberLabel(invoiceNumber),
+                textDirection: invoiceNumber > 0
+                    ? pw.TextDirection.ltr
+                    : pw.TextDirection.rtl,
                 style:
                     const pw.TextStyle(fontSize: 12, color: PdfColors.white)),
           ],

@@ -69,4 +69,14 @@ void main() {
     expect(y('فواتير التسوية'), greaterThan(y('الفواتير والمرتجعات')));
     expect(y('فواتير التسوية'), lessThan(y('الأدوية وتوابعها')));
   });
+
+  testWidgets('سجل الأحداث لمن يرى المستخدمين فقط', (tester) async {
+    await _pump(tester, {PermissionCodes.posUse});
+    expect(find.text('سجل الأحداث'), findsNothing);
+  });
+
+  testWidgets('صاحب صلاحية المستخدمين يرى سجل الأحداث', (tester) async {
+    await _pump(tester, {PermissionCodes.usersView});
+    expect(find.text('سجل الأحداث'), findsOneWidget);
+  });
 }

@@ -96,6 +96,24 @@ abstract final class AppStrings {
   static const String medicineName = 'الدواء';
   static const String warehouseColumn = 'المستودع';
   static const String expiryColumn = 'الصلاحية';
+  static const String eventLog = 'سجل الأحداث';
+  static const String allUsers = 'كل المستخدمين';
+  static const String eventUser = 'المستخدم';
+  static const String eventLogEmpty = 'لا توجد أحداث بعد';
+  static const String eventLogNoMatch = 'لا توجد أحداث تطابق الفلتر';
+  static const String eventNoDetails = 'لا توجد تفاصيل محفوظة لهذا الحدث.';
+  static const String eventBefore = 'قبل';
+  static const String eventAfter = 'بعد';
+  static String eventMoreChanges(int count) =>
+      'وتغييرات أخرى غير معروضة: $count';
+  static const String eventTime = 'الوقت';
+  static const String eventAction = 'العملية';
+  static const String eventDescription = 'الحدث';
+  static const String eventSearchHint =
+      'ابحث في هذه الصفحة — وانقر الحدث مرتين لعرض تفاصيله';
+  static const String eventNewer = 'الأحدث';
+  static const String eventOlder = 'الأقدم';
+  static String eventPage(int page) => 'صفحة $page';
   static const String daysLeftColumn = 'المتبقّي';
   static const String unitColumn = 'الوحدة';
   static const String priceColumn = 'السعر';
@@ -472,6 +490,8 @@ abstract final class AppStrings {
   static const String setAsBase = 'تعيين كأساسية';
   static const String baseBadge = 'أساسية';
   static const String editRate = 'تعديل سعر الصرف';
+  static const String setRate = 'حدّد سعر الصرف';
+  static const String rateUnset = 'سعر الصرف غير محدّد';
   static const String baseCurrencyLabel = 'العملة الأساس';
   static const String exchangeRateHint =
       'كم تساوي وحدة من هذه العملة بعملة الأساس';
@@ -555,6 +575,9 @@ abstract final class AppStrings {
   static const String purchaseDetails = 'تفاصيل فاتورة الشراء';
   // نفس نص تحقّق الخادم حرفياً (CreatePurchaseHandler.ValidatePurchase) —
   // تُظهَر فوراً بلا انتظار جولة شبكة لسطرٍ لا كمية مدفوعة له ولا بونص.
+  static const String purchasePriceHint = 'اكتب السعر';
+  static String purchasePriceMissing(String name) =>
+      'اكتب سعر شراء «$name» أولاً';
   static const String purchaseLineNeedsQtyOrBonus =
       'السطر بلا كمية ولا بونص — أدخل كميةً مدفوعة أو بونصاً';
   // شارة على بطاقة الفاتورة وعمود في تفاصيلها — تُظهر أيّ فاتورة فيها بونص
@@ -738,4 +761,19 @@ abstract final class AppStrings {
   static const String dashNoPayables = 'لا توجد ديون مستحقة للموردين';
   static const String dashCashBoxTitle = 'رصيد الصندوق حسب العملة';
   static const String dashNoCashBox = 'لا رصيد بعد';
+
+  // ── الإبلاغ عن دواء ناقص أو بيان خاطئ ─────────────────────────────────────
+  static const String reportMissing = 'أبلغ عن دواء ناقص';
+  static const String reportMissingSubtitle =
+      'أخبرنا بالدواء الذي لم تجده لنضيفه إلى الكتالوج';
+  static const String reportIssue = 'أبلغ عن خطأ في هذا الدواء';
+  static const String reportWhatIsWrong = 'ما الخطأ؟';
+  static const String reportCorrectValue = 'القيمة الصحيحة (اختياري)';
+  static const String reportCorrectValueHint = 'مثال: السعر الصحيح 12000';
+  static const String reportName = 'اسم الدواء';
+  static const String reportBarcode = 'الباركود (إن وُجد)';
+  static const String reportNote = 'ملاحظة (اختياري)';
+  static const String reportMissingNoteHint = 'الشركة، التركيب، السعر…';
+  static const String reportSend = 'إرسال البلاغ';
+  static const String reportSent = 'وصلنا بلاغك، شكراً لك. سنراجعه ونصحّح البيانات';
 }

@@ -8,11 +8,12 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/accounts/domain/statement_words.dart';
 import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
 import 'package:saydaliati/shared/utils/pdf_rtl_table.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
+const PdfColor _brand = PdfColor.fromInt(0xFF096844);
 const PdfColor _debitBg = PdfColor.fromInt(0xFFE8F5EE); // أخضر فاتح للمدين
 const PdfColor _creditBg = PdfColor.fromInt(0xFFFDEAEA); // أحمر فاتح للدائن
 
@@ -24,6 +25,7 @@ Future<Uint8List> buildAccountStatementPdf(
   required String pharmacyName,
   DateTime? from,
   DateTime? to,
+  StatementWords? words,
 }) async {
   // خطٌّ ثابت من أصول التطبيق: يعمل بلا إنترنت، والخطّ المتغيّر يكسر مكتبة
   // pdf في الجداول الكبيرة.
@@ -57,9 +59,9 @@ Future<Uint8List> buildAccountStatementPdf(
                   style: pw.TextStyle(font: bold, color: _brand))),
       build: (context) => [
         _header(logo, bold, regular, pharmacyName, s,
-            _periodText(from, to)),
+            statementPeriodText(from, to)),
         pw.SizedBox(height: 14),
-        _balanceBar('الرصيد الافتتاحي', '${nf.format(s.openingBalance)} $unit',
+        _balanceBar('الرصيد قبل الفترة', '${nf.format(s.openingBalance)} $unit',
             bold, regular),
         pw.SizedBox(height: 8),
         // جدول يدويّ بدل TableHelper: لتلوين كل صفّ حسب مدين/دائن بأمان (دون
@@ -81,7 +83,13 @@ Future<Uint8List> buildAccountStatementPdf(
               repeat: true,
               decoration: const pw.BoxDecoration(color: _brand),
               children: rtlRow([
-                for (final h in ['التاريخ', 'البيان', 'مدين', 'دائن', 'الرصيد'])
+                for (final h in [
+                  'التاريخ',
+                  'البيان',
+                  words?.debitTitle ?? 'مدين',
+                  words?.creditTitle ?? 'دائن',
+                  'الرصيد',
+                ])
                   _cell(h, bold, color: PdfColors.white, center: true),
               ]),
             ),
@@ -106,6 +114,15 @@ Future<Uint8List> buildAccountStatementPdf(
         _balanceBar('الرصيد الختامي', '${nf.format(s.closingBalance)} $unit',
             bold, regular,
             emphasize: true),
+        if (words != null) ...[
+          pw.SizedBox(height: 6),
+          pw.Text(
+              bidiSafe(s.closingBalance == 0
+                  ? words.meaningOf(0)
+                  : '${words.meaningOf(s.closingBalance)}: '
+                      '${nf.format(s.closingBalance.abs())} $unit'),
+              style: pw.TextStyle(font: bold, fontSize: 11, color: _brand)),
+        ],
         pw.SizedBox(height: 18),
         pw.Divider(color: PdfColors.grey300),
         pw.Center(
@@ -148,13 +165,14 @@ pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('صيدليتي',
-                    style: pw.TextStyle(
-                        font: bold, fontSize: 20, color: PdfColors.white)),
-                if (pharmacyName.isNotEmpty)
-                  pw.Text(bidiSafe(pharmacyName),
+                // اسمُ الصيدلية هو العنوان؛ واسمُ التطبيق في التذييل.
+                pw.ConstrainedBox(
+                  constraints: const pw.BoxConstraints(maxWidth: 260),
+                  child: pw.Text(
+                      bidiSafe(pharmacyName.isEmpty ? 'صيدليتي' : pharmacyName),
                       style: pw.TextStyle(
-                          font: regular, fontSize: 11, color: PdfColors.white)),
+                          font: bold, fontSize: 18, color: PdfColors.white)),
+                ),
               ],
             ),
           ],
@@ -218,7 +236,7 @@ pw.Widget _cell(String text, pw.Font font,
 }
 
 /// «من … إلى …»؛ [to] حدٌّ حصريّ فيُعرَض اليوم الذي قبله.
-String? _periodText(DateTime? from, DateTime? to) {
+String? statementPeriodText(DateTime? from, DateTime? to) {
   if (from == null || to == null) return null;
   final last = to.subtract(const Duration(days: 1));
   return 'من ${AppDate.ymd(from)} إلى ${AppDate.ymd(last)}';
@@ -232,12 +250,14 @@ Future<void> shareAccountStatementPdf(
   required String pharmacyName,
   DateTime? from,
   DateTime? to,
+  StatementWords? words,
 }) async {
   final bytes = await buildAccountStatementPdf(
     s,
     pharmacyName: pharmacyName,
     from: from,
     to: to,
+    words: words,
   );
   final dir =
       await getDownloadsDirectory() ?? await getApplicationDocumentsDirectory();

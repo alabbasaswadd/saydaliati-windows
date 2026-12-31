@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
+import 'package:saydaliati/core/permissions/permission_codes.dart';
+import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/widgets/edit_adjustment_dialog.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
@@ -12,6 +15,9 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_view_mod
 import 'package:saydaliati/features/reports/stock_adjustments_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
+import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
@@ -46,12 +52,46 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
   static const _fValue = 'value';
   static const _fExpiry = 'expiry';
   static const _fNote = 'note';
+  static const _fActions = 'actions';
 
   static const _kindIn = 'إدخال';
   static const _kindOut = 'إخراج';
 
   ({String startIso, String endIso}) get _key =>
       (startIso: _period.startUtcIso, endIso: _period.endUtcIso);
+
+  bool _editable(StockAdjustmentRow a) =>
+      a.canEdit && ref.hasPermission(PermissionCodes.inventoryAdjust);
+
+  Future<void> _edit(StockAdjustmentRow a) async {
+    final saved = await showEditAdjustmentDialog(context, a);
+    if (!saved || !mounted) return;
+    refreshAfterStockAdjustment(ref);
+    AppSnackbar.success(context, 'عُدّلت التسوية والمخزون والسند');
+  }
+
+  Future<void> _delete(StockAdjustmentRow a) async {
+    final qty = Formatters.qty(a.quantity);
+    final ok = await showConfirmationDialog(
+      context,
+      title: 'حذف فاتورة تسوية',
+      message: '${a.medicineName}\n'
+          '${a.isIncrease ? 'ستُخصم من المخزون الكمية المُدخَلة ($qty)' : 'ستعود إلى المخزون الكمية المُخرَجة ($qty)'}'
+          '، ويُحذف السند المحاسبي معها.',
+      confirmLabel: AppStrings.delete,
+      icon: Icons.delete_outline,
+      destructive: true,
+    );
+    if (!ok || !mounted) return;
+    try {
+      await ref.read(stockAdjustmentActionsProvider).delete(a.id);
+      if (!mounted) return;
+      refreshAfterStockAdjustment(ref);
+      AppSnackbar.success(context, 'حُذفت التسوية وسندها وعاد المخزون كما كان');
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -189,6 +229,20 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
           strong: true,
         ),
       ],
+      actions: [
+        if (_editable(a)) ...[
+          ReportCardAction(
+            icon: Icons.edit_outlined,
+            tooltip: AppStrings.edit,
+            onPressed: () => _edit(a),
+          ),
+          ReportCardAction(
+            icon: Icons.delete_outline,
+            tooltip: AppStrings.delete,
+            onPressed: () => _delete(a),
+          ),
+        ],
+      ],
     );
   }
 
@@ -200,6 +254,7 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
     required Widget stats,
   }) {
     final semantic = context.semantic;
+    final byId = {for (final a in rows) a.id: a};
     return Padding(
       padding: const EdgeInsets.all(AppSpacing.md),
       child: Column(
@@ -209,9 +264,10 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
           const SizedBox(height: AppSpacing.md),
           Expanded(
             child: AppGrid(
-              key: ValueKey(Object.hash(_period.startUtcIso,
-                  _period.endUtcIso, rows.length)),
-              columns: _columns(semantic),
+              // القائمةُ نفسُها في المفتاح: تعديلُ كميةٍ لا يغيّر عددَ الأسطر.
+              key: ValueKey(Object.hash(
+                  _period.startUtcIso, _period.endUtcIso, rows.hashCode)),
+              columns: _columns(semantic, byId),
               rows: [for (final a in rows) _row(a)],
               onLoaded: (m) => _gridManager = m,
               // سطرُ الإخراج مُلوَّن خفيفاً كي يُمسَح الجدولُ بالعين:
@@ -229,7 +285,11 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
     );
   }
 
-  List<TrinaColumn> _columns(AppSemanticColors semantic) => [
+  List<TrinaColumn> _columns(
+    AppSemanticColors semantic,
+    Map<String, StockAdjustmentRow> byId,
+  ) =>
+      [
         appGridTextColumn(AppStrings.dateColumn, _fDate, width: 130),
         appGridTextColumn(AppStrings.medicineName, _fName, width: 240),
         appGridTextColumn('النوع', _fKind, width: 100,
@@ -247,6 +307,38 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
         appGridNumberColumn('القيمة', _fValue, width: 140),
         appGridTextColumn(AppStrings.expiryColumn, _fExpiry, width: 120),
         appGridTextColumn('ملاحظة', _fNote, width: 220),
+        TrinaColumn(
+          title: '',
+          field: _fActions,
+          type: TrinaColumnType.text(),
+          width: 100,
+          enableEditingMode: false,
+          enableContextMenu: false,
+          enableFilterMenuItem: false,
+          enableSorting: false,
+          renderer: (ctx) {
+            final a = byId[ctx.cell.value];
+            if (a == null || !_editable(a)) return const SizedBox.shrink();
+            return Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                IconButton(
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppStrings.edit,
+                  onPressed: () => _edit(a),
+                ),
+                IconButton(
+                  icon: Icon(Icons.delete_outline,
+                      size: 16, color: Theme.of(context).colorScheme.error),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppStrings.delete,
+                  onPressed: () => _delete(a),
+                ),
+              ],
+            );
+          },
+        ),
       ];
 
   TrinaRow<dynamic> _row(StockAdjustmentRow a) => TrinaRow(
@@ -260,6 +352,7 @@ class _AdjustmentsReportPageState extends ConsumerState<AdjustmentsReportPage> {
               value:
                   a.expiryDate == null ? '' : Formatters.expiry(a.expiryDate!)),
           _fNote: TrinaCell(value: a.note ?? ''),
+          _fActions: TrinaCell(value: a.id),
         },
       );
 

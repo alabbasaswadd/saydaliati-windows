@@ -97,8 +97,7 @@ class PlanCard extends StatelessWidget {
           if (plan.tagline.isNotEmpty) ...[
             AppSpacing.vSm,
             Text(plan.tagline,
-                style: text.bodySmall
-                    ?.copyWith(color: s.textSecondary, height: 1.6)),
+                style: text.bodyMedium?.copyWith(height: 1.7)),
           ],
           Padding(
             padding: const EdgeInsets.symmetric(vertical: AppSpacing.md),

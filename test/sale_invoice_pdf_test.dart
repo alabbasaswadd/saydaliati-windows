@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:pdf/pdf.dart';
 import 'package:saydaliati/features/sales/data/dtos/sale_dto.dart';
 import 'package:saydaliati/features/sales/data/mappers/sale_mapper.dart';
 import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
@@ -83,6 +84,35 @@ void main() {
       SaleDto.fromJson(const {'id': 's'}).toEntity().customerName,
       isEmpty,
     );
+  });
+
+  test('الطابعة الحرارية: إيصالٌ بعرض الورقة، ولفّةٌ قصيرة تُكمل صفحةً ثانية',
+      () async {
+    final doc = SaleInvoiceDoc(
+      invoiceNumber: 0,
+      date: DateTime(2026, 12, 29, 14, 35),
+      customerName: 'أحمد المحمد 2',
+      paymentLabel: 'نقدي',
+      currencyCode: 'SYP',
+      discount: 5000,
+      total: 245000.5,
+      lines: mergeFreeLines([
+        _line('بانادول إكسترا 500 ملغ شراب', qty: 10, price: 12500, discount: 500),
+        _line('Augmentin 1g', qty: 3, price: 40500),
+        _line('Augmentin 1g', qty: 1, price: 0),
+      ]),
+    );
+    for (final width in [58.0, 80.0]) {
+      final bytes = await buildSaleInvoicePdf(
+        doc.numbered(width == 80 ? 1024 : 0),
+        pharmacyName: 'صيدلية الشفاء',
+        format: PdfPageFormat(
+            width * PdfPageFormat.mm, 120 * PdfPageFormat.mm),
+      );
+      expect(bytes.length, greaterThan(3000));
+      final out = Platform.environment['INVOICE_PDF_OUT'];
+      if (out != null) File('$out/r${width.toInt()}.pdf').writeAsBytesSync(bytes);
+    }
   });
 
   for (final (name, count) in [('short', 5), ('long', 70)]) {

@@ -1,4 +1,5 @@
 import 'package:saydaliati/core/constants/currency_symbols.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 
 /// What the national bulletin did to a drug.
 enum CatalogPriceChangeKind {
@@ -91,8 +92,11 @@ class CatalogPriceChange {
   /// Same preference order as [CatalogItem.displayName], so a drug reads the
   /// same here as it does everywhere else in the app.
   String get displayName {
-    if (brandName.trim().isNotEmpty) return brandName.trim();
-    if (brandNameArabic.trim().isNotEmpty) return brandNameArabic.trim();
-    return sakoCode;
+    final names = [brandName.trim(), brandNameArabic.trim()]
+        .where((n) => n.isNotEmpty)
+        .toList();
+    return names.where(CatalogItem.startsArabic).firstOrNull ??
+        names.firstOrNull ??
+        sakoCode;
   }
 }

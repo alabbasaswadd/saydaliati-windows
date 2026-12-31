@@ -9,7 +9,7 @@ import 'package:saydaliati/features/medicines/presentation/providers/medicines_p
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/pos/presentation/theme/pos_theme.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_product_card.dart';
-import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/reports/stock_adjustments_providers.dart';
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortages/shortages.dart';
@@ -345,9 +345,7 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
     );
     if (!done || !mounted) return;
 
-    ref
-      ..invalidate(stockListProvider)
-      ..invalidate(inventoryReportProvider);
+    refreshAfterStockAdjustment(ref);
   }
 
   // ── العرض ────────────────────────────────────────────────────────────────

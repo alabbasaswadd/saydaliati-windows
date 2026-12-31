@@ -2,13 +2,17 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/data/catalog_sync_service.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_bulk_add_dialog.dart';
+import 'package:saydaliati/features/catalog/presentation/ensure_catalog_rate.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/catalog_net_price.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/report_medicine_dialog.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -246,9 +250,12 @@ class _SearchResults extends ConsumerWidget {
       error: (e, _) => ErrorState.fromError(e,
           onRetry: () => ref.invalidate(catalogSearchProvider(query))),
       data: (items) => items.isEmpty
-          ? const EmptyState(
+          ? EmptyState(
               icon: Icons.medication_outlined,
-              message: 'لا نتائج — جرّب اسماً أو باركود آخر')
+              message: 'لا نتائج — جرّب اسماً أو باركود آخر',
+              actionLabel: AppStrings.reportMissing,
+              onAction: () => showReportMissingMedicine(context, query),
+            )
           : CatalogGrid(items: items),
     );
   }
@@ -352,7 +359,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   static const _fPack = 'pack';
   static const _fBarcode = 'barcode';
   static const _fPublic = 'pricePublic';
-  static const _fPharmacist = 'pricePharmacist';
+  static const _fNet = 'netPrice';
   static const _fActions = 'actions';
 
   /// معرّفات أصناف قيد الإضافة السريعة الآن — تمنع نقرتين على نفس الصف وتُظهر
@@ -366,6 +373,8 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
     final rows = _manager?.checkedRows ?? const [];
     final items = [for (final r in rows) ?byId[r.cells[_fId]?.value]];
     if (items.isEmpty) return;
+    await ensureCatalogRate(context, ref, items);
+    if (!mounted) return;
     final saved = await showCatalogBulkAddDialog(context, items);
     if (!saved || !mounted) return;
     _manager?.toggleAllRowChecked(false);
@@ -380,38 +389,28 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   /// تسجيل فوري بلا نموذج ولا مخزون: كمية صفر عمداً — يضيف الدواء إلى
   /// «أدويتي» فقط، بلا دفعة مخزون وهمية (الاستلام الفعلي لاحقاً من «استلام
   /// مخزون» حين تصل كمية حقيقية). سعرا البيع/الشراء على الدواء نفسه رغم ذلك،
-  /// مبذوران من السعر العام وسعر الصيدلاني بالكاتلوغ (محوَّلين للعملة
+  /// مبذوران من السعر العام وسعر النت بالكاتلوغ (محوَّلين للعملة
   /// الأساسية) إن وُجدا وإلا صفر.
   Future<void> _quickAdd(CatalogItem item) async {
     if (_quickAdding.contains(item.id)) return;
     setState(() => _quickAdding.add(item.id));
 
     try {
-      final currencies = ref.read(currenciesProvider).value ?? const <Currency>[];
-      Currency? base;
-      for (final c in currencies) {
-        if (c.isBaseCurrency) {
-          base = c;
-          break;
-        }
-      }
-      base ??= currencies.isNotEmpty ? currencies.first : null;
-      Currency? itemCurrency;
-      for (final c in currencies) {
-        if (c.code == item.currency) {
-          itemCurrency = c;
-          break;
-        }
-      }
+      await ensureCatalogRate(context, ref, [item]);
+      if (!mounted) return;
+      final base = ref.read(baseCurrencyProvider);
+      final currencies =
+          ref.read(currenciesProvider).value ?? const <Currency>[];
+      final itemCurrency =
+          currencies.where((c) => c.code == item.currency).firstOrNull;
+      // بلا سعر صرفٍ يبقى السعر صفراً: دولارٌ ونصف ليس ليرةً ونصفاً.
       double convert(double v) {
         if (v <= 0) return 0;
-        if (itemCurrency != null &&
-            base != null &&
-            itemCurrency.id != base.id &&
-            itemCurrency.exchangeRate > 0) {
-          return convertToBase(v, base, itemCurrency);
+        if (item.currency.isEmpty || base == null || base.code == item.currency) {
+          return v;
         }
-        return v;
+        if (itemCurrency == null || itemCurrency.exchangeRate <= 0) return 0;
+        return convertToBase(v, base, itemCurrency);
       }
 
       // كمية صفر عمداً: الإضافة السريعة تُسجِّل الدواء بقائمة أدويتي بلا
@@ -421,7 +420,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
       final medId = await ref.read(catalogRemoteDataSourceProvider).addToStock(
             catalogId: item.id,
             quantity: 0,
-            purchasePrice: convert(item.pricePharmacist),
+            purchasePrice: convert(item.netPrice),
             salePrice: convert(item.pricePublic),
             expiryDate: DateTime.now().add(const Duration(days: 365 * 3)),
             barcode: item.barcode,
@@ -583,8 +582,13 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
           ),
         );
       }),
-      appGridNumberColumn('سعر الصيدلاني', _fPharmacist,
-          width: 110, hide: true),
+      appGridNumberColumn(AppStrings.netPriceLabel, _fNet, width: 120,
+          renderer: (ctx) {
+        final item = _byId[ctx.row.cells[_fId]?.value];
+        return item == null
+            ? const SizedBox.shrink()
+            : CatalogNetPrice(item: item);
+      }),
       TrinaColumn(
         title: '',
         field: _fActions,
@@ -659,7 +663,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
         _fPack: TrinaCell(value: it.note),
         _fBarcode: TrinaCell(value: it.barcode),
         _fPublic: TrinaCell(value: it.pricePublic),
-        _fPharmacist: TrinaCell(value: it.pricePharmacist),
+        _fNet: TrinaCell(value: it.netPrice),
       },
     );
   }

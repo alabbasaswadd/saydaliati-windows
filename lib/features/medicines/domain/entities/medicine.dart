@@ -34,6 +34,9 @@ abstract class Medicine with _$Medicine {
     /// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
     @Default(false) bool isNetPriceInUsd,
 
+    /// للدواء سعرُ نتٍ حجبه الخادمُ لأنّ الباقة لا تشمله.
+    @Default(false) bool netPriceLocked,
+
     /// الجرعة نصّاً حرّاً — ويحمل شكلَ الجرعة المخصّص عند اختيار «أخرى».
     @Default('') String dosage,
   }) = _Medicine;

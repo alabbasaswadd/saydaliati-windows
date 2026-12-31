@@ -65,7 +65,7 @@ class CatalogLocalDataSource {
     // 22.5 ألف حمولة تُفكّ على عازلٍ خلفي لا على خيط الواجهة (أ6) —
     // قياسُ المشروع: 331ms فكًّا على الخيط الرئيسي لحظةَ فتح التصفح.
     final rows = await _cache.getAllRawDecoded();
-    return rows.map(CatalogItemDto.fromJson).toList();
+    return rows.map(CatalogItemDto.fromJson).toList()..sort(CatalogItem.byRank);
   }
 
   Future<DateTime?> lastPulledAt() => _cache.lastPulledAt();
@@ -129,9 +129,9 @@ class CatalogLocalDataSource {
   Future<List<CatalogItem>> search(String term, {int limit = 100}) async {
     final t = term.trim();
     final rows = t.isEmpty
-        ? await _cache.page(limit: limit)
+        ? await _cache.page(limit: limit, first: AppDatabase.catalogRank)
         : await _cache.search(t, limit: limit);
-    return rows.map(CatalogItemDto.fromJson).toList();
+    return rows.map(CatalogItemDto.fromJson).toList()..sort(CatalogItem.byRank);
   }
 
   /// A page of the whole mirror (for lazy "browse all" scrolling) so the user
@@ -140,7 +140,11 @@ class CatalogLocalDataSource {
     required int limit,
     required int offset,
   }) async {
-    final rows = await _cache.page(limit: limit, offset: offset);
+    final rows = await _cache.page(
+      limit: limit,
+      offset: offset,
+      first: AppDatabase.catalogRank,
+    );
     return rows.map(CatalogItemDto.fromJson).toList();
   }
 
@@ -181,6 +185,36 @@ class CatalogLocalDataSource {
     int limit = 1000,
   }) async {
     final rows = await _cache.byParent(manufacturer, limit: limit);
-    return rows.map(CatalogItemDto.fromJson).toList();
+    return rows.map(CatalogItemDto.fromJson).toList()..sort(CatalogItem.byRank);
   }
+}
+
+extension CatalogMedicineMatch on CatalogLocalDataSource {
+  /// صنفُ الكاتلوغ الذي يقابل دواءً في مخزون الصيدلية، أو null.
+  ///
+  /// الباركود أوّلاً لأنه معرّف. والاسمُ احتياطٌ لما لا يطابقه باركود، بمطابقةٍ
+  /// تامّة ونتيجةٍ وحيدة: عبوتان بالاسم نفسه لهما سعران، واختيارُ إحداهما
+  /// تخمينٌ يعرض سعراً ليس لهذا الدواء.
+  Future<CatalogItem?> matchMedicine({
+    required List<String> barcodes,
+    required String name,
+    String? manufacturer,
+  }) async {
+    for (final code in barcodes) {
+      final hit = await byBarcode(code);
+      if (hit != null) return hit;
+    }
+    final key = _nameKey(name);
+    if (key.isEmpty) return null;
+    final company = _nameKey(manufacturer ?? '');
+    final hits = (await search(name, limit: 100))
+        .where((i) =>
+            _nameKey(i.brandName) == key || _nameKey(i.brandNameArabic) == key)
+        .where((i) => company.isEmpty || _nameKey(i.manufacturerName) == company)
+        .toList();
+    return hits.length == 1 ? hits.single : null;
+  }
+
+  static String _nameKey(String value) =>
+      value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 }

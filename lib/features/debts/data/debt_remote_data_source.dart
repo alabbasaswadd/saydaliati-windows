@@ -15,11 +15,14 @@ class DebtRemoteDataSource {
         ApiEndpoints.ledgerPayables,
       );
 
+  /// [includeSettled] يضمّ الفواتير المدفوعة فوراً مع سدادها — للعرض. حسابُ
+  /// الأعمار يستغني عنها فلا يحمّلها.
   Future<Map<String, dynamic>> statement(
     int partyType,
     String partyId, {
     DateTime? from,
     DateTime? to,
+    bool includeSettled = false,
   }) async {
     final data = await _api.get(
       ApiEndpoints.ledgerStatement,
@@ -28,6 +31,7 @@ class DebtRemoteDataSource {
         'partyId': partyId,
         'from': ?from?.toUtc().toIso8601String(),
         'to': ?to?.toUtc().toIso8601String(),
+        if (includeSettled) 'includeSettled': true,
       },
     );
     return (data as Map).cast<String, dynamic>();

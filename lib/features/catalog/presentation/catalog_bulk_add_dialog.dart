@@ -4,7 +4,8 @@ import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
-import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_pricing.dart';
+import 'package:saydaliati/features/catalog/domain/net_price_hint.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
@@ -18,26 +19,11 @@ import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:uuid/uuid.dart';
-
-/// سعر بيع صنف الكاتلوغ بالعملة الأساسية — الكاتلوغ يُسعّر بعملته.
-double catalogSalePriceInBase(
-    CatalogItem item, Currency? base, List<Currency> currencies) {
-  final v = item.pricePublic;
-  if (v <= 0) return 0;
-  final itemCurrency =
-      currencies.where((c) => c.code == item.currency).firstOrNull;
-  if (itemCurrency != null &&
-      base != null &&
-      itemCurrency.id != base.id &&
-      itemCurrency.exchangeRate > 0) {
-    return convertToBase(v, base, itemCurrency);
-  }
-  return v;
-}
 
 /// يطابق صنف الكاتلوغ بدواءٍ من أدويتي: الباركود، ثم الاسم التجاري مع الشركة.
 ///
@@ -188,7 +174,12 @@ class _BulkAddDialogState extends ConsumerState<_BulkAddDialog> {
         final unit = units.firstWhere((u) => u.conversionFactor == 1,
             orElse: () => units.firstWhere((u) => u.isDefault,
                 orElse: () => units.first));
-        final cost =
+        final cost = netPriceHintOfItem(
+              l.item,
+              access: ref.read(planAccessProvider),
+              base: base,
+              currencies: currencies,
+            ).forUnit(unit) ??
             OpeningBalancePricing.suggestedCost(unit.salePrice, '');
         total += cost * l.quantity;
         booked.add(CreatePurchaseLineInput(

@@ -91,7 +91,7 @@ DateTime withTimeOf(DateTime day, DateTime? timeSource) {
 /// Read-only text showing the selected date; tapping picks a new one.
 ///
 /// [monthYear] = حقل **صلاحية**: يفتح منتقي الشهر/السنة (كالجرد) ويعرض
-/// `MM/yyyy` — فالصلاحية في كل البرنامج شهرٌ وسنة كما على العلبة. و«بلا
+/// يوم/شهر/سنة دائماً، حتى لآخر الشهر. و«بلا
 /// تاريخ» في المنتقي يستدعي [onCleared] إن وُجد.
 class AppDatePicker extends StatelessWidget {
   const AppDatePicker({

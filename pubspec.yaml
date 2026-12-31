@@ -121,6 +121,7 @@ flutter:
     - assets/fonts/Cairo-Pdf-Regular.ttf
     - assets/fonts/Cairo-Variable.ttf
     - assets/icon/app_icon.png
+    - assets/icon/app_logo.png
 
   # Cairo (Arabic-first) as the app font — a single variable-weight TTF.
   fonts:

@@ -57,7 +57,7 @@ final class AutoRefreshServiceProvider
 }
 
 String _$autoRefreshServiceHash() =>
-    r'17a1d2e3d42e6b04ff1c3b6830d19d999086cc56';
+    r'81aff1b343ab45379c2f09b4dea48f6eebb1a570';
 
 /// يُعيد تحميل البيانات المالية والإدارية كل 5 دقائق تلقائياً ما دام التطبيق
 /// مفتوحاً، دون الحاجة لأي تدخّل من المستخدم.

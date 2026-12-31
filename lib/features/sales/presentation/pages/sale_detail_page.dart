@@ -6,9 +6,10 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/sales/domain/entities/sale.dart';
+import 'package:saydaliati/features/sales/presentation/providers/sale_invoice_printer.dart';
 import 'package:saydaliati/features/sales/presentation/quick_return.dart';
 import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
@@ -71,6 +72,20 @@ class SaleDetailPage extends ConsumerWidget {
             ),
           ),
           IconButton(
+            tooltip: 'طباعة',
+            icon: const Icon(Icons.print_outlined),
+            onPressed: () async {
+              try {
+                await ref.read(saleInvoicePrinterProvider)(
+                  saleInvoiceDoc(sale, currencyCode: code, rate: rate),
+                  pharmacyName: await ref.read(reportPharmacyNameProvider)(),
+                );
+              } catch (e) {
+                if (context.mounted) showFailureSnackbar(context, e);
+              }
+            },
+          ),
+          IconButton(
             tooltip: AppStrings.exportPdf,
             icon: const Icon(Icons.picture_as_pdf_outlined),
             onPressed: () async {
@@ -78,7 +93,7 @@ class SaleDetailPage extends ConsumerWidget {
                 await shareSaleInvoiceDoc(
                   // بعملة الفاتورة كما تعرضها هذه الصفحة، لا بعملة الأساس.
                   saleInvoiceDoc(sale, currencyCode: code, rate: rate),
-                  pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                  pharmacyName: await ref.read(reportPharmacyNameProvider)(),
                 );
               } catch (e) {
                 if (context.mounted) showFailureSnackbar(context, e);

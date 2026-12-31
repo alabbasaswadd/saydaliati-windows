@@ -15,7 +15,7 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_line_tab
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
@@ -553,7 +553,7 @@ class _PurchasesReportPageState extends ConsumerState<PurchasesReportPage> {
     try {
       await sharePurchaseInvoicePdf(
         inv,
-        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+        pharmacyName: await ref.read(reportPharmacyNameProvider)(),
       );
     } catch (e) {
       if (context.mounted) showFailureSnackbar(context, e);

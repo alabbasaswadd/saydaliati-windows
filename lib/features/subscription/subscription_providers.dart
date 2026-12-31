@@ -19,3 +19,15 @@ final mySubscriptionProvider = FutureProvider.autoDispose<MySubscription>(
   },
   retry: (_, _) => null,
 );
+
+/// أدنى باقةٍ أعلى من الحالية تشمل الميزة، ومرتبتُها بين الباقات. `null` بلا
+/// اتصالٍ أو حين لا تشملها باقةٌ معروضة.
+final unlockingPlanProvider = Provider.autoDispose
+    .family<({Plan plan, int rank})?, String>((ref, key) {
+  final data = ref.watch(mySubscriptionProvider).value;
+  if (data == null) return null;
+  final plan = data.plans
+      .where((p) => data.isUpgrade(p) && (p.feature(key)?.included ?? false))
+      .firstOrNull;
+  return plan == null ? null : (plan: plan, rank: data.plans.indexOf(plan));
+});

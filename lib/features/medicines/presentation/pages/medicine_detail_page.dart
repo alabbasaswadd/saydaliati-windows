@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/alternatives/presentation/pages/alternatives_page.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/report_medicine_dialog.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
@@ -116,6 +117,15 @@ class MedicineDetailPage extends ConsumerWidget {
         title: Text(medicine.displayName,
             maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: AppStrings.reportIssue,
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => showReportMedicineIssue(
+              context,
+              name: medicine.displayName,
+              barcode: medicine.barcode,
+            ),
+          ),
           IconButton(
             tooltip: AppStrings.medicineReport,
             icon: const Icon(Icons.bar_chart_outlined),

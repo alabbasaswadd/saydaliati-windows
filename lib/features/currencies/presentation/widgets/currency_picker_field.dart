@@ -1,6 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
+import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
+import 'package:saydaliati/features/currencies/presentation/widgets/exchange_rate_dialog.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_search_field.dart';
 import 'package:saydaliati/shared/widgets/inputs/app_toolbar_field.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
@@ -101,25 +105,37 @@ Future<Currency?> showCurrencyPicker(BuildContext context, List<Currency> curren
   );
 }
 
-class _CurrencyPickerDialog extends StatefulWidget {
+class _CurrencyPickerDialog extends ConsumerStatefulWidget {
   const _CurrencyPickerDialog({required this.currencies});
 
   final List<Currency> currencies;
 
   @override
-  State<_CurrencyPickerDialog> createState() => _CurrencyPickerDialogState();
+  ConsumerState<_CurrencyPickerDialog> createState() => _CurrencyPickerDialogState();
 }
 
-class _CurrencyPickerDialogState extends State<_CurrencyPickerDialog> {
+class _CurrencyPickerDialogState extends ConsumerState<_CurrencyPickerDialog> {
   String _query = '';
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final q = _query.trim().toLowerCase();
+    // ما لم يُحدَّد سعرُه يظهر لمن يستطيع تحديده: دولارٌ لا يُرى يُبحث عنه.
+    final given = {for (final c in widget.currencies) c.id};
+    final all = [
+      ...widget.currencies,
+      if (canSetExchangeRate(ref))
+        for (final c in ref.watch(currenciesProvider).value ?? const <Currency>[])
+          if (!given.contains(c.id) &&
+              !c.isBaseCurrency &&
+              c.isActive &&
+              c.exchangeRate <= 0)
+            c,
+    ];
     final items = q.isEmpty
-        ? widget.currencies
-        : widget.currencies
+        ? all
+        : all
             .where((c) =>
                 c.code.toLowerCase().contains(q) || c.name.toLowerCase().contains(q))
             .toList();
@@ -179,8 +195,18 @@ class _CurrencyPickerDialogState extends State<_CurrencyPickerDialog> {
                               ),
                             ),
                             title: Text(c.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                            subtitle: Text(c.code),
-                            onTap: () => Navigator.of(context).pop(c),
+                            subtitle: Text(
+                              c.isBaseCurrency || c.exchangeRate > 0
+                                  ? c.code
+                                  : '${c.code} — ${AppStrings.setRate}',
+                            ),
+                            onTap: () async {
+                              final rated =
+                                  await ensureCurrencyRated(context, ref, c);
+                              if (rated != null && context.mounted) {
+                                Navigator.of(context).pop(rated);
+                              }
+                            },
                           );
                         },
                       ),

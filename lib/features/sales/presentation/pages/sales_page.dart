@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
 import 'package:saydaliati/core/offline/sync/sync_service.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
@@ -36,6 +37,7 @@ import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/domain/shortcut_action.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/shortcut_hints_bar.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
@@ -857,6 +859,8 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
         AppSnackbar.success(context, AppStrings.saleSavedSuccess);
         ref.invalidate(salesListProvider);
         ref.invalidate(dashboardProvider);
+        ref.invalidate(stockListProvider);
+        refreshLedgerViews(ref);
         if (_isEdit) {
           Navigator.of(context).pop();
           return;
@@ -1806,7 +1810,6 @@ class _SingleSaleScaffoldState extends ConsumerState<_SingleSaleScaffold> {
               label: _submitting ? AppStrings.saving : AppStrings.save,
               icon: Icons.save_outlined,
               isLoading: _submitting,
-              backgroundColor: context.semantic.success,
               onPressed: () => _submit(warehouseId, base),
             ),
           ),

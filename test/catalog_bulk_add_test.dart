@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:saydaliati/core/enums/dosage_form.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/catalog_pricing.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_bulk_add_dialog.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
@@ -27,7 +28,6 @@ CatalogItem _item({
       note: '',
       usage: '',
       dosage: '',
-      pricePharmacist: 0,
       pricePublic: price,
       currency: currency,
     );
@@ -76,6 +76,11 @@ void main() {
             [syp, usd]),
         500);
     expect(catalogSalePriceInBase(_item(price: 0), syp, const [syp]), 0);
+    // بلا سعر صرف: صفرٌ يُملأ، لا عشرُ دولاراتٍ تُقرأ عشرَ ليرات.
+    expect(
+        catalogSalePriceInBase(
+            _item(), syp, [syp, usd.copyWith(exchangeRate: 0)]),
+        0);
   });
 
   test('same generic + company is NOT the same medicine', () {

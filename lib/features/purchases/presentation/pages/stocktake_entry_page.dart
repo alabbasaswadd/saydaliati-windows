@@ -6,11 +6,16 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/core/money/money_precision.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_breakpoints.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/domain/net_price_hint.dart';
 import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
+import 'package:saydaliati/features/catalog/presentation/ensure_catalog_rate.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/net_price_hint_bar.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
@@ -26,6 +31,8 @@ import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/widgets/save_shortcut.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
@@ -48,8 +55,8 @@ class _CountLine {
     DateTime? expiry,
   }) {
     qty.text = Formatters.editable(quantity);
-    this.cost.text = cost > 0 ? Formatters.editable(cost) : '';
-    this.expiry.text = expiry == null ? '' : ExpiryMonth.formatFull(expiry);
+    suggest(cost);
+    this.expiry.text = expiry == null ? '' : ExpiryMonth.format(expiry);
   }
 
   final Medicine medicine;
@@ -57,6 +64,17 @@ class _CountLine {
   final qty = TextEditingController();
   final cost = TextEditingController();
   final expiry = TextEditingController();
+
+  NetPriceHint netHint = NetPriceHint.none;
+
+  /// ما كتبه البرنامجُ في خانة الكلفة — ما خالفه كتبه الصيدلي فلا يُمسّ.
+  String suggested = '';
+
+  void suggest(double value) =>
+      cost.text = suggested = value > 0 ? Formatters.editable(value) : '';
+
+  MedicineUnit? get unit =>
+      medicine.units.where((u) => u.unitId == unitId).firstOrNull;
 
   double get quantity => Formatters.parse(qty.text) ?? 0;
   double get unitCost => Formatters.parse(cost.text) ?? 0;
@@ -95,8 +113,9 @@ class _CountLine {
 /// بدفعاتٍ منفصلة لكل تاريخ انتهاء — فالعلب التي تنتهي في أيار لا تختفي خلف
 /// التي تنتهي في تشرين، ويبقى تنبيه الصلاحية صادقاً.
 ///
-/// الكلفة تُقترَح من سعر المبيع ناقص هامش الصيدلية ([OpeningBalancePricing])،
-/// وتبقى قابلة للتعديل في الجدول.
+/// الكلفة تُقترَح من سعر النت، وإلا من سعر المبيع ناقص هامش الصيدلية
+/// ([OpeningBalancePricing])، وتبقى قابلة للتعديل في الجدول. ومَن لا تشمل
+/// باقتُه سعرَ النت يكتبها بنفسه.
 ///
 /// الجرد عملٌ طويل، فالأسطر تُحفظ **مسودةً محلية** بعد كل تعديل وتُستعاد عند
 /// العودة إلى الشاشة — إغلاق التطبيق أو انقطاع الكهرباء لا يُضيّع ساعة عدّ.
@@ -183,6 +202,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       }
       if (restored.isEmpty) return;
       setState(() => _lines.addAll(restored));
+      unawaited(_loadNetPrices(restored));
       AppSnackbar.success(
         context,
         'استُعيدت مسودة جرد غير محفوظة (${restored.length} سطر)',
@@ -210,6 +230,43 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       );
     }
   }
+
+  // ── سعر النت ────────────────────────────────────────────────────────
+
+  bool get _netDenied =>
+      ref.read(planAccessProvider).denies(PlanKeys.netPrices);
+
+  Future<void> _loadNetPrices(List<_CountLine> lines) async {
+    final hints = <_CountLine, NetPriceHint>{};
+    for (final l in lines) {
+      final hint = await netPriceHintOfMedicine(ref, l.medicine);
+      if (!mounted) return;
+      if (!hint.isEmpty) hints[l] = hint;
+    }
+    if (hints.isEmpty) return;
+    setState(() {
+      hints.forEach((l, hint) {
+        if (!_lines.contains(l)) return;
+        l.netHint = hint;
+        if (l.cost.text == l.suggested) l.suggest(_suggestedCost(l));
+      });
+    });
+    _scheduleDraftSave();
+  }
+
+  /// سعرُ النت لوحدة السطر، أو `null` حين لا يُعرف.
+  double? _netPriceOf(_CountLine l) {
+    final net = l.netHint.forUnit(l.unit);
+    return net == null
+        ? null
+        : MoneyPrecision.round(net, ref.read(baseCurrencyProvider)?.code);
+  }
+
+  double _suggestedCost(_CountLine l) =>
+      _netPriceOf(l) ??
+      (_netDenied
+          ? 0
+          : OpeningBalancePricing.suggestedCost(l.unit?.salePrice ?? 0, ''));
 
   // ── الإدخال ─────────────────────────────────────────────────────────
 
@@ -250,7 +307,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     setState(() {
       _expiryCtrl.text = pick.date == null
           ? ''
-          : ExpiryMonth.formatFull(pick.date!);
+          : ExpiryMonth.format(pick.date!);
       _expiryError = null;
     });
     _qtyFocus.requestFocus();
@@ -271,7 +328,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     setState(
       () => l.expiry.text = pick.date == null
           ? ''
-          : ExpiryMonth.formatFull(pick.date!),
+          : ExpiryMonth.format(pick.date!),
     );
     _scheduleDraftSave();
   }
@@ -301,6 +358,8 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     if (_catalogBusy) return false;
     setState(() => _catalogBusy = true);
     try {
+      await ensureCatalogRate(context, ref, [item]);
+      if (!mounted) return false;
       final created = await createMedicineFromCatalog(
         ref: ref,
         item: item,
@@ -334,7 +393,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       return;
     }
     if (text.isNotEmpty) {
-      _expiryCtrl.text = ExpiryMonth.formatFull(ExpiryMonth.parse(text)!);
+      _expiryCtrl.text = ExpiryMonth.format(ExpiryMonth.parse(text)!);
     }
     setState(() => _expiryError = null);
     _qtyFocus.requestFocus();
@@ -390,9 +449,11 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
           medicine: m,
           unitId: unit.unitId,
           quantity: qty,
-          cost: OpeningBalancePricing.suggestedCost(unit.salePrice, ''),
+          cost: 0,
           expiry: expiry,
         );
+        line.suggest(_suggestedCost(line));
+        unawaited(_loadNetPrices([line]));
         _lines.insert(0, line);
         _flash = line;
       }
@@ -485,6 +546,16 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       AppSnackbar.error(context, 'يوجد تاريخ انتهاء غير صحيح (الصيغة 05/2027)');
       return;
     }
+    // نسيانُ الخانة الفارغة يُسجّل البضاعةَ بكلفة صفر، والصفرُ المكتوب مقبول.
+    if (_netDenied) {
+      final blank =
+          _lines.where((l) => l.cost.text.trim().isEmpty).firstOrNull;
+      if (blank != null) {
+        AppSnackbar.error(context,
+            AppStrings.purchasePriceMissing(blank.medicine.displayName));
+        return;
+      }
+    }
 
     final ok = await showConfirmationDialog(
       context,
@@ -530,6 +601,8 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       // تبويب «عرض الجرد» وتقرير المخزون يعرضان ما حُفظ للتوّ.
       ref.invalidate(stocktakeProvider);
       ref.invalidate(inventoryReportProvider);
+      ref.invalidate(stockListProvider);
+      refreshLedgerViews(ref);
       final old = List<_CountLine>.of(_lines);
       // جردةٌ جديدة = مفتاحُ تكرارٍ جديد (انظر تعليق الحقل).
       _clientRequestId = const Uuid().v4();
@@ -557,6 +630,10 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
   @override
   Widget build(BuildContext context) {
     final catalog = ref.watch(medicineCatalogProvider).value ?? const [];
+    // يُراقَبان ليكونا حاضرَين لحظةَ اقتراح سعر النت.
+    ref
+      ..watch(baseCurrencyProvider)
+      ..watch(planAccessProvider);
     if (!_draftRestored && catalog.isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback(
         (_) => _restoreDraft(catalog),
@@ -591,6 +668,10 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
               children: [
                 _entryBar(catalog),
                 const SizedBox(height: AppSpacing.md),
+                if (_lines.any((l) => l.netHint.locked)) ...[
+                  const NetPriceUpsell(),
+                  const SizedBox(height: AppSpacing.md),
+                ],
                 Expanded(child: _table()),
                 const SizedBox(height: AppSpacing.md),
                 _footer(),
@@ -713,7 +794,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
 
     // ── الانتهاء ──
     final expiry = _Labeled(
-                    label: 'الانتهاء (شهر/سنة)',
+                    label: 'الانتهاء (شهر/سنة أو يوم/شهر/سنة)',
                     child: TextField(
                       controller: _expiryCtrl,
                       focusNode: _expiryFocus,
@@ -723,7 +804,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
                         FilteringTextInputFormatter.allow(
                           RegExp(r'[0-9٠-٩۰-۹/\-. ]'),
                         ),
-                        LengthLimitingTextInputFormatter(7),
+                        LengthLimitingTextInputFormatter(10),
                       ],
                       decoration: InputDecoration(
                         isDense: true,
@@ -973,17 +1054,9 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
                     ],
                     onChanged: (v) {
                       if (v == null) return;
-                      final unit = l.medicine.units.firstWhere(
-                        (u) => u.unitId == v,
-                      );
                       setState(() {
                         l.unitId = v;
-                        l.cost.text = Formatters.editable(
-                          OpeningBalancePricing.suggestedCost(
-                            unit.salePrice,
-                            '',
-                          ),
-                        );
+                        l.suggest(_suggestedCost(l));
                       });
                       _scheduleDraftSave();
                     },
@@ -1031,7 +1104,12 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
               child: TextField(
                 controller: l.cost,
                 textAlign: TextAlign.center,
-                decoration: cellDeco(),
+                decoration: cellDeco().copyWith(
+                  hintText:
+                      l.netHint.locked ? AppStrings.purchasePriceHint : null,
+                  suffixIconConstraints: const BoxConstraints(),
+                  suffixIcon: l.netHint.isEmpty ? null : _netMark(l),
+                ),
                 onChanged: (_) {
                   setState(() {});
                   _scheduleDraftSave();
@@ -1059,6 +1137,19 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _netMark(_CountLine l) {
+    final net = _netPriceOf(l);
+    return NetPriceMark(
+      hint: l.netHint,
+      applied: net != null && l.unitCost == net,
+      amountLabel: net == null ? null : Formatters.number(net),
+      onApply: () {
+        setState(() => l.suggest(net!));
+        _scheduleDraftSave();
+      },
     );
   }
 

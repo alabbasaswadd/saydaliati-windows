@@ -23,6 +23,7 @@ class MedicineDto {
     this.currency,
     this.netPrice,
     this.isNetPriceInUsd,
+    this.netPriceLocked,
     this.dosage,
   });
 
@@ -52,6 +53,9 @@ class MedicineDto {
 
   /// عملة [netPrice]: الدولار حين true، وإلا عملة الدواء.
   final bool? isNetPriceInUsd;
+
+  /// للدواء سعرُ نتٍ حجبه الخادمُ لأنّ الباقة لا تشمله.
+  final bool? netPriceLocked;
 
   /// الجرعة نصّاً حرّاً — ويحمل شكل الجرعة المخصّص عند اختيار «أخرى».
   final String? dosage;

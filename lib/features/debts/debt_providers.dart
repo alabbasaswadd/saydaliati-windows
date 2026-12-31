@@ -37,7 +37,8 @@ Future<PartyStatement> partyStatement(
 }) async {
   final json = await ref
       .watch(debtRemoteDataSourceProvider)
-      .statement(partyType.wire, partyId, from: from, to: to);
+      .statement(partyType.wire, partyId,
+          from: from, to: to, includeSettled: true);
   return PartyStatement.fromJson(partyType, json);
 }
 

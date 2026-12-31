@@ -13,9 +13,13 @@ import 'package:url_launcher/url_launcher.dart';
 /// مباشرةً. الورقة **من اليمين لليسار**، والرأس عريض ومثبَّت، والأرقام خلايا
 /// رقمية حقيقية (تُجمَع وتُفرَز في Excel) لا نصوصاً.
 ///
+/// [heading] أسطرٌ عريضة فوق الجدول (اسم الصيدلية، عنوان التقرير، الفترة)؛
+/// الفارغ منها يُسقَط، ويبقى رأس الأعمدة مثبَّتاً تحتها.
+///
 /// الخلية: `num` ← رقم، `DateTime` ← نص `yyyy-MM-dd`، وغير ذلك ← نص.
 Uint8List buildXlsx({
   required String sheetName,
+  List<String> heading = const [],
   required List<String> headers,
   required List<List<Object?>> rows,
 }) {
@@ -36,9 +40,13 @@ Uint8List buildXlsx({
     return s;
   }
 
-  String cell(Object? v, int r, int c, {bool header = false}) {
+  final titles = [for (final t in heading) if (t.trim().isNotEmpty) t.trim()];
+  final top = titles.length; // صفُّ رأس الأعمدة (من الصفر).
+
+  String cell(Object? v, int r, int c, {bool header = false, int? styleId}) {
     final ref = '${col(c)}${r + 1}';
-    final style = header ? ' s="1"' : '';
+    final id = styleId ?? (header ? 1 : 0);
+    final style = id > 0 ? ' s="$id"' : '';
     if (v is num && v.isFinite) {
       return '<c r="$ref"$style><v>$v</v></c>';
     }
@@ -54,7 +62,7 @@ Uint8List buildXlsx({
     ..write('<?xml version="1.0" encoding="UTF-8" standalone="yes"?>')
     ..write('<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">')
     ..write('<sheetViews><sheetView rightToLeft="1" workbookViewId="0">')
-    ..write('<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>')
+    ..write('<pane ySplit="${top + 1}" topLeftCell="A${top + 2}" activePane="bottomLeft" state="frozen"/>')
     ..write('</sheetView></sheetViews>')
     ..write('<cols>');
   for (var c = 0; c < headers.length; c++) {
@@ -70,16 +78,19 @@ Uint8List buildXlsx({
     sheet.write('<col min="${c + 1}" max="${c + 1}" width="$w" customWidth="1"/>');
   }
   sheet
-    ..write('</cols><sheetData>')
-    ..write('<row r="1">');
+    ..write('</cols><sheetData>');
+  for (var t = 0; t < top; t++) {
+    sheet.write('<row r="${t + 1}">${cell(titles[t], t, 0, styleId: 2)}</row>');
+  }
+  sheet.write('<row r="${top + 1}">');
   for (var c = 0; c < headers.length; c++) {
-    sheet.write(cell(headers[c], 0, c, header: true));
+    sheet.write(cell(headers[c], top, c, header: true));
   }
   sheet.write('</row>');
   for (var r = 0; r < rows.length; r++) {
-    sheet.write('<row r="${r + 2}">');
+    sheet.write('<row r="${top + r + 2}">');
     for (var c = 0; c < rows[r].length; c++) {
-      sheet.write(cell(rows[r][c], r + 1, c));
+      sheet.write(cell(rows[r][c], top + r + 1, c));
     }
     sheet.write('</row>');
   }
@@ -117,7 +128,7 @@ Uint8List buildXlsx({
       '<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/>'
       '<Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>'
       '</Relationships>';
-  // نمطان: 0 عادي، 1 رأسٌ عريض بخلفية رمادية.
+  // الأنماط: 0 عادي، 1 رأسٌ عريض بخلفية رمادية، 2 سطرُ عنوانٍ عريض.
   const styles =
       '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
       '<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">'
@@ -128,8 +139,9 @@ Uint8List buildXlsx({
       '<fill><patternFill patternType="solid"><fgColor rgb="FFE2EFEC"/><bgColor indexed="64"/></patternFill></fill></fills>'
       '<borders count="1"><border><left/><right/><top/><bottom/><diagonal/></border></borders>'
       '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>'
-      '<cellXfs count="2"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
-      '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/></cellXfs>'
+      '<cellXfs count="3"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'
+      '<xf numFmtId="0" fontId="1" fillId="2" borderId="0" xfId="0" applyFont="1" applyFill="1"/>'
+      '<xf numFmtId="0" fontId="1" fillId="0" borderId="0" xfId="0" applyFont="1"/></cellXfs>'
       '</styleSheet>';
 
   final archive = Archive();
@@ -154,11 +166,12 @@ Uint8List buildXlsx({
 Future<String> saveAndOpenXlsx({
   required String baseName,
   required String sheetName,
+  List<String> heading = const [],
   required List<String> headers,
   required List<List<Object?>> rows,
 }) async {
-  final bytes =
-      buildXlsx(sheetName: sheetName, headers: headers, rows: rows);
+  final bytes = buildXlsx(
+      sheetName: sheetName, heading: heading, headers: headers, rows: rows);
   final dir = await getDownloadsDirectory() ??
       await getApplicationDocumentsDirectory();
   final now = DateTime.now();

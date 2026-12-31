@@ -50,7 +50,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
   final _confirmPassword = TextEditingController();
   final _city = TextEditingController();
   final _address = TextEditingController();
-  final _usdRate = TextEditingController();
   String _fullPhone = '';
   String? _governorate;
   bool _busy = false;
@@ -66,7 +65,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
     _confirmPassword.dispose();
     _city.dispose();
     _address.dispose();
-    _usdRate.dispose();
     super.dispose();
   }
 
@@ -83,8 +81,6 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
             governorate: _governorate ?? '',
             city: _city.text.trim(),
             address: _address.text.trim(),
-            usdExchangeRate:
-                double.tryParse(_usdRate.text.trim().replaceAll(',', '.')) ?? 0,
           );
       await ref.read(sessionControllerProvider.notifier).establish(
             token: res['token'] as String,
@@ -187,25 +183,12 @@ class _RegisterPageState extends ConsumerState<RegisterPage> {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            // سعر صرف الدولار مقابل الليرة السورية (إجباري): كم ل.س يساوي 1$.
-            // يضبط عملة الدولار الثانوية؛ يمكن تعديله لاحقاً من شاشة العملات.
-            TextFormField(
-              controller: _usdRate,
-              keyboardType: const TextInputType.numberWithOptions(decimal: true),
-              textInputAction: TextInputAction.next,
-              decoration: const InputDecoration(
-                labelText: 'سعر صرف الدولار',
-                hintText: 'كم ل.س يساوي 1\$ — مثلاً 135',
-                prefixIcon: Icon(Icons.currency_exchange_outlined),
-                suffixText: 'ل.س / 1\$',
-              ),
-              validator: (v) {
-                final t = (v ?? '').trim();
-                if (t.isEmpty) return 'سعر صرف الدولار مطلوب';
-                final n = double.tryParse(t.replaceAll(',', '.'));
-                if (n == null || n <= 0) return 'أدخل قيمة موجبة صحيحة';
-                return null;
-              },
+            // لا يُسأل عن سعر الدولار هنا: العملتان تُزرعان، والسعرُ يُطلب حين
+            // يُحتاج إليه أوّل مرّة أو يُكتب من «العملات».
+            Text(
+              'الليرة السورية والدولار جاهزان في حسابك. سعر صرف الدولار '
+              'تضيفه وتعدّله متى شئت من «العملات».',
+              style: Theme.of(context).textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.md),
             TextFormField(

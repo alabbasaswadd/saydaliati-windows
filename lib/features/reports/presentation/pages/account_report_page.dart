@@ -5,14 +5,19 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/accounts/account_providers.dart';
 import 'package:saydaliati/features/accounts/domain/entities/account.dart';
+import 'package:saydaliati/features/accounts/domain/statement_words.dart';
+import 'package:saydaliati/features/accounts/presentation/utils/account_statement_excel.dart';
 import 'package:saydaliati/features/accounts/presentation/utils/account_statement_pdf.dart';
 import 'package:saydaliati/features/accounts/presentation/widgets/account_picker_field.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -38,6 +43,12 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
 
   @override
   Widget build(BuildContext context) {
+    if (ref.watch(planAccessProvider).denies(PlanKeys.accountStatement)) {
+      return const ReportScaffold(
+        title: 'كشف حساب',
+        body: PlanNoticeView(featureKey: PlanKeys.accountStatement),
+      );
+    }
     final accountsAsync = ref.watch(accountsListProvider);
     final accounts = accountsAsync.value ?? const <Account>[];
     final selected = _selected;
@@ -59,6 +70,17 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
           tooltip: 'تصدير PDF',
           icon: const Icon(Icons.picture_as_pdf_outlined),
           onPressed: statement == null ? null : () => _exportPdf(statement),
+        ),
+        ExcelExportButton(
+          onExport: () async => statement == null || selected == null
+              ? null
+              : exportAccountStatementExcel(
+                  statement,
+                  words: StatementWords.of(selected),
+                  pharmacyName: await ref.read(reportPharmacyNameProvider)(),
+                  from: _period.start,
+                  to: _period.end,
+                ),
         ),
       ],
       period: _period,
@@ -90,12 +112,14 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
   }
 
   Future<void> _exportPdf(AccountStatement statement) async {
+    if (!planAllows(context, PlanKeys.export)) return;
     try {
       await shareAccountStatementPdf(
         statement,
-        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+        pharmacyName: await ref.read(reportPharmacyNameProvider)(),
         from: _period.start,
         to: _period.end,
+        words: _selected == null ? null : StatementWords.of(_selected!),
       );
     } catch (e) {
       if (mounted) showFailureSnackbar(context, e);
@@ -129,6 +153,8 @@ class _StatementBody extends ConsumerWidget {
 
   final Account account;
   final ReportPeriod period;
+
+  StatementWords get _words => StatementWords.of(account);
 
   static const _fDate = 'date';
   static const _fDesc = 'desc';
@@ -218,8 +244,8 @@ class _StatementBody extends ConsumerWidget {
           final credit = day.fold<double>(0, (s, e) => s + e.credit);
           final count =
               arabicCount(day.length, 'حركة واحدة', 'حركتان', 'حركات');
-          return '$count · مدين ${Formatters.number(debit)} · '
-              'دائن ${Formatters.number(credit)}';
+          return '$count · ${_words.debit} ${Formatters.number(debit)} · '
+              '${_words.credit} ${Formatters.number(credit)}';
         },
       ),
       cardBuilder: (context, e) => _entryCard(context, e, base: base, own: own),
@@ -252,9 +278,9 @@ class _StatementBody extends ConsumerWidget {
           : e.currencyCode,
       metrics: [
         if (e.debit != 0)
-          ReportMetric(amount('مدين'), Formatters.number(e.debit)),
+          ReportMetric(amount(_words.debitTitle), Formatters.number(e.debit)),
         if (e.credit != 0)
-          ReportMetric(amount('دائن'), Formatters.number(e.credit)),
+          ReportMetric(amount(_words.creditTitle), Formatters.number(e.credit)),
         ReportMetric(
           amount('الرصيد المتراكم'),
           Formatters.number(e.runningBalance),
@@ -262,9 +288,9 @@ class _StatementBody extends ConsumerWidget {
           strong: true,
         ),
         if (own != null && e.originalDebit != 0)
-          ReportMetric('مدين ($own)', Formatters.number(e.originalDebit)),
+          ReportMetric('${_words.debit} ($own)', Formatters.number(e.originalDebit)),
         if (own != null && e.originalCredit != 0)
-          ReportMetric('دائن ($own)', Formatters.number(e.originalCredit)),
+          ReportMetric('${_words.credit} ($own)', Formatters.number(e.originalCredit)),
       ],
     );
   }
@@ -290,11 +316,23 @@ class _StatementBody extends ConsumerWidget {
               style: theme.textTheme.titleSmall
                   ?.copyWith(color: theme.colorScheme.primary)),
           const SizedBox(width: AppSpacing.lg),
-          _balanceChip(theme, 'الرصيد الافتتاحي', statement.openingBalance,
+          _balanceChip(theme, 'الرصيد قبل الفترة', statement.openingBalance,
               statement.baseCurrencyCode),
           const SizedBox(width: AppSpacing.lg),
           _balanceChip(theme, 'الرصيد الختامي', statement.closingBalance,
               statement.baseCurrencyCode),
+          const SizedBox(width: AppSpacing.lg),
+          Flexible(
+            child: Text(
+              statement.closingBalance == 0
+                  ? _words.meaningOf(0)
+                  : '${_words.meaningOf(statement.closingBalance)}: '
+                      '${Formatters.number(statement.closingBalance.abs())}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
           const Spacer(),
           if (statement.accountCurrencyCode != null &&
               statement.accountCurrencyCode != statement.baseCurrencyCode)
@@ -337,10 +375,10 @@ class _StatementBody extends ConsumerWidget {
       ),
       child: Row(
         children: [
-          _totalChip(theme, 'مجموع المدين', amt(totalDebit, code: base),
+          _totalChip(theme, 'مجموع ${_words.debitTitle}', amt(totalDebit, code: base),
               icon: Icons.arrow_upward, color: theme.colorScheme.error),
           const SizedBox(width: AppSpacing.lg),
-          _totalChip(theme, 'مجموع الدائن', amt(totalCredit, code: base),
+          _totalChip(theme, 'مجموع ${_words.creditTitle}', amt(totalCredit, code: base),
               icon: Icons.arrow_downward, color: context.semantic.success),
           const SizedBox(width: AppSpacing.lg),
           _totalChip(
@@ -352,11 +390,11 @@ class _StatementBody extends ConsumerWidget {
           ),
           if (own != null) ...[
             const VerticalDivider(width: AppSpacing.xl),
-            _totalChip(theme, 'مدين ($own)', amt(totalOrigDebit, code: own),
+            _totalChip(theme, '${_words.debit} ($own)', amt(totalOrigDebit, code: own),
                 icon: Icons.arrow_upward,
                 color: theme.colorScheme.error.withValues(alpha: 0.7)),
             const SizedBox(width: AppSpacing.lg),
-            _totalChip(theme, 'دائن ($own)', amt(totalOrigCredit, code: own),
+            _totalChip(theme, '${_words.credit} ($own)', amt(totalOrigCredit, code: own),
                 icon: Icons.arrow_downward,
                 color: context.semantic.success.withValues(alpha: 0.7)),
           ],
@@ -460,13 +498,13 @@ class _StatementBody extends ConsumerWidget {
         appGridTextColumn('البيان', _fDesc, width: 260, flexible: true),
         appGridTextColumn('العملة', _fCurrency,
             width: 90, textAlign: TrinaColumnTextAlign.center),
-        appGridNumberColumn(amountTitle('مدين'), _fDebit, width: 130,
+        appGridNumberColumn(amountTitle(_words.debitTitle), _fDebit, width: 170,
             renderer: (ctx) {
           final v = ctx.cell.value;
           final n = v is num ? v.toDouble() : 0.0;
           return _amountCell(n == 0 ? '' : Formatters.number(n));
         }),
-        appGridNumberColumn(amountTitle('دائن'), _fCredit, width: 130,
+        appGridNumberColumn(amountTitle(_words.creditTitle), _fCredit, width: 170,
             renderer: (ctx) {
           final v = ctx.cell.value;
           final n = v is num ? v.toDouble() : 0.0;
@@ -483,13 +521,13 @@ class _StatementBody extends ConsumerWidget {
               color: color, bold: true);
         }),
         if (own != null) ...[
-          appGridNumberColumn('مدين ($own)', _fOrigDebit, width: 130,
+          appGridNumberColumn('${_words.debit} ($own)', _fOrigDebit, width: 130,
               renderer: (ctx) {
             final v = ctx.cell.value;
             final n = v is num ? v.toDouble() : 0.0;
             return _amountCell(n == 0 ? '' : Formatters.number(n));
           }),
-          appGridNumberColumn('دائن ($own)', _fOrigCredit, width: 130,
+          appGridNumberColumn('${_words.credit} ($own)', _fOrigCredit, width: 130,
               renderer: (ctx) {
             final v = ctx.cell.value;
             final n = v is num ? v.toDouble() : 0.0;

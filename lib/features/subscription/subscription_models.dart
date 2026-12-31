@@ -35,6 +35,8 @@ class CurrentPlan {
     this.graceEndsOn,
     this.isGift = false,
     this.expiredPlanName,
+    this.welcomeId,
+    this.features = const [],
   });
 
   factory CurrentPlan.fromJson(Map<String, dynamic> json) => CurrentPlan(
@@ -52,6 +54,8 @@ class CurrentPlan {
         graceEndsOn: _date(json['graceEndsOn']),
         isGift: json['isGift'] == true,
         expiredPlanName: json['expiredPlanNameAr'] as String?,
+        welcomeId: json['welcomeId'] as String?,
+        features: _list(json['features'], PlanFeature.fromJson),
       );
 
   final String code;
@@ -64,6 +68,12 @@ class CurrentPlan {
   final DateTime? graceEndsOn;
   final bool isGift;
   final String? expiredPlanName;
+
+  /// تفعيلٌ حديث يُشرح معه ما في الباقة مرّةً واحدة؛ `null` = لا شيء يُعرض.
+  final String? welcomeId;
+
+  /// ما تملكه الصيدليةُ فعلاً، باستثناءاتها.
+  final List<PlanFeature> features;
 
   /// الأيامُ حتى النهاية بتقويم الجهاز: ما ينتهي الليلةَ باقٍ له صفر.
   int? daysLeft(DateTime now) {
@@ -154,6 +164,7 @@ class PlanFeature {
     required this.name,
     required this.included,
     this.group = '',
+    this.description = '',
     this.valueText = '',
     this.comingSoon = false,
   });
@@ -162,6 +173,7 @@ class PlanFeature {
         key: _text(json['key']),
         name: _text(json['nameAr']),
         group: _text(json['groupAr']),
+        description: _text(json['descriptionAr']),
         included: json['included'] == true,
         valueText: _text(json['valueText']),
         comingSoon: json['comingSoon'] == true,
@@ -170,6 +182,9 @@ class PlanFeature {
   final String key;
   final String name;
   final String group;
+
+  /// ماذا تفعل، بجملةٍ يفهمها الصيدلي.
+  final String description;
   final bool included;
 
   /// «3 حسابات» · «بلا حد»؛ فارغٌ للميزة الثنائية.

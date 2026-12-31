@@ -7,6 +7,7 @@ import 'package:saydaliati/features/catalog/data/catalog_item_dto.dart';
 import 'package:saydaliati/features/catalog/data/catalog_price_change_dto.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_price_change.dart';
+import 'package:saydaliati/features/catalog/domain/medicine_issue.dart';
 import 'package:saydaliati/shared/models/paged_result.dart';
 
 /// Top-level (isolate-safe) parser for the bulk catalog response. Runs inside
@@ -181,6 +182,10 @@ class CatalogRemoteDataSource {
         const <String, dynamic>{};
     return PagedResult.fromJson(map, CatalogPriceChangeDto.fromJson);
   }
+
+  /// يُرسل البلاغَ إلى فريق التطبيق. يرمي إن لم يصل، فلا يُقال «وصلنا» كذباً.
+  Future<void> reportIssue(MedicineIssueReport report) =>
+      _api.post(ApiEndpoints.catalogReportIssue, data: report.toJson());
 
   Future<List<CatalogManufacturer>> manufacturers() async {
     final data = await _api.get(ApiEndpoints.catalogManufacturers);

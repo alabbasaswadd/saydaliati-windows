@@ -4,6 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/offline/connectivity/work_mode.dart';
 import 'package:saydaliati/core/permissions/permission_codes.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
+import 'package:saydaliati/core/refresh/ledger_refresh.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
@@ -15,6 +16,7 @@ import 'package:saydaliati/features/purchases/presentation/pages/purchase_create
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_detail_page.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/cards/invoice_card.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
@@ -92,6 +94,8 @@ class _PurchasesListPageState extends ConsumerState<PurchasesListPage> {
       (_) {
         ref.invalidate(purchasesListProvider);
         ref.invalidate(dashboardProvider);
+        ref.invalidate(stockListProvider);
+        refreshLedgerViews(ref);
         AppSnackbar.success(context, AppStrings.deletedSuccess);
       },
       (failure) => showFailureSnackbar(context, failure),

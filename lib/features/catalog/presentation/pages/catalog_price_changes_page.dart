@@ -10,6 +10,9 @@ import 'package:saydaliati/features/catalog/domain/catalog_price_change.dart';
 import 'package:saydaliati/features/catalog/domain/price_change_period.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_price_changes_pdf.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -149,6 +152,7 @@ class _CatalogPriceChangesPageState
   /// سقفٍ معقول يحمي من ملفٍ بآلاف الصفحات.
   Future<void> _exportPdf() async {
     if (_exporting) return;
+    if (!planAllows(context, PlanKeys.export)) return;
     setState(() => _exporting = true);
     try {
       const cap = 3000;
@@ -162,7 +166,9 @@ class _CatalogPriceChangesPageState
         if (mounted) AppSnackbar.warning(context, 'لا تغيّرات لتصديرها');
         return;
       }
-      await shareCatalogPriceChangesPdf(all, periodLabel: _period.label);
+      await shareCatalogPriceChangesPdf(all,
+          pharmacyName: await ref.read(reportPharmacyNameProvider)(),
+          periodLabel: _period.label);
     } catch (e) {
       if (mounted) AppSnackbar.error(context, failureWithContext('تعذّر إنشاء الملف', e));
     } finally {

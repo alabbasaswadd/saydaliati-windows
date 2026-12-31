@@ -42,6 +42,8 @@ class Voucher {
     this.originType,
     this.originId,
     this.originNumber,
+    this.currencyId,
+    this.exchangeRate,
   });
 
   final String id;
@@ -52,11 +54,51 @@ class Voucher {
   final bool hasOrigin;
   final List<VoucherLine> lines;
 
-  /// "Sale" | "Purchase" | "Expense" | "SaleReturn" | "PurchaseReturn" — null
-  /// لسند يدوي.
+  /// "Sale" | "Purchase" | "Expense" | "SaleReturn" | "PurchaseReturn" |
+  /// "StockAdjustment" | "Stock" — null لسند يدوي.
   final String? originType;
   final String? originId;
   final int? originNumber;
+
+  /// العملة التي كُتب بها السند؛ null = الأساسية (أو خادمٌ أقدم — انظر
+  /// [exchangeRate]).
+  final String? currencyId;
+
+  /// سعر الصرف يوم ترحيل السند؛ null = خادمٌ أقدم لا يرسل عملة السند.
+  final double? exchangeRate;
+
+  /// طرفان بمبلغٍ واحد — ما يعرف نموذجُ التعديل تعديلَه. سندٌ بأسطرٍ أكثر
+  /// كان النموذج سيختزله إلى سطرين.
+  bool get isTwoSided => lines.length == 2;
+
+  /// المبلغ كما كُتب بعملة السند.
+  double get enteredTotal {
+    final rate = exchangeRate;
+    if (rate == null || rate <= 0) return originalTotal;
+    return double.parse((totalDebit * rate).toStringAsFixed(2));
+  }
+
+  /// ما الذي ولّد السند — «فاتورة بيع #12».
+  String get originLabel {
+    final label = switch (originType) {
+      'Sale' => 'فاتورة بيع',
+      'Purchase' => 'فاتورة شراء',
+      'Expense' => 'مصروف',
+      'SaleReturn' => 'مرتجع بيع على فاتورة',
+      'PurchaseReturn' => 'مرتجع شراء على فاتورة',
+      'StockAdjustment' => 'فاتورة تسوية',
+      'Stock' => 'حركة مخزون',
+      _ => 'سند تلقائي',
+    };
+    return originNumber == null ? label : '$label #$originNumber';
+  }
+
+  /// حركاتُ المخزون المباشرة بلا شاشةٍ تخصّها.
+  bool get canOpenOrigin => hasOrigin && originType != 'Stock';
+
+  String get lockedReason => canOpenOrigin
+      ? 'سند مولّد تلقائياً من $originLabel — للعرض فقط. عدّل المصدر أو احذفه فيتعدّل السند أو يُحذف معه.'
+      : 'سند مولّد تلقائياً من حركة مخزون — للعرض فقط.';
 
   /// اسم الحساب المدين (أول سطر مدين) — للعرض بعمود "مدين".
   String get debitAccountName =>

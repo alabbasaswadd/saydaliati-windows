@@ -6,8 +6,7 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/currencies/domain/currency_conversion.dart';
 import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
-import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
-import 'package:saydaliati/features/purchases/purchase_providers.dart';
+import 'package:saydaliati/features/reports/stock_adjustments_providers.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
 import 'package:saydaliati/features/reports/presentation/utils/report_excel.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
@@ -16,7 +15,7 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_line_tab
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
-import 'package:saydaliati/features/sales/presentation/providers/sales_provider.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/features/stocks/presentation/widgets/adjust_stock_dialog.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
@@ -77,8 +76,9 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
       showViewSwitch: true,
       actions: [
         ExcelExportButton(
-          onExport: () =>
-              exportInventoryExcel(ref.read(inventoryReportProvider).value),
+          onExport: () async => exportInventoryExcel(
+              ref.read(inventoryReportProvider).value,
+              pharmacyName: await ref.read(reportPharmacyNameProvider)()),
         ),
         AppGridColumnsButton(managerGetter: () => _gridManager),
       ],
@@ -435,13 +435,7 @@ class _InventoryReportPageState extends ConsumerState<InventoryReportPage> {
       currentQuantity: batch.quantity,
     );
     if (!done) return;
-    ref.invalidate(inventoryReportProvider);
-    // التسوية تُصدِر فاتورة شراء (زيادة) أو بيع (نقص) فعلية — راجع
-    // AdjustStockHandler. بلا هذا الإبطال تبقى قائمتا الفواتير بحالتهما
-    // المخزَّنة القديمة فلا تظهر فيهما الفاتورة الجديدة إلا بتحديث يدوي.
-    ref.invalidate(salesListProvider);
-    ref.invalidate(purchasesListProvider);
-    ref.invalidate(dashboardProvider);
+    refreshAfterStockAdjustment(ref);
   }
 
   // ───────────────────────────── بطاقات ─────────────────────────────

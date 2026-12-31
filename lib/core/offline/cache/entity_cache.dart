@@ -140,7 +140,29 @@ class EntityCache<T> {
 
   /// A limited page of all cached rows (no filter) — for a browsable default
   /// list without decoding the whole table.
-  Future<List<T>> page({int limit = 100, int offset = 0}) async {
+  ///
+  /// [first] يقدّم ما يحقّقه على الباقي، ثم الاسمُ داخل كلّ قسم. تعبيرٌ ثابت
+  /// من [AppDatabase] لا نصٌّ من المستدعي: الفهرسُ لا يخدمه إلا بحرفه.
+  Future<List<T>> page({
+    int limit = 100,
+    int offset = 0,
+    Expression<int>? first,
+  }) async {
+    if (first != null) {
+      // المعرّفاتُ من الفهرس أوّلاً ثم حمولاتُ الصفحة وحدها — كما في [search]:
+      // القفزُ إلى صفحةٍ بعيدة يعبر الفهرسَ لا الحمولات.
+      final ids = db.selectOnly(db.cacheEntries)
+        ..addColumns([db.cacheEntries.id])
+        ..where(_scope)
+        ..orderBy([
+          OrderingTerm(expression: first),
+          OrderingTerm(expression: db.cacheEntries.name),
+          OrderingTerm(expression: db.cacheEntries.id),
+        ])
+        ..limit(limit, offset: offset);
+      final rows = await ids.get();
+      return _byIds([for (final r in rows) r.read(db.cacheEntries.id)!]);
+    }
     final q = db.select(db.cacheEntries)..where((_) => _scope);
     q.limit(limit, offset: offset);
     final rows = await q.get();

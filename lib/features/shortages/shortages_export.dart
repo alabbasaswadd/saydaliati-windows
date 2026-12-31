@@ -12,11 +12,13 @@ import 'package:saydaliati/shared/utils/xlsx_export.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// تصدير النواقص إلى Excel — الأعمدةُ نفسُها التي يقرؤها المورّد.
-Future<String?> exportShortagesExcel(List<Shortage> items) async {
+Future<String?> exportShortagesExcel(List<Shortage> items,
+    {required String pharmacyName}) async {
   if (items.isEmpty) return null;
   return saveAndOpenXlsx(
     baseName: 'shortages',
     sheetName: 'النواقص',
+    heading: [pharmacyName, 'النواقص — ${AppDate.ymd(DateTime.now())}'],
     headers: const [
       'الصنف',
       'الكمية المطلوبة',
@@ -59,7 +61,7 @@ String bidiSafe(String text) {
   return b.toString();
 }
 
-const PdfColor _brand = PdfColor.fromInt(0xFF0E7C66); // صيدليتي teal-green
+const PdfColor _brand = PdfColor.fromInt(0xFF096844); // زيتيُّ التطبيق
 
 /// قائمةُ نواقصَ تُرسَل للمورّد: ترويسةُ العلامة، جدولٌ واضح، وتذييلٌ
 /// بالتاريخ والعدد — نفسُ أسلوب بقية مطبوعات التطبيق (Cairo، RTL).

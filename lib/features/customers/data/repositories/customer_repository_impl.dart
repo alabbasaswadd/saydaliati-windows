@@ -57,7 +57,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
   }
 
   @override
-  Future<Result<void>> create({
+  Future<Result<Customer>> create({
     required String firstName,
     String lastName = '',
     String phone = '',
@@ -79,6 +79,7 @@ class CustomerRepositoryImpl implements CustomerRepository {
           await _local.upsert({'id': id, ...body});
           CacheFreshness.stamp(SyncEntityTypes.customers);
         }
+        return CustomerDto.fromJson({'id': id, ...body}).toEntity();
       });
 
   @override
@@ -108,10 +109,9 @@ class CustomerRepositoryImpl implements CustomerRepository {
         CacheFreshness.stamp(SyncEntityTypes.customers);
       });
 
-  Future<Result<void>> _guard(Future<void> Function() action) async {
+  Future<Result<T>> _guard<T>(Future<T> Function() action) async {
     try {
-      await action();
-      return const Result.success(null);
+      return Result.success(await action());
     } catch (error) {
       return Result.failure(mapExceptionToFailure(error));
     }

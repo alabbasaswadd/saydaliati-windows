@@ -8,7 +8,7 @@ import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_create_page.dart';
 import 'package:saydaliati/features/reports/presentation/utils/invoice_grid_pdf.dart';
 import 'package:saydaliati/features/sales/presentation/quick_return.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
@@ -53,7 +53,7 @@ class PurchaseDetailPage extends StatelessWidget {
                 try {
                   await sharePurchaseInvoicePdf(
                     purchaseToGridInvoice(purchase),
-                    pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+                    pharmacyName: await ref.read(reportPharmacyNameProvider)(),
                   );
                 } catch (e) {
                   if (context.mounted) showFailureSnackbar(context, e);
@@ -225,10 +225,7 @@ class PurchaseDetailPage extends StatelessWidget {
                         _fDiscount: TrinaCell(value: line.discount),
                       _fExpiry: TrinaCell(
                           value: line.expiryDate != null
-                              // أول المدة: اليوم ظاهرٌ دائماً، حتى لآخر الشهر.
-                              ? (purchase.isOpeningBalance
-                                  ? Formatters.expiryFull(line.expiryDate!)
-                                  : Formatters.expiry(line.expiryDate!))
+                              ? Formatters.expiry(line.expiryDate!)
                               : ''),
                       _fTotal: TrinaCell(value: line.subTotal),
                       _fIsBonusLine:

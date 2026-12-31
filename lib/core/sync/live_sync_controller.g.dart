@@ -78,7 +78,7 @@ final class LiveSyncControllerProvider
 }
 
 String _$liveSyncControllerHash() =>
-    r'afc64e1752ec718e02c7da626bdf42b4d4cd0c59';
+    r'e2f776e99b7037d65407d77042fd99a03a5da47b';
 
 /// يُبقي كاشَ هذا الجهاز مطابقاً للخادم بأقلّ ما يمكن من الطلبات.
 ///

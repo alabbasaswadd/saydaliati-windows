@@ -43,9 +43,11 @@ Future<void> shareMedicineAsImage(GlobalKey boundaryKey, String name) async {
 /// with a QR to our site).
 Future<void> shareMedicineAsPdf(
   CatalogItem item,
-  List<CatalogItem> alternatives,
-) async {
-  final bytes = await buildMedicinePdf(item, alternatives);
+  List<CatalogItem> alternatives, {
+  required String pharmacyName,
+}) async {
+  final bytes =
+      await buildMedicinePdf(item, alternatives, pharmacyName: pharmacyName);
   final name = item.sakoCode.isNotEmpty ? item.sakoCode : item.id;
   await Printing.sharePdf(bytes: bytes, filename: 'saydaliati-medicine-$name.pdf');
 }

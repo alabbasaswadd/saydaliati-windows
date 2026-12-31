@@ -61,6 +61,8 @@ abstract final class ApiEndpoints {
   // تغيّرات أسعار النشرة + الأصناف الجديدة (الخادم يحتفظ بآخر الأشهر).
   static const String catalogPriceChanges =
       '$_base/MedicineCatalog/price-changes';
+  static const String catalogReportIssue =
+      '$_base/MedicineCatalog/report-issue';
   static const String catalogSync = '$_base/MedicineCatalog/sync';
   // فحصٌ خفيف: هل تغيّر الكاتلوغ العام بعد مؤشّر الجهاز؟ الخادم يقرّر، فلا
   // مهلةَ ساعاتٍ على العميل تُؤخّر تحديثاً وقع أو تسحب ما لم يتغيّر.
@@ -117,6 +119,9 @@ abstract final class ApiEndpoints {
       '$_base/Stock/medicine/$medicineId/warehouses';
   // تسوية جرد دفعة (دواء + صلاحية + مستودع) — يُنشئ حركة إدخال/إخراج تلقائياً.
   static const String stockAdjust = '$_base/Stock/adjust';
+  // تعديل/حذف فاتورة تسوية — المعرّف من تقرير التسويات.
+  static String stockAdjustmentById(String id) =>
+      '$_base/Stock/adjustments/$id';
 
   // ---- Stock movements (read-only) ----
   static const String stockMovements = '$_base/StockMovement';
@@ -214,6 +219,8 @@ abstract final class ApiEndpoints {
   static const String users = '$_base/Users';
   static String userRole(String id) => '$_base/Users/$id/role';
   static String userActive(String id) => '$_base/Users/$id/active';
+  static const String eventLog = '$_base/EventLog';
+  static String eventLogById(String id) => '$_base/EventLog/$id';
 
   // ---- Settings ----
   static const String settings = '$_base/Setting';

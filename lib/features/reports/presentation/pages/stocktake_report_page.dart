@@ -12,6 +12,7 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_card_lis
 import 'package:saydaliati/features/reports/presentation/widgets/report_line_table.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/reports/report_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
@@ -79,8 +80,9 @@ class _StocktakeReportPageState extends ConsumerState<StocktakeReportPage> {
 
     final actions = <Widget>[
       ExcelExportButton(
-        onExport: () =>
-            exportStocktakeExcel(ref.read(stocktakeProvider).value),
+        onExport: () async => exportStocktakeExcel(
+            ref.read(stocktakeProvider).value,
+            pharmacyName: await ref.read(reportPharmacyNameProvider)()),
       ),
       AppGridColumnsButton(managerGetter: () => _gridManager),
       AppRefreshButton(

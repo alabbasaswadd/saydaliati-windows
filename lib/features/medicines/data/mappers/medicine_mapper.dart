@@ -18,6 +18,7 @@ extension MedicineDtoMapper on MedicineDto {
         purchaseCost: (purchaseCost ?? 0).toDouble(),
         netPrice: (netPrice ?? 0).toDouble(),
         isNetPriceInUsd: isNetPriceInUsd ?? false,
+        netPriceLocked: netPriceLocked ?? false,
         dosage: dosage ?? '',
         autoPriceSync: autoPriceSync ?? true,
         currency: (currency == null || currency!.trim().isEmpty)

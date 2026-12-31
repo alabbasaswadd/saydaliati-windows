@@ -9,9 +9,10 @@ import 'package:saydaliati/features/purchases/domain/entities/purchase.dart';
 import 'package:saydaliati/features/reports/domain/entities/purchases_grid.dart';
 import 'package:saydaliati/features/reports/domain/entities/sales_grid.dart';
 import 'package:saydaliati/features/sales/presentation/utils/invoice_pdf.dart';
+import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
 
-const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
-const PdfColor _brandDark = PdfColor.fromInt(0xFF0B7A50);
+const PdfColor _brand = PdfColor.fromInt(0xFF096844);
+const PdfColor _brandDark = PdfColor.fromInt(0xFF064D32);
 
 const _payLabels = {
   1: 'نقدي',
@@ -56,13 +57,14 @@ pw.Widget _header(pw.MemoryImage? logo, pw.Font bold, pw.Font regular,
             ),
           if (logo != null) pw.SizedBox(width: 10),
           pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.start, children: [
-            pw.Text('صيدليتي',
-                style: pw.TextStyle(
-                    font: bold, fontSize: 20, color: PdfColors.white)),
-            if (pharmacyName.isNotEmpty)
-              pw.Text(pharmacyName,
+            // اسمُ الصيدلية هو العنوان؛ واسمُ التطبيق في التذييل.
+            pw.ConstrainedBox(
+              constraints: const pw.BoxConstraints(maxWidth: 260),
+              child: pw.Text(
+                  bidiSafe(pharmacyName.isEmpty ? 'صيدليتي' : pharmacyName),
                   style: pw.TextStyle(
-                      font: regular, fontSize: 11, color: PdfColors.white)),
+                      font: bold, fontSize: 18, color: PdfColors.white)),
+            ),
           ]),
         ]),
         pw.Column(crossAxisAlignment: pw.CrossAxisAlignment.end, children: [
@@ -138,8 +140,11 @@ Future<void> shareSalesInvoicePdf(SalesGridInvoice inv,
 /// فاتورة مشتريات كـ PDF بهوية صيدليتي.
 Future<Uint8List> buildPurchaseInvoicePdf(PurchasesGridInvoice inv,
     {required String pharmacyName}) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
+  // خطوطٌ من أصول التطبيق: الملفُّ يُبنى بلا إنترنت.
+  final regular =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf'));
+  final bold =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Bold.ttf'));
   final logo = await _logo();
   final nf = NumberFormat('#,##0.##');
   final df = DateFormat('yyyy-MM-dd  HH:mm');
@@ -165,7 +170,7 @@ Future<Uint8List> buildPurchaseInvoicePdf(PurchasesGridInvoice inv,
         ),
         if (inv.supplierName.isNotEmpty) ...[
           pw.SizedBox(height: 4),
-          pw.Text('المورّد: ${inv.supplierName}'),
+          pw.Text(bidiSafe('المورّد: ${inv.supplierName}')),
         ],
         pw.SizedBox(height: 12),
         pw.TableHelper.fromTextArray(
@@ -185,8 +190,8 @@ Future<Uint8List> buildPurchaseInvoicePdf(PurchasesGridInvoice inv,
           data: [
             for (final it in inv.items)
               [
-                it.brandName,
-                it.unitName,
+                bidiSafe(it.brandName),
+                bidiSafe(it.unitName),
                 nf.format(it.quantity),
                 it.bonusQuantity > 0 ? nf.format(it.bonusQuantity) : '—',
                 nf.format(it.unitPrice),

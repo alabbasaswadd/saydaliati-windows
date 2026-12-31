@@ -120,7 +120,7 @@ class _StockMovementsPageState extends ConsumerState<StockMovementsPage> {
       // تلوين خفيف لكامل السطر بلون الحركة.
       body: async.when(
         loading: () => const LoadingState(),
-        error: (e, _) => Center(child: Text(e.toString())),
+        error: (e, _) => ErrorState.fromError(e),
         data: (movements) {
           if (movements.isEmpty) {
             return const Center(child: Text(AppStrings.noMovements));

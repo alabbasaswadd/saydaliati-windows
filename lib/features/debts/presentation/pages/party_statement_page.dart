@@ -10,7 +10,9 @@ import 'package:saydaliati/features/debts/debt_providers.dart';
 import 'package:saydaliati/features/debts/domain/party_debt.dart';
 import 'package:saydaliati/features/debts/domain/party_statement.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
@@ -57,6 +59,7 @@ class _PartyStatementPageState extends ConsumerState<PartyStatementPage> {
       );
 
   Future<void> _exportPdf(PartyStatement s, String? code) async {
+    if (!planAllows(context, PlanKeys.export)) return;
     try {
       await shareAccountStatementPdf(
         AccountStatement(
@@ -79,7 +82,7 @@ class _PartyStatementPageState extends ConsumerState<PartyStatementPage> {
               ),
           ],
         ),
-        pharmacyName: ref.read(pharmacyNameProvider).value ?? '',
+        pharmacyName: await ref.read(reportPharmacyNameProvider)(),
         from: _period?.start,
         to: _period?.end,
       );

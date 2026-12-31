@@ -12,19 +12,19 @@ class PlanLook {
   factory PlanLook.of(int index) => switch (index) {
         <= 0 => PlanLook._(
             Icons.storefront_rounded,
-            [AppColors.primaryDark, Color.lerp(AppColors.primaryDark, AppColors.primary, .7)!],
+            [AppColors.planBase, Color.lerp(AppColors.planBase, AppColors.planBright, .7)!],
             AppColors.primary,
           ),
         1 => PlanLook._(
             Icons.workspace_premium_rounded,
-            [AppColors.primaryDark, Color.lerp(AppColors.primaryDark, AppColors.secondary, .75)!],
+            [AppColors.planBase, Color.lerp(AppColors.planBase, AppColors.secondary, .75)!],
             AppColors.secondary,
           ),
         _ => PlanLook._(
             Icons.auto_awesome_rounded,
             [
-              Color.lerp(AppColors.primaryDark, Colors.black, .62)!,
-              Color.lerp(AppColors.primaryDark, Colors.black, .15)!,
+              Color.lerp(AppColors.planBase, Colors.black, .62)!,
+              Color.lerp(AppColors.planBase, Colors.black, .15)!,
             ],
             AppColors.warning,
           ),

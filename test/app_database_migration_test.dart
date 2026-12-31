@@ -51,6 +51,7 @@ void main() {
       'cache_parent',
       'cache_code',
       'cache_search',
+      'cache_entries_catalog_price_rank',
     ]) {
       await db.customStatement('DROP INDEX IF EXISTS $i');
     }
@@ -86,6 +87,7 @@ void main() {
         'cache_parent',
         'cache_code',
         'cache_search',
+      'cache_entries_catalog_price_rank',
       ]),
     );
     expect(await hasCursorId(db), isTrue);

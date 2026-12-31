@@ -43,6 +43,7 @@ class PosInvoicePanel extends StatelessWidget {
     required this.paymentMethod,
     required this.onPaymentMethodChanged,
     required this.onSave,
+    this.onSaveAndPrint,
     super.key,
   });
 
@@ -71,6 +72,9 @@ class PosInvoicePanel extends StatelessWidget {
   final ValueChanged<String> onInvoiceDiscountChanged;
 
   final VoidCallback? onSave;
+
+  /// «حفظ وطباعة» — يحفظ ثم يطبع مباشرةً بطريقة الدفع المختارة.
+  final VoidCallback? onSaveAndPrint;
 
   final PaymentMethod paymentMethod;
   final ValueChanged<PaymentMethod> onPaymentMethodChanged;
@@ -135,6 +139,7 @@ class PosInvoicePanel extends StatelessWidget {
                 onPaymentMethodChanged: onPaymentMethodChanged,
                 submitting: submitting,
                 onSave: onSave,
+                onSaveAndPrint: onSaveAndPrint,
               ),
             ],
           );
@@ -564,6 +569,7 @@ class _Footer extends StatelessWidget {
     required this.onPaymentMethodChanged,
     required this.submitting,
     required this.onSave,
+    required this.onSaveAndPrint,
   });
 
   final PaymentMethod paymentMethod;
@@ -580,6 +586,7 @@ class _Footer extends StatelessWidget {
   final String currencyCode;
   final bool submitting;
   final VoidCallback? onSave;
+  final VoidCallback? onSaveAndPrint;
 
   /// الصافي لا يهبط دون الصفر: خصمٌ يفوق الإجمالي يُقرأ كمبلغٍ مستحقٍّ
   /// للزبون، وهو ما لا تعنيه فاتورة بيع.
@@ -701,31 +708,56 @@ class _Footer extends StatelessWidget {
           // وتجد الزرَّ حيث وقفت.
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: SizedBox(
-              height: AppSizes.buttonHeight,
-              child: FilledButton.icon(
-                onPressed: submitting ? null : onSave,
-                style: FilledButton.styleFrom(
-                  backgroundColor: pos.primary,
-                  foregroundColor: pos.onPrimary,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.lg,
-                  ),
-                ),
-                icon: submitting
-                    ? SizedBox(
-                        width: AppSizes.iconSm,
-                        height: AppSizes.iconSm,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          color: pos.onPrimary,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  if (onSaveAndPrint != null) ...[
+                    OutlinedButton.icon(
+                      onPressed: submitting ? null : onSaveAndPrint,
+                      style: OutlinedButton.styleFrom(
+                        minimumSize: const Size(0, AppSizes.buttonHeight),
+                        foregroundColor: pos.primary,
+                        side: BorderSide(color: pos.primary),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
                         ),
-                      )
-                    : const Icon(Icons.check_circle_outline),
-                label: Text(
-                  submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
-                  style: const TextStyle(fontWeight: FontWeight.w700),
-                ),
+                      ),
+                      icon: const Icon(Icons.print_outlined),
+                      label: const Text(
+                        'حفظ وطباعة',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    AppSpacing.hSm,
+                  ],
+                  FilledButton.icon(
+                    onPressed: submitting ? null : onSave,
+                    style: FilledButton.styleFrom(
+                      minimumSize: const Size(0, AppSizes.buttonHeight),
+                      backgroundColor: pos.primary,
+                      foregroundColor: pos.onPrimary,
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: AppSpacing.lg,
+                      ),
+                    ),
+                    icon: submitting
+                        ? SizedBox(
+                            width: AppSizes.iconSm,
+                            height: AppSizes.iconSm,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: pos.onPrimary,
+                            ),
+                          )
+                        : const Icon(Icons.check_circle_outline),
+                    label: Text(
+                      submitting ? 'جارٍ الحفظ…' : 'حفظ الفاتورة',
+                      style: const TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),

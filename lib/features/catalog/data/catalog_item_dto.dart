@@ -21,12 +21,18 @@ abstract final class CatalogItemDto {
         note: _s(j['note']),
         usage: _s(j['usage']),
         dosage: _s(j['dosage']),
-        pricePharmacist: _d(j['pricePharmacist']),
         pricePublic: _d(j['pricePublic']),
         currency: (() {
           final c = _s(j['currency']).toUpperCase();
           return c.isEmpty ? 'SYP' : c;
         })(),
+        // سعرُ النت هو نفسُه سعرُ الصيدلاني. الخادمُ يرسله باسميه، والمرآةُ المحلية
+        // قد تحمل صفوفاً سُحبت من خادمٍ أقدم وفيها أحدُهما وحده.
+        netPrice: _d(j['pricePharmacist']) > 0
+            ? _d(j['pricePharmacist'])
+            : (j['isNetPriceInUsd'] == true ? 0 : _d(j['netPrice'])),
+        netPriceLocked:
+            j['netPriceLocked'] == true || j['pharmacistPriceLocked'] == true,
       );
 
   static CatalogManufacturer manufacturerFromJson(Map<String, dynamic> j) =>

@@ -67,9 +67,10 @@ class _VoucherFormDialogState extends ConsumerState<_VoucherFormDialog> {
   /// المبلغ الأصلي بعملة السند إن توفّر، وإلا المبلغ بالعملة الأساسية.
   static String _amountTextForExisting(Voucher? v) {
     if (v == null) return '';
-    final orig = v.originalTotal;
-    if (orig > 0) return orig.toString();
-    return v.totalDebit > 0 ? v.totalDebit.toString() : '';
+    final amount = v.enteredTotal;
+    return amount > 0
+        ? amount.toString().replaceFirst(RegExp(r'\.0+$'), '')
+        : '';
   }
 
   @override
@@ -85,6 +86,8 @@ class _VoucherFormDialogState extends ConsumerState<_VoucherFormDialog> {
   /// _suggestCurrencyForAccount: المدين أولاً، الدائن احتياطياً.
   String? _currencyIdForExisting() {
     final v = widget.existing!;
+    // الخادم يقول العملة التي كُتب بها السند؛ والاستنتاجُ لخادمٍ أقدم.
+    if (v.exchangeRate != null) return v.currencyId;
     final debitId =
         v.lines.where((l) => l.debit > 0).map((l) => l.accountId).firstOrNull;
     final debitAccount =

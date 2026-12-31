@@ -67,11 +67,11 @@
    },
    {
     "key": "notify.push.alerts",
-    "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+    "nameAr": "إشعار يومي بقرب انتهاء الصلاحية",
     "groupAr": "التنبيهات على الجهاز",
     "included": true,
     "valueText": "",
-    "comingSoon": true
+    "comingSoon": false
    },
    {
     "key": "ai.inventory",
@@ -93,15 +93,15 @@
     "key": "ai.ask.weekly",
     "nameAr": "أسئلة المساعد اللغوي",
     "groupAr": "الذكاء",
-    "included": true,
-    "valueText": "10 أسئلة أسبوعياً",
+    "included": false,
+    "valueText": "",
     "comingSoon": false
    },
    {
     "key": "ai.digest.weekly",
     "nameAr": "ملخّص أسبوعي مكتوب",
     "groupAr": "الذكاء",
-    "included": true,
+    "included": false,
     "valueText": "",
     "comingSoon": true
    },
@@ -120,6 +120,22 @@
     "included": true,
     "valueText": "أولوية خلال ٢٤ ساعة",
     "comingSoon": false
+   },
+   {
+    "key": "client.windows",
+    "nameAr": "نسخة ويندوز",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
+   },
+   {
+    "key": "catalog.net-price",
+    "nameAr": "أسعار النت",
+    "groupAr": "الحسابات والمزامنة",
+    "included": true,
+    "valueText": "",
+    "comingSoon": false
    }
   ]
  },
@@ -130,13 +146,6 @@
    "used": 1,
    "limit": 3,
    "resetsOn": null
-  },
-  {
-   "key": "ai.ask.weekly",
-   "nameAr": "أسئلة المساعد اللغوي",
-   "used": 0,
-   "limit": 10,
-   "resetsOn": "2027-01-01T21:00:00Z"
   }
  ],
  "plans": [
@@ -207,11 +216,11 @@
     },
     {
      "key": "notify.push.alerts",
-     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "nameAr": "إشعار يومي بقرب انتهاء الصلاحية",
      "groupAr": "التنبيهات على الجهاز",
      "included": false,
      "valueText": "",
-     "comingSoon": true
+     "comingSoon": false
     },
     {
      "key": "ai.inventory",
@@ -259,6 +268,22 @@
      "groupAr": "الدعم",
      "included": true,
      "valueText": "واتساب ضمن ساعات العمل",
+     "comingSoon": false
+    },
+    {
+     "key": "client.windows",
+     "nameAr": "نسخة ويندوز",
+     "groupAr": "الحسابات والمزامنة",
+     "included": false,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.net-price",
+     "nameAr": "أسعار النت",
+     "groupAr": "الحسابات والمزامنة",
+     "included": false,
+     "valueText": "",
      "comingSoon": false
     }
    ]
@@ -330,11 +355,11 @@
     },
     {
      "key": "notify.push.alerts",
-     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "nameAr": "إشعار يومي بقرب انتهاء الصلاحية",
      "groupAr": "التنبيهات على الجهاز",
      "included": true,
      "valueText": "",
-     "comingSoon": true
+     "comingSoon": false
     },
     {
      "key": "ai.inventory",
@@ -356,15 +381,15 @@
      "key": "ai.ask.weekly",
      "nameAr": "أسئلة المساعد اللغوي",
      "groupAr": "الذكاء",
-     "included": true,
-     "valueText": "10 أسئلة أسبوعياً",
+     "included": false,
+     "valueText": "",
      "comingSoon": false
     },
     {
      "key": "ai.digest.weekly",
      "nameAr": "ملخّص أسبوعي مكتوب",
      "groupAr": "الذكاء",
-     "included": true,
+     "included": false,
      "valueText": "",
      "comingSoon": true
     },
@@ -382,6 +407,22 @@
      "groupAr": "الدعم",
      "included": true,
      "valueText": "أولوية خلال ٢٤ ساعة",
+     "comingSoon": false
+    },
+    {
+     "key": "client.windows",
+     "nameAr": "نسخة ويندوز",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.net-price",
+     "nameAr": "أسعار النت",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
      "comingSoon": false
     }
    ]
@@ -453,11 +494,11 @@
     },
     {
      "key": "notify.push.alerts",
-     "nameAr": "تنبيهات الصلاحية والنفاد والذمم",
+     "nameAr": "إشعار يومي بقرب انتهاء الصلاحية",
      "groupAr": "التنبيهات على الجهاز",
      "included": true,
      "valueText": "",
-     "comingSoon": true
+     "comingSoon": false
     },
     {
      "key": "ai.inventory",
@@ -480,7 +521,7 @@
      "nameAr": "أسئلة المساعد اللغوي",
      "groupAr": "الذكاء",
      "included": true,
-     "valueText": "40 سؤالاً أسبوعياً",
+     "valueText": "12 سؤالاً أسبوعياً",
      "comingSoon": false
     },
     {
@@ -505,6 +546,22 @@
      "groupAr": "الدعم",
      "included": true,
      "valueText": "قناة مباشرة",
+     "comingSoon": false
+    },
+    {
+     "key": "client.windows",
+     "nameAr": "نسخة ويندوز",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
+     "comingSoon": false
+    },
+    {
+     "key": "catalog.net-price",
+     "nameAr": "أسعار النت",
+     "groupAr": "الحسابات والمزامنة",
+     "included": true,
+     "valueText": "",
      "comingSoon": false
     }
    ]

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/presentation/medicine_share.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/catalog_net_price.dart';
+import 'package:saydaliati/features/catalog/presentation/widgets/report_medicine_dialog.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/adaptive_modal.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -60,7 +64,8 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
       } else {
         AppSnackbar.info(context, 'جارٍ تجهيز ملف PDF…');
         final alts = await ref.read(catalogItemAlternativesProvider(item.id).future);
-        await shareMedicineAsPdf(item, alts);
+        await shareMedicineAsPdf(item, alts,
+            pharmacyName: await ref.read(reportPharmacyNameProvider)());
       }
     } catch (e) {
       if (mounted) AppSnackbar.error(context, failureWithContext('تعذّرت المشاركة', e));
@@ -76,6 +81,16 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
       appBar: AppBar(
         title: Text(item.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
+          IconButton(
+            tooltip: AppStrings.reportIssue,
+            icon: const Icon(Icons.flag_outlined),
+            onPressed: () => showReportMedicineIssue(
+              context,
+              name: item.displayName,
+              barcode: item.barcode,
+              catalogItemId: item.id,
+            ),
+          ),
           IconButton(
             tooltip: 'مشاركة',
             icon: const Icon(Icons.share_outlined),
@@ -109,6 +124,21 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
               ),
             ),
           ),
+          // خارج البطاقة عمداً: تلك تُشارَك صورةً، وسعرُ النت شأنُ الصيدلية.
+          if (item.netPrice > 0 || item.netPriceLocked)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md, AppSpacing.sm, AppSpacing.md, 0),
+              child: Row(
+                children: [
+                  Text(AppStrings.netPriceLabel,
+                      style: theme.textTheme.labelMedium
+                          ?.copyWith(color: semantic.textSecondary)),
+                  const SizedBox(width: AppSpacing.sm),
+                  CatalogNetPrice(item: item),
+                ],
+              ),
+            ),
           const SizedBox(height: AppSpacing.lg),
           OutlinedButton.icon(
             onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(

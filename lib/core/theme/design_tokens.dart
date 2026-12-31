@@ -12,9 +12,9 @@ library design_tokens;
 // ─── COLOR TOKENS ──────────────────────────────────────────────────────────
 //
 // Brand — Emerald pharmacy green
-//   primary:       #0FA06A  (main interactive elements, sidebar active state)
-//   primaryDark:   #0B7A50  (pressed states, dark mode primary)
-//   primaryLight:  #45C295  (light accents, dark mode primary)
+//   primary:       #096844  (main interactive elements, sidebar active state)
+//   primaryDark:   #064D32  (pressed states, dark mode primary)
+//   primaryLight:  #5DBB93  (light accents, dark mode primary)
 //   secondary:     #2F80ED  (medical blue, secondary actions)
 //   secondaryContainer:   #E4EEFC / onSecondaryContainer:   #123F7D  (light)
 //   secondaryContainer:   #152A41 / onSecondaryContainer:   #A8CBF7  (dark)
@@ -149,9 +149,9 @@ library design_tokens;
 // أولاً ثم تُنفَّذ هناك — لا أرقام ولا ألوان مباشرة في ودجات POS.
 //
 // Brand (PosBrand — صريحةٌ في السمة الفاتحة، ومشتقّةٌ من الثيم في الداكنة)
-//   primary:        #119B70   أخضر الصيدلية — وهو لون الأسعار نفسه
-//   primaryDeep:    #0C7554   نصٌّ أخضر فوق الأسطح النعناعية (تباين كافٍ)
-//   primarySoft:    #E8F4F0   أرضية «مُختار» و«تحت الفأرة»
+//   primary:        #096844   أخضر الصيدلية — وهو لون الأسعار نفسه
+//   primaryDeep:    #064D32   نصٌّ أخضر فوق الأسطح النعناعية (تباين كافٍ)
+//   primarySoft:    #E7F2ED   أرضية «مُختار» و«تحت الفأرة»
 //   background:     #F5F7F8   أرضية الكاتلوغ وكتلة الملخّص ورأس الجدول
 //   surface:        #FFFFFF   الكرت ولوحة الفاتورة
 //   text:           #263238   النصّ الأساسي
@@ -216,7 +216,7 @@ library design_tokens;
 // Iconography — **لا صور للأدوية، ولا تُضاف**: صورةُ علبةٍ لا تُفرّق دواءً
 // عن دواء، والشكلُ الصيدلاني يفعل ما كانت الصورة تَعِد به.
 //   الأيقونة والـaccent من PosCategory.iconOf/colorOf حسب DosageForm:
-//     أقراص   medication_outlined        #119B70
+//     أقراص   medication_outlined        #096844
 //     كبسولات local_pharmacy_outlined    #0E7490
 //     شراب    medication_liquid_outlined #C2410C
 //     حقن     vaccines_outlined          #2563EB

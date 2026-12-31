@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/features/catalog/domain/net_price_hint.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/purchases/domain/entities/create_purchase_input.dart';
@@ -34,7 +35,8 @@ Future<String?> createOpeningBatches({
       orElse: () => units.first,
     ),
   );
-  final cost = OpeningBalancePricing.suggestedCost(unit.salePrice, '');
+  final cost = (await netPriceHintOfMedicine(ref, medicine)).forUnit(unit) ??
+      OpeningBalancePricing.suggestedCost(unit.salePrice, '');
   final total = batches.fold<double>(0, (t, b) => t + b.quantity * cost);
 
   final result = await ref.read(purchaseRepositoryProvider).create(

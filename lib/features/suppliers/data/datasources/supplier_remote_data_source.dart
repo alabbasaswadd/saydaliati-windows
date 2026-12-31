@@ -16,8 +16,11 @@ class SupplierRemoteDataSource {
     return list.whereType<Map<String, dynamic>>().toList();
   }
 
-  Future<void> create(Map<String, dynamic> body) =>
-      _api.post(ApiEndpoints.suppliers, data: body);
+  /// ينشئ مورّداً ويعيد معرّفه (من حمولة `{ id }`).
+  Future<String> create(Map<String, dynamic> body) async {
+    final data = await _api.post(ApiEndpoints.suppliers, data: body);
+    return data is Map ? (data['id']?.toString() ?? '') : '';
+  }
 
   Future<void> update(String id, Map<String, dynamic> body) =>
       _api.put(ApiEndpoints.supplierById(id), data: body);

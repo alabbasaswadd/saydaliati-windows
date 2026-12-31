@@ -6,17 +6,21 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 import 'package:saydaliati/features/vouchers/domain/entities/voucher.dart';
+import 'package:saydaliati/features/shortages/shortages_export.dart' show bidiSafe;
 
 /// الهوية البصرية لصيدليتي على مستندات الـPDF: الأخضر الزمرّدي الأساسي.
-const PdfColor _brand = PdfColor.fromInt(0xFF0FA06A);
-const PdfColor _brandDark = PdfColor.fromInt(0xFF0B7A50);
+const PdfColor _brand = PdfColor.fromInt(0xFF096844);
+const PdfColor _brandDark = PdfColor.fromInt(0xFF064D32);
 
 /// يبني سند قيد كـ PDF (A4، عربي RTL) بترويسة تحمل شعار صيدليتي واسم الصيدلية،
-/// وجدول القيد (الحساب / مدين / دائن) والإجمالي. يُستعمل خطّ Cairo من الشبكة
-/// (كما في فاتورة البيع) فلا حاجة لتضمين خطّ.
+/// وجدول القيد (الحساب / مدين / دائن) والإجمالي. خطّ Cairo من
+/// أصول التطبيق فيُبنى بلا إنترنت.
 Future<Uint8List> buildVoucherPdf(Voucher v, {required String pharmacyName}) async {
-  final regular = await PdfGoogleFonts.cairoRegular();
-  final bold = await PdfGoogleFonts.cairoBold();
+  // خطوطٌ من أصول التطبيق: الملفُّ يُبنى بلا إنترنت.
+  final regular =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Regular.ttf'));
+  final bold =
+      pw.Font.ttf(await rootBundle.load('assets/fonts/Cairo-Pdf-Bold.ttf'));
 
   // الشعار من أصول التطبيق (أيقونة صيدليتي) — يُتجاوَز بهدوء إن تعذّر.
   pw.MemoryImage? logo;
@@ -61,7 +65,7 @@ Future<Uint8List> buildVoucherPdf(Voucher v, {required String pharmacyName}) asy
                 color: PdfColors.grey100,
                 borderRadius: pw.BorderRadius.circular(6),
               ),
-              child: pw.Text('البيان: ${v.description}'),
+              child: pw.Text(bidiSafe('البيان: ${v.description}')),
             ),
             pw.SizedBox(height: 14),
           ],
@@ -70,7 +74,7 @@ Future<Uint8List> buildVoucherPdf(Voucher v, {required String pharmacyName}) asy
             headers: ['الحساب', 'مدين', 'دائن'],
             data: [
               for (final l in v.lines)
-                [l.accountName, money(l.debit), money(l.credit)],
+                [bidiSafe(l.accountName), money(l.debit), money(l.credit)],
             ],
             headerStyle: pw.TextStyle(font: bold, color: PdfColors.white),
             headerDecoration: const pw.BoxDecoration(color: _brand),
@@ -159,13 +163,14 @@ pw.Widget _header(
             pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.start,
               children: [
-                pw.Text('صيدليتي',
-                    style: pw.TextStyle(
-                        font: bold, fontSize: 20, color: PdfColors.white)),
-                if (pharmacyName.isNotEmpty)
-                  pw.Text(pharmacyName,
+                // اسمُ الصيدلية هو العنوان؛ واسمُ التطبيق في التذييل.
+                pw.ConstrainedBox(
+                  constraints: const pw.BoxConstraints(maxWidth: 260),
+                  child: pw.Text(
+                      bidiSafe(pharmacyName.isEmpty ? 'صيدليتي' : pharmacyName),
                       style: pw.TextStyle(
-                          font: regular, fontSize: 11, color: PdfColors.white)),
+                          font: bold, fontSize: 18, color: PdfColors.white)),
+                ),
               ],
             ),
           ],

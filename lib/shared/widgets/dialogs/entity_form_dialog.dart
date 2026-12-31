@@ -139,6 +139,7 @@ class _EntityFormDialogState extends State<_EntityFormDialog> {
                             label: f.label,
                             hint: f.hint,
                             isRequired: f.isRequired,
+                            onFieldSubmitted: (_) => _submit(),
                             validator: f.isRequired
                                 ? (v) => (v == null || v.trim().isEmpty)
                                     ? AppStrings.requiredField

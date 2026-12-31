@@ -13,7 +13,7 @@ import 'package:saydaliati/shared/widgets/states/app_states.dart';
 /// حقل اختيار عميل بالبحث: يعرض العميل المختار، وبالنقر يفتح بوب أب بحث —
 /// كتابة الاسم أو الهاتف تُصفّي القائمة فوراً. نفس أسلوب [AccountPickerField]،
 /// يُستخدَم بواجهة فاتورة المبيعات.
-class CustomerPickerField extends StatelessWidget {
+class CustomerPickerField extends StatefulWidget {
   const CustomerPickerField({
     required this.customers,
     required this.selectedId,
@@ -42,26 +42,38 @@ class CustomerPickerField extends StatelessWidget {
   final bool compact;
 
   @override
+  State<CustomerPickerField> createState() => _CustomerPickerFieldState();
+}
+
+class _CustomerPickerFieldState extends State<CustomerPickerField> {
+  /// آخرُ ما اختير هنا: المضافُ للتوّ يُعرض باسمه قبل أن تُحدَّث القائمة.
+  Customer? _picked;
+
+  @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    final selected = customers.where((c) => c.id == selectedId).firstOrNull;
+    final selected =
+        widget.customers.where((c) => c.id == widget.selectedId).firstOrNull ??
+            (_picked?.id == widget.selectedId ? _picked : null);
     final text = selected?.fullName.isNotEmpty == true ? selected!.fullName : null;
 
     Future<void> pick() async {
-      final picked = await showCustomerPicker(context, customers);
-      if (picked != null) onSelected(picked);
+      final picked = await showCustomerPicker(context, widget.customers);
+      if (picked == null || !mounted) return;
+      _picked = picked;
+      widget.onSelected(picked);
     }
 
-    if (compact) {
+    if (widget.compact) {
       return AppToolbarField(
         icon: Icons.person_outline,
-        label: label,
+        label: widget.label,
         value: text,
-        placeholder: hint ?? 'اختر عميلاً',
+        placeholder: widget.hint ?? 'اختر عميلاً',
         // زر المسح بحجم الأيقونات نفسه (لا IconButton بمربّع لمس 48px يرفع
         // الحقل عن سطر الشريط)، ويظهر فقط حين يكون هناك اختيار فعلي.
-        trailing: allowClear && selected != null
-            ? _ClearButton(onPressed: onCleared)
+        trailing: widget.allowClear && selected != null
+            ? _ClearButton(onPressed: widget.onCleared)
             : toolbarTrailingIcon(context, Icons.search),
         onTap: pick,
       );
@@ -72,12 +84,12 @@ class CustomerPickerField extends StatelessWidget {
       onTap: pick,
       child: InputDecorator(
         decoration: InputDecoration(
-          labelText: label,
+          labelText: widget.label,
           prefixIcon: const Icon(Icons.person_outline),
-          suffixIcon: allowClear && selected != null
+          suffixIcon: widget.allowClear && selected != null
               ? IconButton(
                   icon: const Icon(Icons.close, size: 18),
-                  onPressed: onCleared,
+                  onPressed: widget.onCleared,
                 )
               : const Padding(
                   padding: EdgeInsets.only(right: AppSpacing.sm),
@@ -85,7 +97,7 @@ class CustomerPickerField extends StatelessWidget {
                 ),
         ),
         child: Text(
-          text ?? (hint ?? 'اختر عميلاً'),
+          text ?? (widget.hint ?? 'اختر عميلاً'),
           overflow: TextOverflow.ellipsis,
           style: selected == null
               ? theme.textTheme.bodyMedium?.copyWith(color: theme.hintColor)
@@ -139,52 +151,50 @@ class _CustomerPickerDialog extends ConsumerStatefulWidget {
 
 class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
   String _query = '';
-  late List<Customer> _customers = widget.customers;
   bool _adding = false;
 
   /// يفتح نموذج إضافة عميل سريع، ثم يُحدِّد العميل الجديد تلقائياً (يُغلِق
   /// هذا البوب أب بنتيجته) — بلا حاجة للعودة والبحث عنه يدوياً.
   Future<void> _addNew() async {
+    final typed = _query.trim();
+    final isPhone = RegExp(r'^[+\d\s-]+$').hasMatch(typed);
     final values = await showEntityFormDialog(
       context,
       title: AppStrings.addCustomer,
       icon: Icons.person_add_alt_1_outlined,
-      fields: const [
-        EntityField(key: 'firstName', label: AppStrings.firstName, isRequired: true),
-        EntityField(key: 'lastName', label: AppStrings.lastName),
-        EntityField(key: 'phone', label: AppStrings.phone),
-        EntityField(key: 'address', label: AppStrings.address),
+      fields: [
+        // ما كُتب في البحث ولم يوجد هو الاسم أو الهاتف — لا يُكتب مرّتين.
+        EntityField(
+          key: 'firstName',
+          label: AppStrings.firstName,
+          initial: isPhone ? null : typed,
+          isRequired: true,
+        ),
+        const EntityField(key: 'lastName', label: AppStrings.lastName),
+        EntityField(
+          key: 'phone',
+          label: AppStrings.phone,
+          initial: isPhone ? typed : null,
+        ),
+        const EntityField(key: 'address', label: AppStrings.address),
       ],
     );
     if (values == null || !mounted) return;
 
     setState(() => _adding = true);
-    final firstName = values['firstName']!;
-    final lastName = values['lastName'] ?? '';
-    final phone = values['phone'] ?? '';
     final result = await ref.read(customerRepositoryProvider).create(
-          firstName: firstName,
-          lastName: lastName,
-          phone: phone,
+          firstName: values['firstName']!,
+          lastName: values['lastName'] ?? '',
+          phone: values['phone'] ?? '',
           address: values['address'] ?? '',
         );
     if (!mounted) return;
     setState(() => _adding = false);
 
     result.fold(
-      (_) async {
+      (created) {
         ref.invalidate(customersProvider);
-        final fresh = await ref.read(customersProvider.future);
-        if (!mounted) return;
-        final created = fresh
-            .where((c) =>
-                c.firstName == firstName && c.lastName == lastName && c.phone == phone)
-            .lastOrNull;
-        if (created != null) {
-          Navigator.of(context).pop(created);
-        } else {
-          setState(() => _customers = fresh);
-        }
+        Navigator.of(context).pop(created);
       },
       (failure) => showFailureSnackbar(context, failure),
     );
@@ -195,8 +205,8 @@ class _CustomerPickerDialogState extends ConsumerState<_CustomerPickerDialog> {
     final theme = Theme.of(context);
     final q = _query.trim().toLowerCase();
     final items = q.isEmpty
-        ? _customers
-        : _customers
+        ? widget.customers
+        : widget.customers
             .where((c) =>
                 c.fullName.toLowerCase().contains(q) || c.phone.toLowerCase().contains(q))
             .toList();

@@ -12,14 +12,17 @@ import 'package:saydaliati/features/expenses/presentation/pages/expenses_list_pa
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_detail_page.dart';
 import 'package:saydaliati/features/purchases/presentation/pages/purchase_returns_list_page.dart';
 import 'package:saydaliati/features/purchases/purchase_providers.dart';
+import 'package:saydaliati/features/reports/domain/report_period.dart';
+import 'package:saydaliati/features/reports/presentation/pages/adjustments_report_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_detail_page.dart';
 import 'package:saydaliati/features/sales/presentation/pages/sale_returns_list_page.dart';
 import 'package:saydaliati/features/sales/sale_providers.dart';
-import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/settings/report_pharmacy_name.dart';
 import 'package:saydaliati/features/vouchers/domain/entities/voucher.dart';
 import 'package:saydaliati/features/vouchers/presentation/pages/voucher_entry_page.dart';
 import 'package:saydaliati/features/vouchers/presentation/pages/voucher_form_dialog.dart';
 import 'package:saydaliati/features/vouchers/presentation/utils/voucher_pdf.dart';
+import 'package:saydaliati/features/vouchers/presentation/widgets/voucher_view_dialog.dart';
 import 'package:saydaliati/features/vouchers/voucher_providers.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
@@ -30,9 +33,8 @@ import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
 import 'package:saydaliati/shared/widgets/states/app_states.dart';
 import 'package:trina_grid/trina_grid.dart';
 
-/// السندات (قيود محاسبية) — يدوية أو تابعة لفاتورة/مصروف/مرتجع. السندات
-/// التابعة (علامة القفل) لا تُحذَف من هنا — فقط من مصدرها؛ أيقونة خاصة بها
-/// تفتح المستند الأصلي.
+/// السندات (قيود محاسبية): اليدوي يُعدَّل ويُحذف من هنا، والمولّد من فاتورة أو
+/// مصروف أو مرتجع أو مخزون للعرض فقط — يتغيّر بتغيّر مصدره، وأيقونةٌ تفتحه.
 
 /// الأحدث أولاً — **بترتيبٍ كليّ لا يترك المتساوين للصدفة.**
 ///
@@ -68,10 +70,19 @@ class VouchersListPage extends ConsumerWidget {
 
   Future<void> _edit(BuildContext context, WidgetRef ref, Voucher v, List<Account> accounts) async {
     if (v.hasOrigin) {
-      await showErrorDialog(context, message: 'هذا السند تابع لمصدر — لا يمكن تعديله من هنا');
+      await showErrorDialog(context, message: v.lockedReason);
       return;
     }
-    if (accounts.isEmpty) return;
+    if (!v.isTwoSided) {
+      await showErrorDialog(context,
+          message: 'هذا السند له أكثر من طرفين — احذفه وأنشئه من جديد');
+      return;
+    }
+    if (accounts.isEmpty) {
+      AppSnackbar.error(context, 'لم تُحمَّل الحسابات بعد — أعد المحاولة');
+      ref.invalidate(accountsListProvider);
+      return;
+    }
     final saved = await showVoucherFormDialog(context, accounts: accounts, existing: v);
     if (saved != true || !context.mounted) return;
     refreshLedgerViews(ref);
@@ -80,8 +91,7 @@ class VouchersListPage extends ConsumerWidget {
 
   Future<void> _delete(BuildContext context, WidgetRef ref, Voucher v) async {
     if (v.hasOrigin) {
-      await showErrorDialog(context,
-          message: 'هذا السند تابع لفاتورة/مصروف/مرتجع — حذفه يتم من مصدره');
+      await showErrorDialog(context, message: v.lockedReason);
       return;
     }
     final ok = await showDeleteConfirmationDialog(context, itemName: v.description);
@@ -127,8 +137,20 @@ class VouchersListPage extends ConsumerWidget {
       case 'PurchaseReturn':
         Navigator.of(context)
             .push(MaterialPageRoute<void>(builder: (_) => const PurchaseReturnsListPage()));
+      case 'StockAdjustment':
+        await Navigator.of(context).push(MaterialPageRoute<void>(
+            builder: (_) => AdjustmentsReportPage(
+                initialPeriod: ReportPeriod.month(v.date.toLocal()))));
     }
   }
+
+  void _view(BuildContext context, WidgetRef ref, Voucher v) =>
+      showVoucherViewDialog(
+        context,
+        voucher: v,
+        baseSymbol: ref.read(baseCurrencyProvider)?.symbol ?? '',
+        onOpenOrigin: () => _openOrigin(context, ref, v),
+      );
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -148,7 +170,6 @@ class VouchersListPage extends ConsumerWidget {
               height: 36,
               child: FilledButton.icon(
                 style: FilledButton.styleFrom(
-                  backgroundColor: context.semantic.success,
                   foregroundColor: Colors.white,
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
@@ -175,6 +196,7 @@ class VouchersListPage extends ConsumerWidget {
                   onDelete: (v) => _delete(context, ref, v),
                   onEdit: (v) => _edit(context, ref, v, accounts),
                   onOpenOrigin: (v) => _openOrigin(context, ref, v),
+                  onView: (v) => _view(context, ref, v),
                 ),
               ),
       ),
@@ -188,12 +210,14 @@ class _VouchersGrid extends ConsumerWidget {
     required this.onDelete,
     required this.onEdit,
     required this.onOpenOrigin,
+    required this.onView,
   });
 
   final List<Voucher> vouchers;
   final ValueChanged<Voucher> onDelete;
   final ValueChanged<Voucher> onEdit;
   final ValueChanged<Voucher> onOpenOrigin;
+  final ValueChanged<Voucher> onView;
 
   /// سعر صرف عملة السند — للتحويل من الأساسية حين لا يرسل السيرفر المبلغ الأصلي.
   double _displayAmount(Voucher v, Map<String, double> rateByCode) {
@@ -243,7 +267,7 @@ class _VouchersGrid extends ConsumerWidget {
           title: '',
           field: VouchersListPage._fActions,
           type: TrinaColumnType.text(),
-          width: 150,
+          width: 190,
           enableEditingMode: false,
           enableContextMenu: false,
           enableFilterMenuItem: false,
@@ -254,6 +278,12 @@ class _VouchersGrid extends ConsumerWidget {
             return Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                IconButton(
+                  icon: const Icon(Icons.visibility_outlined, size: 16),
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'عرض السند',
+                  onPressed: () => onView(v),
+                ),
                 // السند PDF بهوية الصيدلية — للطباعة أو الإرسال، كما في الموبايل.
                 IconButton(
                   icon: const Icon(Icons.picture_as_pdf_outlined, size: 16),
@@ -264,14 +294,14 @@ class _VouchersGrid extends ConsumerWidget {
                       await shareVoucherPdf(
                         v,
                         pharmacyName:
-                            ref.read(pharmacyNameProvider).value ?? '',
+                            await ref.read(reportPharmacyNameProvider)(),
                       );
                     } catch (e) {
                       if (context.mounted) showFailureSnackbar(context, e);
                     }
                   },
                 ),
-                if (v.hasOrigin)
+                if (v.canOpenOrigin)
                   IconButton(
                     icon: const Icon(Icons.open_in_new, size: 16),
                     visualDensity: VisualDensity.compact,
