@@ -219,7 +219,7 @@ final class PartyStatementProvider
   }
 }
 
-String _$partyStatementHash() => r'158ab3da7803a5b5a0c6ffa7e7896c2f591d8e4e';
+String _$partyStatementHash() => r'007df7b279d22c279a6b86e2e0cca70f7a4f305c';
 
 /// كشف طرفٍ واحد. بلا فترة = كل التاريخ.
 

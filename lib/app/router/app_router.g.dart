@@ -49,6 +49,8 @@ part of 'app_router.dart';
 ///  31  /more/ai-report        – تقرير الذكاء الاصطناعي (hidden from sidebar)
 ///  32  /more/stocktake        – Stocktake (الجرد)
 ///  33  /more/price-changes    – Catalog price changes
+///  34  /more/subscription     – باقتي
+///  35  /more/event-log        – سجل الأحداث (users.view)
 
 @ProviderFor(goRouter)
 final goRouterProvider = GoRouterProvider._();
@@ -94,6 +96,8 @@ final goRouterProvider = GoRouterProvider._();
 ///  31  /more/ai-report        – تقرير الذكاء الاصطناعي (hidden from sidebar)
 ///  32  /more/stocktake        – Stocktake (الجرد)
 ///  33  /more/price-changes    – Catalog price changes
+///  34  /more/subscription     – باقتي
+///  35  /more/event-log        – سجل الأحداث (users.view)
 
 final class GoRouterProvider
     extends $FunctionalProvider<GoRouter, GoRouter, GoRouter>
@@ -139,6 +143,8 @@ final class GoRouterProvider
   ///  31  /more/ai-report        – تقرير الذكاء الاصطناعي (hidden from sidebar)
   ///  32  /more/stocktake        – Stocktake (الجرد)
   ///  33  /more/price-changes    – Catalog price changes
+  ///  34  /more/subscription     – باقتي
+  ///  35  /more/event-log        – سجل الأحداث (users.view)
   GoRouterProvider._()
     : super(
         from: null,
@@ -172,4 +178,4 @@ final class GoRouterProvider
   }
 }
 
-String _$goRouterHash() => r'e1b0ca40d7ed43d300f90349f02b688429dda99c';
+String _$goRouterHash() => r'2376447cd4d23536aefcb1ace0809bbfcebe2a2f';

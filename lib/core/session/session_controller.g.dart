@@ -54,7 +54,7 @@ final class SessionControllerProvider
   SessionController create() => SessionController();
 }
 
-String _$sessionControllerHash() => r'2a8eeb3e4d89d9bbcb5c9109b335c37f3d9d8e1e';
+String _$sessionControllerHash() => r'885a6e04edd71805f9c17b4980d05a8c7d320320';
 
 /// Owns the auth session: on startup it decides authenticated-or-not *fast*
 /// (from [_kHasSessionPref]), then loads the real bearer token from secure
