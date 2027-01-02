@@ -17,6 +17,8 @@ import 'package:saydaliati/features/settings/presentation/widgets/restore_data_d
 import 'package:saydaliati/features/settings/sale_stock_settings.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/pages/shortcuts_page.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/shared/utils/whatsapp.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
@@ -267,18 +269,21 @@ class _AssistantSalesAlertsRow extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final async = ref.watch(assistantSalesAlertsProvider);
+    final allowed =
+        ref.watch(planAccessProvider).allows(PlanKeys.salesAlerts);
     return SettingsRow(
       icon: Icons.notifications_active_outlined,
       title: 'تنبيهات المبيعات والمصاريف',
       description: 'إشعارٌ للمدير عند كل بيعة (مع مجموع مبيعات اليوم) وكل مصروف',
       trailing: Switch(
-        value: async.value ?? false,
+        value: allowed && (async.value ?? false),
         onChanged: async.isLoading ? null : (v) => _set(context, ref, v),
       ),
     );
   }
 
   Future<void> _set(BuildContext context, WidgetRef ref, bool value) async {
+    if (!planAllows(context, PlanKeys.salesAlerts)) return;
     final result = await ref.read(settingsRepositoryProvider).setValue(
         AppConstants.assistantSalesAlertsKey, value ? 'true' : 'false');
 

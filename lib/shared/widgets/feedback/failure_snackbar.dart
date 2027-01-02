@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:io' show FileSystemException;
 
 import 'package:dio/dio.dart' show DioException;
@@ -7,6 +8,7 @@ import 'package:saydaliati/core/errors/exceptions.dart';
 import 'package:saydaliati/core/errors/failure.dart';
 import 'package:saydaliati/core/errors/failure_mapper.dart';
 import 'package:saydaliati/core/network/dio_error_mapper.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 
 /// Surfaces a [Failure] (or any error object) as an error snackbar, using the
@@ -23,6 +25,10 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 /// its `AsyncValue` state: on failure, pass `ref.read(<controller>Provider).error`
 /// here so the message actually reaches the user instead of being swallowed.
 void showFailureSnackbar(BuildContext context, Object? error) {
+  if (planRefusalOf(error) case final refusal?) {
+    unawaited(showPlanNotice(context, message: refusal));
+    return;
+  }
   AppSnackbar.error(context, failureMessageOf(error));
 }
 

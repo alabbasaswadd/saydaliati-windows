@@ -1,3 +1,5 @@
+import 'package:saydaliati/features/subscription/plan_access.dart';
+
 /// نصوصُ شاشة «باقتي».
 abstract final class SubscriptionStrings {
   const SubscriptionStrings._();
@@ -29,6 +31,36 @@ abstract final class SubscriptionStrings {
   static const String unavailableTitle = 'الباقات غير متاحة الآن';
   static const String unavailable =
       'لم تصل هذه الميزة إلى الخادم بعد. جرّب لاحقاً.';
+
+  static const String notInPlan = 'هذه الميزة غير متاحة في باقتك الحالية.';
+  static const String seePlans = 'عرض الباقات';
+  static const String later = 'لاحقاً';
+
+  static String featureTitle(String? key) => switch (key) {
+        PlanKeys.export => 'تصدير التقارير',
+        PlanKeys.accounts => 'إضافة مستخدم',
+        PlanKeys.salesAlerts => 'إشعار مبيعات المستخدمين',
+        PlanKeys.advisorChat => 'المستشار الذكي',
+        PlanKeys.analyzers => 'التحليلات التفصيلية',
+        _ => 'غير متاح في باقتك',
+      };
+
+  static String featureMessage(String? key) => switch (key) {
+        PlanKeys.export =>
+          'تصدير التقارير وكشوف الحساب إلى PDF و Excel غير متاح في باقتك الحالية.',
+        PlanKeys.salesAlerts =>
+          'وصول إشعار عند كل بيعة أو مصروف يسجّله مستخدموك غير متاح في باقتك الحالية.',
+        PlanKeys.advisorChat =>
+          'يجيبك عن مبيعاتك ومخزونك وأرباحك من أرقام صيدليتك. غير متاح في باقتك الحالية.',
+        PlanKeys.analyzers =>
+          'توقّع النفاد وتحليل الصلاحية والأرباح والفحوصات غير متاحة في باقتك الحالية.',
+        _ => notInPlan,
+      };
+
+  static String unlockedBy(String plan) => 'تجدها في باقة $plan';
+  static String accountsFull(int limit) => limit <= 1
+      ? 'باقتك الحالية بحساب واحد. رقِّ اشتراكك لإضافة مستخدمين.'
+      : 'بلغت حدّ الحسابات في باقتك ($limit). رقِّ اشتراكك لإضافة المزيد، أو عطّل حساباً لا يُستعمل.';
 
   static String everythingIn(String plan) => 'كل ما في $plan، وأيضاً:';
   static String request(String plan) => 'اطلب باقة $plan';

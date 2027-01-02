@@ -7,6 +7,8 @@ import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/shortages/shortages.dart';
 import 'package:saydaliati/features/shortages/shortages_export.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_refresh_button.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
@@ -313,6 +315,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
   }
 
   Future<void> _exportPdf(List<Shortage> items) async {
+    if (!planAllows(context, PlanKeys.export)) return;
     if (items.isEmpty) {
       AppSnackbar.warning(context, 'القائمة فارغة — لا شيء يُصدَّر');
       return;
@@ -365,6 +368,7 @@ class _ShortagesPageState extends ConsumerState<ShortagesPage> {
             tooltip: 'تصدير Excel',
             icon: const Icon(Icons.table_view_outlined),
             onPressed: () async {
+              if (!planAllows(context, PlanKeys.export)) return;
               final path = await exportShortagesExcel(items);
               if (!context.mounted) return;
               if (path == null) {

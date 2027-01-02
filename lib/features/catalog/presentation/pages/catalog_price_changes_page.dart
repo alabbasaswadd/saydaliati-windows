@@ -10,6 +10,8 @@ import 'package:saydaliati/features/catalog/domain/catalog_price_change.dart';
 import 'package:saydaliati/features/catalog/domain/price_change_period.dart';
 import 'package:saydaliati/features/catalog/presentation/catalog_price_changes_pdf.dart';
 import 'package:saydaliati/features/catalog/presentation/pages/catalog_detail_page.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -149,6 +151,7 @@ class _CatalogPriceChangesPageState
   /// سقفٍ معقول يحمي من ملفٍ بآلاف الصفحات.
   Future<void> _exportPdf() async {
     if (_exporting) return;
+    if (!planAllows(context, PlanKeys.export)) return;
     setState(() => _exporting = true);
     try {
       const cap = 3000;

@@ -8,6 +8,8 @@ import 'package:saydaliati/features/accounts/domain/entities/account.dart';
 import 'package:saydaliati/features/accounts/presentation/utils/account_statement_pdf.dart';
 import 'package:saydaliati/features/reports/domain/report_period.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_side_sheet.dart';
@@ -60,6 +62,7 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
             onPressed: () async {
               final s = async.value;
               if (s == null) return;
+              if (!planAllows(context, PlanKeys.export)) return;
               try {
                 await shareAccountStatementPdf(
                   s,

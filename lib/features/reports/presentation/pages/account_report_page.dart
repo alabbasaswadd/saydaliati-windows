@@ -13,6 +13,8 @@ import 'package:saydaliati/features/reports/presentation/widgets/report_card_lis
 import 'package:saydaliati/features/reports/presentation/widgets/report_scaffold.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_view_mode.dart';
 import 'package:saydaliati/features/settings/settings_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -90,6 +92,7 @@ class _AccountReportPageState extends ConsumerState<AccountReportPage> {
   }
 
   Future<void> _exportPdf(AccountStatement statement) async {
+    if (!planAllows(context, PlanKeys.export)) return;
     try {
       await shareAccountStatementPdf(
         statement,

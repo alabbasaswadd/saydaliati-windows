@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/errors/failure.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
 
 /// **مؤشّر التحميل الوحيد في البرنامج**: شعار صيدليتي يتنفّس وتحته «جارٍ
@@ -237,6 +238,10 @@ class ErrorState extends StatelessWidget {
   static Widget fromError(Object error, {VoidCallback? onRetry}) {
     if (error is NetworkFailure || error is TimeoutFailure) {
       return OfflineState(onRetry: onRetry);
+    }
+    // حدٌّ في الباقة لا عطل: «إعادة المحاولة» لا تفيد، والمخرجُ في الباقات.
+    if (planRefusalOf(error) case final refusal?) {
+      return PlanNoticeView(message: refusal);
     }
     final message =
         error is Failure ? error.displayMessage : AppStrings.errorDefault;

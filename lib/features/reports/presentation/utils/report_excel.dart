@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:saydaliati/features/reports/domain/entities/inventory_report.dart';
 import 'package:saydaliati/features/reports/domain/entities/stocktake.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/xlsx_export.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -21,6 +23,7 @@ class _ExcelExportButtonState extends State<ExcelExportButton> {
   bool _busy = false;
 
   Future<void> _run() async {
+    if (!planAllows(context, PlanKeys.export)) return;
     setState(() => _busy = true);
     try {
       final path = await widget.onExport();
