@@ -69,18 +69,17 @@ abstract final class ExpiryMonth {
     return endOf(year, month);
   }
 
-  /// العرض بالصيغة نفسها التي تُكتَب بها: `05/2027` — فإن حمل التاريخُ
-  /// يوماً صريحاً (ليس آخرَ الشهر، أي اختير قصداً) ظهر اليومُ أيضاً:
-  /// `15/05/2027`. فلا يضيع يومٌ اختير بعنايةٍ في جولةِ نصٍّ وإعادةِ تحليل.
-  static String format(DateTime date) => date.day == endOf(date.year, date.month).day
-      ? '${date.month.toString().padLeft(2, '0')}/${date.year}'
-      : '${date.day.toString().padLeft(2, '0')}/${date.month.toString().padLeft(2, '0')}/${date.year}';
-
-  /// يوم/شهر/سنة دائماً (`31/05/2027`) — لفاتورة أول المدة، حيث يُطلب رؤية
-  /// اليوم حتى لو كان آخر الشهر. يُقرأ بـ[parse] كما هو (صيغة الأجزاء الثلاثة).
-  static String formatFull(DateTime date) =>
+  /// يوم/شهر/سنة دائماً: `31/05/2027` — ولو كان آخرَ الشهر.
+  ///
+  /// كان آخرُ الشهر يُختصر `05/2027` واليومُ المقصود يظهر كاملاً، فيقرأ
+  /// الصيدلي صيغتين للشيء نفسه في النافذة الواحدة، ولا يعرف أيَّ يومٍ حُفظ.
+  /// والكتابةُ المختصرة (`05/2027`) ما تزال تُقرأ بـ[parse] آخرَ الشهر.
+  static String format(DateTime date) =>
       '${date.day.toString().padLeft(2, '0')}/'
       '${date.month.toString().padLeft(2, '0')}/${date.year}';
+
+  /// مرادفُ [format] — أُبقي لمن يستدعيه.
+  static String formatFull(DateTime date) => format(date);
 
   static String _westernDigits(String value) {
     final buffer = StringBuffer();

@@ -63,6 +63,14 @@ class _ExpiryCalendarDialogState extends State<_ExpiryCalendarDialog> {
   static String _mmYyyy(DateTime d) =>
       '${d.month.toString().padLeft(2, '0')}/${d.year}';
 
+  /// ما تقوله الترويسة: اليومُ المحدَّد كاملاً ما دام شهرُه معروضاً، فيُرى
+  /// اليومُ الذي سيُحفظ لا الشهرُ وحده. وفي شهرٍ آخر لم يُختر منه يومٌ بعد
+  /// يُسمّى الشهرُ المعروض.
+  String get _headline =>
+      _displayed.year == _initial.year && _displayed.month == _initial.month
+          ? ExpiryMonth.format(_initial)
+          : _mmYyyy(_displayed);
+
   final GlobalKey _calendarKey = GlobalKey();
 
   /// هل شبكةُ السنوات معروضةٌ الآن؟
@@ -143,7 +151,7 @@ class _ExpiryCalendarDialogState extends State<_ExpiryCalendarDialog> {
                     children: [
                       Text(widget.title ?? 'تاريخ الانتهاء', style: helpStyle),
                       Text(
-                        _mmYyyy(_displayed),
+                        _headline,
                         style: headlineStyle,
                         maxLines: 1,
                       ),
@@ -193,7 +201,9 @@ class _ExpiryCalendarDialogState extends State<_ExpiryCalendarDialog> {
                       onPressed: () =>
                           Navigator.of(context)
                               .pop(MonthYearPick(_endOfDisplayed)),
-                      child: Text('آخر الشهر ${_mmYyyy(_displayed)}'),
+                      // باليوم صريحاً: يُرى أيُّ يومٍ سيُحفظ قبل النقر.
+                      child: Text(
+                          'آخر الشهر ${ExpiryMonth.format(_endOfDisplayed)}'),
                     ),
                   ],
                 ),

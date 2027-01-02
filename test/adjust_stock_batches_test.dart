@@ -157,19 +157,49 @@ void main() {
     expect(sent.single.newQuantity, 9);
   });
 
-  testWidgets('تاريخان متكرّران يُمنعان قبل الإرسال', (tester) async {
+  testWidgets('تاريخان متكرّران يُدمجان في سطرٍ واحد بمجموعهما', (tester) async {
     await openDialog(tester, expiry: null);
 
     await tester.enterText(find.byType(TextField).first, '8');
     await tester.tap(find.text('إضافة دفعة بتاريخ آخر'));
     await tester.pumpAndSettle();
-    // كلاهما بلا تاريخ ⇒ الدفعةُ نفسُها.
+    // كلاهما بلا تاريخ ⇒ الدفعةُ نفسُها: تُجمع كميتاهما، لا يُطلب جمعُهما باليد.
     await tester.enterText(find.byType(TextField).at(1), '3');
+    await confirm(tester);
+
+    expect(find.textContaining('مكرَّر'), findsNothing);
+    expect(sent.single.newQuantity, 11);
+    expect(sent.single.expiryDate, isNull);
+  });
+
+  testWidgets('صفّان عند الخادم بالصلاحية نفسها يُفتحان سطراً واحداً', (
+    tester,
+  ) async {
+    // دواءٌ استُلم مرّتين بالتاريخ نفسه: 13 و1 ⇒ سطرٌ واحد بـ14.
+    await openDialog(
+      tester,
+      batches: [
+        (expiry: DateTime(2028, 9, 30), quantity: 25),
+        (expiry: DateTime(2029, 10, 10), quantity: 13),
+        (expiry: DateTime(2029, 10, 10), quantity: 1),
+      ],
+    );
+
+    expect(find.byType(AppDatePicker), findsNWidgets(2));
+    expect(find.widgetWithText(TextField, '14'), findsOneWidget);
+    expect(find.text('10/10/2029'), findsOneWidget);
+
+    // بلا تعديل: لا خطأَ تكرار، ولا شيء يُرسَل.
     await tester.tap(find.text('تسوية'));
     await tester.pumpAndSettle();
+    expect(find.textContaining('مكرَّر'), findsNothing);
+    expect(find.textContaining('لا شيء تغيّر'), findsOneWidget);
 
-    expect(find.textContaining('مكرَّر'), findsOneWidget);
-    expect(sent, isEmpty, reason: 'لا يُرسَل شيءٌ ما دام السطران يتنازعان');
+    // وضبطُ السطر المدموج يذهب تسويةً واحدة على التاريخ بمجموعه الجديد.
+    await tester.enterText(find.widgetWithText(TextField, '14'), '10');
+    await confirm(tester);
+    expect(sent.single.newQuantity, 10);
+    expect(sent.single.expiryDate, DateTime(2029, 10, 10));
   });
 
   testWidgets('لا تغيير ⇒ لا تسوية', (tester) async {

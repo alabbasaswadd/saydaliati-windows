@@ -44,7 +44,9 @@ void main() {
     await tester.tap(find.text('open'));
     await tester.pumpAndSettle();
 
-    expect(find.text('آخر الشهر 05/2027'), findsOneWidget);
+    expect(find.text('آخر الشهر 31/05/2027'), findsOneWidget);
+    // الترويسة باليوم المحدَّد كاملاً، وعنوانُ التقويم بالشهر.
+    expect(find.text('31/05/2027'), findsOneWidget);
     expect(find.text('05/2027'), findsWidgets);
     expect(find.textContaining('أيار'), findsNothing);
     expect(find.textContaining('مايو'), findsNothing);
@@ -74,7 +76,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(closed, isFalse, reason: 'اختيار السنة يجب ألّا يُغلق النافذة');
-    expect(find.text('آخر الشهر 05/2029'), findsOneWidget);
+    expect(find.text('آخر الشهر 31/05/2029'), findsOneWidget);
 
     // ثم شهرٌ آخر بالسهم، ثم اليوم.
     await tester.tap(find.byTooltip('الشهر التالي'));

@@ -16,6 +16,8 @@ import 'package:saydaliati/features/medicines/medicine_providers.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/onboarding/onboarding_coach.dart';
 import 'package:saydaliati/features/onboarding/onboarding_controller.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/features/tutorials/presentation/tutorial_help.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_button.dart';
@@ -237,6 +239,8 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
       if (!ok || !mounted) return;
     }
 
+    final netPriceDenied =
+        ref.read(planAccessProvider).denies(PlanKeys.netPrices);
     final input = CreateMedicineInput(
       categoryId: _categoryId!,
       brandName: _brand.text.trim(),
@@ -247,8 +251,10 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
       dosageForm: _dosageForm,
       description: _description.text.trim(),
       unitPrices: rows,
-      netPrice: double.tryParse(_netPrice.text.trim()) ?? 0,
-      isNetPriceInUsd: _netPriceInUsd,
+      // خارجَ الباقة لا يُرسَل سعرُ نت: الحقلُ مقفل، والخادمُ يُبقي المحفوظ.
+      netPrice:
+          netPriceDenied ? 0 : double.tryParse(_netPrice.text.trim()) ?? 0,
+      isNetPriceInUsd: !netPriceDenied && _netPriceInUsd,
       // فارغٌ حين لا شكلَ مخصّصاً — فالخادم يُبقي القيمة القديمة بدل أن
       // يمحوها (راجع شرطَ `Dosage` في MedicineProfile).
       dosage: _customDosageOn ? _customDosage.text.trim() : '',
@@ -432,18 +438,36 @@ class _MedicineFormPageState extends ConsumerState<MedicineFormPage> {
                         ),
                         // «سعر النت» بجانب شكل الجرعة: كلاهما صفةٌ مرجعية
                         // للدواء تأتي من النشرة، ولا يملأ أيٌّ منهما سطراً.
-                        AppNumberField(
-                          controller: _netPrice,
-                          label: AppStrings.netPriceLabel,
-                          suffixIcon: Padding(
-                            padding: const EdgeInsets.only(left: AppSpacing.xs),
-                            child: TextButton(
-                              onPressed: () => setState(
-                                  () => _netPriceInUsd = !_netPriceInUsd),
-                              child: Text(_netPriceInUsd ? r'$' : 'ل.س'),
-                            ),
-                          ),
-                        ),
+                        // وخارجَ الباقة قفلٌ مكان الحقل، ضغطتُه تقول أين يُتاح.
+                        ref
+                                .watch(planAccessProvider)
+                                .denies(PlanKeys.netPrices)
+                            ? InkWell(
+                                onTap: () => showPlanNotice(context,
+                                    featureKey: PlanKeys.netPrices),
+                                child: const IgnorePointer(
+                                  child: AppTextField(
+                                    label: AppStrings.netPriceLabel,
+                                    enabled: false,
+                                    suffixIcon:
+                                        Icon(Icons.lock_outline_rounded),
+                                  ),
+                                ),
+                              )
+                            : AppNumberField(
+                                controller: _netPrice,
+                                label: AppStrings.netPriceLabel,
+                                suffixIcon: Padding(
+                                  padding: const EdgeInsets.only(
+                                      left: AppSpacing.xs),
+                                  child: TextButton(
+                                    onPressed: () => setState(() =>
+                                        _netPriceInUsd = !_netPriceInUsd),
+                                    child:
+                                        Text(_netPriceInUsd ? r'$' : 'ل.س'),
+                                  ),
+                                ),
+                              ),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       // شكلٌ خارج القائمة: المفتاح يكشف حقلاً نصّياً ويُجمّد

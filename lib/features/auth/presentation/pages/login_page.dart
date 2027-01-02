@@ -11,6 +11,10 @@ import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
 import 'package:saydaliati/features/auth/presentation/widgets/auth_scaffold.dart';
 import 'package:saydaliati/features/auth/presentation/widgets/phone_field.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
+import 'package:saydaliati/features/subscription/presentation/windows_contact_gate.dart';
+import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 
 class LoginPage extends ConsumerStatefulWidget {
@@ -67,7 +71,36 @@ class _LoginPageState extends ConsumerState<LoginPage> {
       ref.read(dataSyncControllerProvider.notifier).syncAll();
       // Router redirect takes over once authenticated.
     } catch (e) {
-      if (mounted) showFailureSnackbar(context, mapExceptionToFailure(e));
+      if (mounted) {
+        // رفضُ الباقة عند الباب (نسخة ويندوز): الدعوةُ نفسُها إلى واتساب تملأ
+        // الشاشة — بلا «عرض الباقات»، فصفحتُها تحتاج جلسةً لم تبدأ.
+        final failure = mapExceptionToFailure(e);
+        if (refusedFeatureOf(failure) == PlanKeys.windows) {
+          await showDialog<void>(
+            context: context,
+            builder: (dialog) => Dialog.fullscreen(
+              child: Stack(
+                children: [
+                  const WindowsContactGate(),
+                  PositionedDirectional(
+                    top: AppSpacing.md,
+                    start: AppSpacing.md,
+                    child: IconButton(
+                      tooltip: 'رجوع',
+                      icon: const Icon(Icons.arrow_forward),
+                      onPressed: () => Navigator.of(dialog).pop(),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        } else if (planRefusalOf(failure) case final refusal?) {
+          AppSnackbar.error(context, refusal);
+        } else {
+          showFailureSnackbar(context, failure);
+        }
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

@@ -26,7 +26,8 @@ import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 /// here so the message actually reaches the user instead of being swallowed.
 void showFailureSnackbar(BuildContext context, Object? error) {
   if (planRefusalOf(error) case final refusal?) {
-    unawaited(showPlanNotice(context, message: refusal));
+    unawaited(showPlanNotice(context,
+        featureKey: refusedFeatureOf(error), message: refusal));
     return;
   }
   AppSnackbar.error(context, failureMessageOf(error));

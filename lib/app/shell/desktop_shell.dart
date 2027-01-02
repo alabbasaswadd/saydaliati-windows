@@ -10,17 +10,23 @@ import 'package:saydaliati/app/shell/widgets/desktop_title_bar.dart';
 import 'package:saydaliati/app/shell/widgets/new_tab_page.dart';
 import 'package:saydaliati/app/sync/data_sync_controller.dart';
 import 'package:saydaliati/core/network/server_capabilities.dart';
+import 'package:saydaliati/core/session/session_controller.dart';
 import 'package:saydaliati/core/update/app_update.dart';
 import 'package:saydaliati/core/update/update_dialog.dart';
 import 'package:saydaliati/features/announcements/announcements_providers.dart';
 import 'package:saydaliati/features/announcements/domain/announcement.dart';
 import 'package:saydaliati/features/announcements/presentation/widgets/announcement_dialog.dart';
+import 'package:saydaliati/features/catalog/catalog_price_unlock.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currency_freshness.dart';
 import 'package:saydaliati/features/medicines/presentation/widgets/catalog_loading_overlay.dart';
 import 'package:saydaliati/features/onboarding/presentation/welcome_tour.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
 import 'package:saydaliati/features/shortcuts/presentation/shortcuts_scope.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/auth/auth_providers.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
+import 'package:saydaliati/features/subscription/presentation/windows_contact_gate.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/offline_banner.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -225,6 +231,9 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
     // أول فاتورة بعد التشغيل تأخذ المسار القديم دوماً لأن النتيجة لم تصل بعد.
     ref.watch(serverCapabilitiesProvider);
 
+    // ترقيةٌ تفتح سعرَ النت: يُعاد سحبُ الأدوية والكاتلوغ ليظهر فوراً.
+    ref.watch(catalogPriceUnlockProvider);
+
     // التحديث: الفحص يبدأ مع أول قراءة للمزوِّد، ونافذته تظهر مرّةً حين يصل
     // ردٌّ يقول إن ثمّة إصداراً أحدث.
     ref.listen<UpdateState>(appUpdateProvider, (prev, next) {
@@ -235,6 +244,22 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
         showUpdateDialog(context, next.info!, mandatory: next.isMandatory);
       });
     });
+
+    // باقةٌ لا تشمل برنامج ويندوز (انتهى أسبوعُ التجربة بعد التسجيل منه، أو
+    // انتهى الاشتراك): الخادمُ يرفض كلَّ قراءة، والنسخةُ المحلية كانت تُبقي
+    // الشاشات تعمل. فتملأ الشاشةَ دعوةُ التواصل عبر واتساب — بلا تسجيل خروج —
+    // ويبقى ما سُجّل بلا اتصال يُرفع من الخلف.
+    if (ref.watch(planAccessProvider).denies(PlanKeys.windows) ||
+        ref.watch(windowsTrialExpiredProvider)) {
+      return Scaffold(
+        body: Column(
+          children: [
+            DesktopTitleBar(sidebarExpanded: _sidebarExpanded),
+            const Expanded(child: _WindowsNotInPlan()),
+          ],
+        ),
+      );
+    }
 
     final location = GoRouterState.of(context).uri.path;
     final activeTab = ref.watch(openTabsProvider).active;
@@ -336,4 +361,17 @@ class _DesktopShellState extends ConsumerState<DesktopShell> {
       ),
     );
   }
+}
+
+/// مكانَ الشاشات كلِّها حين لا تشمل الباقةُ برنامجَ ويندوز.
+class _WindowsNotInPlan extends ConsumerWidget {
+  const _WindowsNotInPlan();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => WindowsContactGate(
+        pharmacyName:
+            '${ref.watch(currentUserProvider).value?['pharmacyName'] ?? ''}',
+        onPlans: () => openPlans(context),
+        onLogout: () => ref.read(sessionControllerProvider.notifier).clear(),
+      );
 }

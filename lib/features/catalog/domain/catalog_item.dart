@@ -18,9 +18,10 @@ class CatalogItem {
     required this.note,
     required this.usage,
     required this.dosage,
-    required this.pricePharmacist,
     required this.pricePublic,
     required this.currency,
+    this.netPrice = 0,
+    this.netPriceLocked = false,
   });
 
   final String id;
@@ -37,9 +38,28 @@ class CatalogItem {
   final String note; // العبوة
   final String usage; // الاستخدام
   final String dosage; // الجرعة
-  final double pricePharmacist;
   final double pricePublic;
   final String currency; // عملة السعر: SYP (ل.س) أو USD ($)
+
+  /// «سعر النت»، وهو نفسُه سعرُ الصيدلاني في النشرة: ما تدفعه الصيدلية
+  /// للمستودع، بعملة [currency].
+  ///
+  /// صفر ⇒ غير مُسجَّل، والواجهة تُخفيه: عرضُ صفرٍ ككلفة يجعل كل بيعٍ ربحاً كاملاً.
+  final double netPrice;
+
+  /// للصنف سعرُ نتٍ حجبه الخادمُ لأنّ الباقة لا تشمله.
+  final bool netPriceLocked;
+
+  /// هل يُعرض سعر النت؟ صفرٌ يعني «غير مُسجَّل» لا «مجّاني».
+  bool get hasNetPrice => netPrice > 0;
+
+  /// هامش الربح بين سعر العموم وسعر النت، نسبةً إلى النت.
+  ///
+  /// null حين لا سعر نت أو لا سعر عموم.
+  double? get netProfitPercent {
+    if (!hasNetPrice || pricePublic <= 0) return null;
+    return (pricePublic - netPrice) / netPrice * 100;
+  }
 
   /// رمز عملة السعر للعرض.
   String get currencySymbol => currency.toUpperCase() == 'USD' ? '\$' : 'ل.س';

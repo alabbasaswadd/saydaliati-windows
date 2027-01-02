@@ -27,7 +27,6 @@ CatalogItem _item({
       note: '',
       usage: '',
       dosage: '',
-      pricePharmacist: 0,
       pricePublic: price,
       currency: currency,
     );

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
@@ -14,6 +15,9 @@ import 'package:saydaliati/features/currencies/domain/entities/currency.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/medicines/presentation/price_sync_action.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
+import 'package:saydaliati/features/subscription/presentation/subscription_strings.dart';
 import 'package:saydaliati/services/barcode_scanner.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -295,6 +299,7 @@ class _BrowseAllListState extends ConsumerState<_BrowseAllList> {
   }
 }
 
+
 /// قالب غريد الكاتلوغ — جاهز لإعادة الاستخدام في أي شاشة تعرض أدوية الكاتلوغ:
 /// أعمدة بفلترة «يحتوي»، إظهار/إخفاء أعمدة، نقرة مزدوجة للتفاصيل، وعمود
 /// إجراءات (تفاصيل / إضافة للمخزون).
@@ -352,7 +357,7 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
   static const _fPack = 'pack';
   static const _fBarcode = 'barcode';
   static const _fPublic = 'pricePublic';
-  static const _fPharmacist = 'pricePharmacist';
+  static const _fNet = 'netPrice';
   static const _fActions = 'actions';
 
   /// معرّفات أصناف قيد الإضافة السريعة الآن — تمنع نقرتين على نفس الصف وتُظهر
@@ -421,7 +426,13 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
       final medId = await ref.read(catalogRemoteDataSourceProvider).addToStock(
             catalogId: item.id,
             quantity: 0,
-            purchasePrice: convert(item.pricePharmacist),
+            // نسخةٌ محلية سُحبت قبل انتهاء الاشتراك تحمل سعرَ النت بعد:
+            // الباقةُ تحكم لا هي، فلا يُبذَر منه سعرُ شراء.
+            purchasePrice: ref
+                    .read(planAccessProvider)
+                    .denies(PlanKeys.netPrices)
+                ? 0
+                : convert(item.netPrice),
             salePrice: convert(item.pricePublic),
             expiryDate: DateTime.now().add(const Duration(days: 365 * 3)),
             barcode: item.barcode,
@@ -445,6 +456,8 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
 
   @override
   Widget build(BuildContext context) {
+    // تغيّرُ الباقة يعيد رسمَ عمود سعر النت: قفلٌ أو رقم.
+    ref.watch(planAccessProvider);
     _byId = {for (final it in widget.items) it.id: it};
     final myBarcodes = ref.watch(myMedicineBarcodesProvider);
     final myNameKeys = ref.watch(myMedicineNameManufacturerKeysProvider);
@@ -583,8 +596,34 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
           ),
         );
       }),
-      appGridNumberColumn('سعر الصيدلاني', _fPharmacist,
-          width: 110, hide: true),
+      // خارجَ الباقة قفلٌ مكان الرقم، ضغطتُه تقول أين يُتاح. والباقةُ تحكم لا
+      // الرقم: نسخةٌ محلية سُحبت قبل انتهاء الاشتراك تحمله بعد.
+      appGridNumberColumn(AppStrings.netPriceLabel, _fNet, width: 120,
+          renderer: (ctx) {
+        final item = _byId[ctx.row.cells[_fId]?.value];
+        if (item == null) return const SizedBox.shrink();
+        if (ref.read(planAccessProvider).denies(PlanKeys.netPrices)) {
+          if (!item.hasNetPrice && !item.netPriceLocked) {
+            return const SizedBox.shrink();
+          }
+          return IconButton(
+            icon: Icon(Icons.lock_outline_rounded,
+                size: 16, color: Theme.of(context).colorScheme.primary),
+            visualDensity: VisualDensity.compact,
+            tooltip: SubscriptionStrings.featureTitle(PlanKeys.netPrices),
+            onPressed: () => unawaited(
+                showPlanNotice(context, featureKey: PlanKeys.netPrices)),
+          );
+        }
+        if (!item.hasNetPrice) return const SizedBox.shrink();
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Text(
+            '${Formatters.number(item.netPrice)} ${item.currencySymbol}',
+            textAlign: TextAlign.center,
+          ),
+        );
+      }),
       TrinaColumn(
         title: '',
         field: _fActions,
@@ -659,7 +698,11 @@ class _CatalogGridState extends ConsumerState<CatalogGrid> {
         _fPack: TrinaCell(value: it.note),
         _fBarcode: TrinaCell(value: it.barcode),
         _fPublic: TrinaCell(value: it.pricePublic),
-        _fPharmacist: TrinaCell(value: it.pricePharmacist),
+        // المحجوبُ لا يدخل الخلية: الفرزُ والتصفيةُ يكشفان ما أخفاه الرسم.
+        _fNet: TrinaCell(
+            value: ref.read(planAccessProvider).denies(PlanKeys.netPrices)
+                ? 0.0
+                : it.netPrice),
       },
     );
   }

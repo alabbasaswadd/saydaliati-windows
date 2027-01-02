@@ -8,6 +8,8 @@ import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicine_stock_summary.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/buttons/app_segmented_pill.dart';
 import 'package:saydaliati/shared/widgets/grids/app_grid.dart';
@@ -37,6 +39,13 @@ class _AlternativesPageState extends ConsumerState<AlternativesPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // قبل الطلب لا بعد رفضه: الباقةُ معلومة، فلا يُسأل الخادمُ ليقول «لا».
+    if (ref.watch(planAccessProvider).denies(PlanKeys.alternatives)) {
+      return Scaffold(
+        appBar: AppBar(title: const Text('البدائل')),
+        body: const PlanNoticeView(featureKey: PlanKeys.alternatives),
+      );
+    }
     final async = ref.watch(medicineAlternativesProvider(medicine.id));
     final owned = ref.watch(medicineCatalogProvider).value ?? const <Medicine>[];
     final stocks = ref.watch(stockListProvider).value;

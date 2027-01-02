@@ -16,8 +16,17 @@ class AppSearchField extends StatefulWidget {
     this.initialValue,
     this.debounce,
     this.autofocus = false,
+    this.onSubmitted,
+    this.controller,
     super.key,
   });
+
+  /// Enter — وهو ما يُنهي به قارئُ الباركود كلَّ مسحة.
+  final ValueChanged<String>? onSubmitted;
+
+  /// متحكّمٌ يملكه الداعي، لمن يحتاج تفريغَ الحقل من خارجه (بعد مسحةٍ عولجت).
+  /// بلا تمريره يملك الحقلُ متحكّمَه كما كان.
+  final TextEditingController? controller;
 
   final ValueChanged<String> onChanged;
   final String? hint;
@@ -31,13 +40,28 @@ class AppSearchField extends StatefulWidget {
 
 class _AppSearchFieldState extends State<AppSearchField> {
   late final TextEditingController _controller =
-      TextEditingController(text: widget.initialValue);
+      widget.controller ?? TextEditingController(text: widget.initialValue);
   Timer? _debounceTimer;
+
+  @override
+  void initState() {
+    super.initState();
+    // تفريغٌ من الخارج يُخفي زرَّ المسح أيضاً.
+    if (widget.controller != null) _controller.addListener(_onExternalChange);
+  }
+
+  void _onExternalChange() {
+    if (mounted) setState(() {});
+  }
 
   @override
   void dispose() {
     _debounceTimer?.cancel();
-    _controller.dispose();
+    if (widget.controller == null) {
+      _controller.dispose();
+    } else {
+      _controller.removeListener(_onExternalChange);
+    }
     super.dispose();
   }
 
@@ -62,6 +86,10 @@ class _AppSearchFieldState extends State<AppSearchField> {
         setState(() {}); // toggle the clear button (immediate)
       },
       textInputAction: TextInputAction.search,
+      onSubmitted: widget.onSubmitted,
+      // Enter الافتراضي يُسقط التركيز عن الحقل، فتذهب المسحةُ التالية من قارئ
+      // الباركود إلى لا مكان. مَن يستقبل Enter يُبقي الحقلَ مركَّزاً.
+      onEditingComplete: widget.onSubmitted == null ? null : () {},
       decoration: InputDecoration(
         hintText: widget.hint ?? AppStrings.search,
         prefixIcon: const Icon(Icons.search),

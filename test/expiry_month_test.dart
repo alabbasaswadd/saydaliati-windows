@@ -24,9 +24,9 @@ void main() {
   });
 
   group('ExpiryMonth.format', () {
-    test('آخرُ الشهر يُعرض شهراً/سنة، ويومٌ مقصود يُعرض كاملاً', () {
-      expect(ExpiryMonth.format(DateTime(2027, 5, 31)), '05/2027');
-      expect(ExpiryMonth.format(DateTime(2027, 2, 28)), '02/2027');
+    test('اليومُ يُعرض دائماً، ولو كان آخرَ الشهر', () {
+      expect(ExpiryMonth.format(DateTime(2027, 5, 31)), '31/05/2027');
+      expect(ExpiryMonth.format(DateTime(2027, 2, 28)), '28/02/2027');
       expect(ExpiryMonth.format(DateTime(2027, 5, 15)), '15/05/2027');
     });
 

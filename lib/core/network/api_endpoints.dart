@@ -57,6 +57,8 @@ abstract final class ApiEndpoints {
   static String catalogAlternatives(String id) =>
       '$_base/MedicineCatalog/$id/alternatives';
   static const String catalogManufacturers = '$_base/MedicineCatalog/manufacturers';
+  static const String catalogReportIssue =
+      '$_base/MedicineCatalog/report-issue';
   static const String catalogMeta = '$_base/MedicineCatalog/meta';
   // تغيّرات أسعار النشرة + الأصناف الجديدة (الخادم يحتفظ بآخر الأشهر).
   static const String catalogPriceChanges =

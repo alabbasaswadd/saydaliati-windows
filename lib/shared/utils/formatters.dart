@@ -36,20 +36,10 @@ abstract final class Formatters {
 
   static final DateFormat _date = DateFormat('yyyy-MM-dd');
 
-  /// تاريخ صلاحية `MM/yyyy` — كما هو مطبوع على العلبة (`EXP 05/2027`).
+  /// تاريخ صلاحية يوم/شهر/سنة دائماً (`31/05/2027`) — في كل الشاشات والنوافذ.
   ///
-  /// الصلاحية في كل البرنامج شهرٌ وسنة: العلبة لا تحمل يوماً، والدواء صالحٌ
-  /// حتى نهاية الشهر المطبوع (يُخزَّن آخر يومٍ فيه، راجع `ExpiryMonth`).
-  /// (مرآةُ `ExpiryMonth.format` — آخرُ الشهرِ يُعرض شهراً/سنة، ويومٌ
-  /// اختير قصداً يظهر كاملاً: `15/05/2027`. التكرار مقصود: utils لا
-  /// تستورد من features.)
-  static String expiry(DateTime value) {
-    final lastDay = DateTime(value.year, value.month + 1, 0).day;
-    final my = '${value.month.toString().padLeft(2, '0')}/${value.year}';
-    return value.day == lastDay
-        ? my
-        : '${value.day.toString().padLeft(2, '0')}/$my';
-  }
+  /// (مرآةُ `ExpiryMonth.format`. التكرار مقصود: utils لا تستورد من features.)
+  static String expiry(DateTime value) => expiryFull(value);
 
   /// تاريخ الصلاحية كاملاً دائماً — يوم/شهر/سنة (`31/05/2027`) حتى لآخر
   /// الشهر. لفاتورة أول المدة: جردٌ يُقيَّد دفعةً دفعة، فيُرى فيه تاريخ كل

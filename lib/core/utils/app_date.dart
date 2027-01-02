@@ -26,6 +26,16 @@ abstract final class AppDate {
     return '${l.year}-${l.month.toString().padLeft(2, '0')}-${l.day.toString().padLeft(2, '0')}';
   }
 
+  /// تاريخُ صلاحيةٍ كما يُرسَل إلى الخادم: منتصفُ ليل اليوم المختار **بتوقيت
+  /// UTC** — الخادم يقتطع الوقت ويحفظ اليوم.
+  ///
+  /// يُؤخذ اليومُ من حقول [d] كما هي بلا تحويل: `toUtc()` على منتصف ليلٍ محلي
+  /// (سوريا +3) يُرجِع اليومَ للوراء فيُحفظ ٣٠ مكان ٣١. وتاريخٌ عاد من الخادم
+  /// (UTC أصلاً) يبقى على يومه. موضعٌ واحد كي لا ترسل شاشتان اليومَ نفسه
+  /// بصيغتين.
+  static String expiryToApi(DateTime d) =>
+      DateTime.utc(d.year, d.month, d.day).toIso8601String();
+
   /// `14:30`.
   static String hm(DateTime d) {
     final l = d.toLocal();

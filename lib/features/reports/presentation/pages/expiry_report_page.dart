@@ -4,7 +4,7 @@ import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/permissions/permission_codes.dart';
 import 'package:saydaliati/core/permissions/permission_providers.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
-import 'package:saydaliati/features/purchases/domain/expiry_month.dart';
+import 'package:saydaliati/features/purchases/presentation/widgets/month_year_picker.dart';
 import 'package:saydaliati/features/reports/domain/entities/expiry_report.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card.dart';
 import 'package:saydaliati/features/reports/presentation/widgets/report_card_list.dart';
@@ -16,7 +16,6 @@ import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/utils/remaining_time.dart';
 import 'package:saydaliati/shared/widgets/cards/stat_chips_bar.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
-import 'package:saydaliati/shared/widgets/dialogs/entity_form_dialog.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
 import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 import 'package:saydaliati/shared/widgets/filters/filter_bar.dart';
@@ -368,8 +367,8 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
     ];
   }
 
-  /// تصحيح تاريخ صلاحية الدفعة من التقرير مباشرةً (شهر/سنة بصيغ
-  /// [ExpiryMonth] المرنة — «5/27»، «05/2027»…؛ يُخزَّن آخرُ يوم بالشهر).
+  /// تصحيح تاريخ صلاحية الدفعة من التقرير مباشرةً، بمنتقي الصلاحية نفسه:
+  /// يومٌ بعينه، أو «آخر الشهر» لما طُبع عليه شهرٌ وسنة فحسب.
   Future<void> _editExpiry(ExpiryBatch b) async {
     // تصحيحُ الصلاحية تسويةُ مخزون — نفس صلاحية «تسوية» في تقرير المخزون.
     // والحارسُ داخل الدالة لا على كلّ زرّ: إليها ثلاثةُ أبواب (نقرةٌ على
@@ -379,28 +378,16 @@ class _ExpiryReportPageState extends ConsumerState<ExpiryReportPage> {
         .has(PermissionCodes.inventoryAdjust)) {
       return;
     }
-    final current = b.expiryDate.toLocal();
-    final result = await showEntityFormDialog(
+    // التقويمُ نفسُه في كل النوافذ: يُختار اليومُ مع الشهر والسنة، لا نصٌّ
+    // «شهر/سنة» يُسقط اليومَ المحفوظ عند فتحه.
+    final pick = await showMonthYearPicker(
       context,
+      initial: b.expiryDate,
       title: '${AppStrings.expiryColumn}: ${b.brandName}',
-      icon: Icons.event_outlined,
-      fields: [
-        EntityField(
-          key: 'expiry',
-          label: 'الصلاحية (شهر/سنة)',
-          initial:
-              '${current.month.toString().padLeft(2, '0')}/${current.year}',
-          isRequired: true,
-        ),
-      ],
     );
-    if (result == null || !mounted) return;
-
-    final parsed = ExpiryMonth.parse(result['expiry'] ?? '');
-    if (parsed == null) {
-      AppSnackbar.error(context, 'صيغة غير مقروءة — مثال: 05/2027');
-      return;
-    }
+    // أُغلق بلا اختيار، أو «بلا تاريخ»: الدفعةُ هنا لها تاريخٌ يُصحَّح لا يُمحى.
+    final parsed = pick?.date;
+    if (parsed == null || !mounted) return;
 
     // تأكيدٌ بعد قراءة التاريخ لا قبلها: يعرض ما سيصير إليه فعلاً، ويقول
     // أثرَه. وكان الحفظ يجري بضغطةٍ واحدة بلا كلمة، وتاريخُ الصلاحية مفتاحُ

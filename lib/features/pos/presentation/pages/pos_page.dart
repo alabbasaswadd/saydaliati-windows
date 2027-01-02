@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
+import 'package:saydaliati/features/catalog/catalog_barcode_lookup.dart';
 import 'package:saydaliati/features/catalog/presentation/add_catalog_with_opening_quantity.dart';
+import 'package:saydaliati/features/catalog/presentation/report_missing_medicine_dialog.dart';
 import 'package:saydaliati/features/currencies/presentation/providers/currencies_provider.dart';
 import 'package:saydaliati/features/dashboard/presentation/providers/dashboard_provider.dart';
 import 'package:saydaliati/features/manufacturers/manufacturer_providers.dart';
@@ -15,9 +17,11 @@ import 'package:saydaliati/features/pos/presentation/widgets/pos_catalog_panel.d
 import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_pane.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_invoice_tabs.dart';
 import 'package:saydaliati/features/pos/presentation/widgets/pos_toolbar.dart';
+import 'package:saydaliati/features/settings/settings_providers.dart';
 import 'package:saydaliati/features/stock/stock_providers.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
+import 'package:saydaliati/shared/widgets/feedback/failure_snackbar.dart';
 
 /// نقطة البيع — واجهة الإقلاع.
 ///
@@ -208,6 +212,110 @@ class _PosPageState extends ConsumerState<PosPage> {
     );
   }
 
+  /// باركودٌ مُسح وليس في أدوية الصيدلية.
+  ///
+  ///  • في الكاتلوغ العام ← يُضاف إلى «أدويتي» ويُوضع على الفاتورة النشطة،
+  ///    فيظهر كرتُه في الشبكة وسطرُه في الفاتورة معاً.
+  ///  • ليس فيه ← يُعرض الإبلاغُ عن دواءٍ ناقص، أو البحثُ عنه بالاسم.
+  ///
+  /// **بلا أسئلة حين يُسمح بالبيع بالسالب:** الدواءُ يُنشأ بلا مخزون ويُباع،
+  /// والكميةُ تُسوّى لاحقاً. وحين لا يُسمح تُسأل كميةُ أول المدّة وحدها — بلا
+  /// ذلك يقف البيعُ عند الحفظ على «مخزون غير كافٍ» لدواءٍ أُضيف للتوّ.
+  ///
+  /// يعيد `true` إن عولجت المسحة (فيُفرَّغ حقلُ البحث للتالية).
+  Future<bool> _onScanMiss(String barcode) async {
+    final item = await catalogItemByBarcode(ref, barcode);
+    if (!mounted) return false;
+
+    if (item == null) {
+      await _offerMissing(barcode);
+      return true;
+    }
+
+    var allowNegative = false;
+    try {
+      allowNegative = await ref.read(allowNegativeSaleProvider.future);
+    } catch (_) {
+      // تعذّرت قراءةُ الإعداد: المسارُ الآمن سؤالُ الكمية.
+    }
+    if (!mounted) return false;
+
+    if (!allowNegative) {
+      return _adoptCatalogItem(item, barcode: barcode, confirmFirst: false);
+    }
+
+    try {
+      final created = await createMedicineFromCatalog(
+        ref: ref,
+        item: item,
+        scannedBarcode: barcode,
+      );
+      if (!mounted) return false;
+      if (created == null) {
+        AppSnackbar.error(context, 'أُضيف الدواء بلا وحدةٍ مسعَّرة — أكمله من «أدويتي»');
+        return true;
+      }
+      _onPick(created);
+      AppSnackbar.success(
+        context,
+        'أُضيف «${created.displayName}» إلى أدويتك ووُضع على الفاتورة',
+      );
+      return true;
+    } catch (e) {
+      if (mounted) showFailureSnackbar(context, e);
+      return false;
+    }
+  }
+
+  /// باركودٌ لا يعرفه مخزونُ الصيدلية ولا الكاتلوغ العام: إبلاغٌ ليُضاف، أو
+  /// بحثٌ بالاسم (علبةٌ بباركودٍ غير مسجَّل لدواءٍ موجود) فيُلحَق به الباركود.
+  Future<void> _offerMissing(String barcode) async {
+    final choice = await showDialog<String>(
+      context: context,
+      builder: (dialog) => AlertDialog(
+        icon: const Icon(Icons.qr_code_scanner_rounded),
+        title: const Text('الباركود غير موجود'),
+        content: Text(
+          'الباركود $barcode ليس في أدويتك ولا في الكاتلوغ العام.\n'
+          'أبلغنا عنه لنضيفه، أو ابحث عن الدواء باسمه فيُربط به هذا الباركود.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialog).pop(),
+            child: const Text('إلغاء'),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => Navigator.of(dialog).pop('search'),
+            icon: const Icon(Icons.library_books_outlined, size: 18),
+            label: const Text('ابحث بالاسم في الكاتلوغ'),
+          ),
+          FilledButton.icon(
+            onPressed: () => Navigator.of(dialog).pop('report'),
+            icon: const Icon(Icons.flag_outlined, size: 18),
+            label: const Text('أبلغ عن دواء ناقص'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || choice == null) return;
+
+    if (choice == 'report') {
+      await showReportMissingMedicine(
+        context,
+        barcode,
+        source: 'برنامج ويندوز — نقطة البيع',
+      );
+      return;
+    }
+    await showPosCatalogImportDialog(
+      context,
+      // دواءٌ واحد لهذا الباركود: تُغلق القائمة بعد اختياره.
+      closeOnPick: true,
+      onPick: (picked) =>
+          _adoptCatalogItem(picked, barcode: barcode, confirmFirst: false),
+    );
+  }
+
   /// يُنشئ الدواء من مدخل الكاتلوغ ويضعه على الفاتورة النشطة. يعيد `true`
   /// إن تمّ.
   Future<bool> _adoptCatalogItem(
@@ -286,6 +394,7 @@ class _PosPageState extends ConsumerState<PosPage> {
                         onInvoice: onInvoice,
                         onPick: _onPick,
                         onImport: _importFromCatalog,
+                        onScanMiss: _onScanMiss,
                       ),
                     ),
                   ),

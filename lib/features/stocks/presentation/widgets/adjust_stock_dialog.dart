@@ -139,7 +139,7 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         ),
       ];
     }
-    final sorted = [...batches]..sort((a, b) {
+    final sorted = _mergedByDate(batches)..sort((a, b) {
       if (a.expiry == null) return b.expiry == null ? 0 : 1;
       if (b.expiry == null) return -1;
       return a.expiry!.compareTo(b.expiry!);
@@ -186,16 +186,64 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
       ? ''
       : '${d.year}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
 
-  /// دفعاتُ الخادم المعروفة كما فُتح عليها الحوار.
+  /// دفعاتُ التاريخ الواحد مجموعةً في سطرٍ واحد، بترتيب أوّل ظهور.
+  ///
+  /// دواءٌ استُلم مرّتين بالصلاحية نفسها له صفّان عند الخادم، والخادمُ يسوّي
+  /// التاريخَ لا الصفّ (يجمع كلَّ ما طابقه). فعرضُهما سطرين كان يفتح الحوارَ
+  /// على «تاريخ صلاحية مكرَّر» قبل أن يلمس المستخدمُ شيئاً.
+  static List<({DateTime? expiry, double quantity})> _mergedByDate(
+    List<({DateTime? expiry, double quantity})> batches,
+  ) {
+    final byKey = <String, ({DateTime? expiry, double quantity})>{};
+    for (final b in batches) {
+      final merged = byKey[_key(b.expiry)];
+      byKey[_key(b.expiry)] = (
+        expiry: merged?.expiry ?? b.expiry,
+        quantity: (merged?.quantity ?? 0) + b.quantity,
+      );
+    }
+    return byKey.values.toList();
+  }
+
+  /// دفعاتُ الخادم المعروفة كما فُتح عليها الحوار — مجموعةً بالتاريخ.
   late final List<({DateTime? expiry, double quantity})> _knownBatches =
-      widget.batches ??
-          // فُتح الحوار على دفعةٍ بعينها من شاشة المخزون: هي وحدها المعروفة.
-          [(expiry: widget.expiryDate, quantity: widget.currentQuantity)];
+      _mergedByDate(
+    widget.batches ??
+        // فُتح الحوار على دفعةٍ بعينها من شاشة المخزون: هي وحدها المعروفة.
+        [(expiry: widget.expiryDate, quantity: widget.currentQuantity)],
+  );
 
   /// دفعاتُ الخادم المعروفة بمفاتيح تواريخها — مرجعُ التصنيف وقتَ الإرسال.
   late final Map<String, double> _knownByKey = {
     for (final b in _knownBatches) _key(b.expiry): b.quantity,
   };
+
+  /// يدمج الأسطرَ ذاتَ التاريخ الواحد في أوّلها: كميتُه مجموعُها، والبقيةُ
+  /// تُحذف. يُستدعى حين يُغيَّر تاريخُ سطرٍ إلى تاريخِ سطرٍ آخر، وقبل الإرسال —
+  /// فلا يُطلب من المستخدم أن يجمع بيده ما يُجمع من تلقائه.
+  ///
+  /// سطرٌ كميتُه غيرُ مقروءة لا يُدمج: يُترك ليُقال خطؤه.
+  void _mergeDuplicates() {
+    final firstByKey = <String, _BatchDraft>{};
+    final dropped = <_BatchDraft>[];
+    for (final b in _batches) {
+      final first = firstByKey[_key(b.expiry)];
+      if (first == null) {
+        firstByKey[_key(b.expiry)] = b;
+        continue;
+      }
+      final a = _parse(first.quantity.text);
+      final q = _parse(b.quantity.text);
+      if (a == null || q == null) continue;
+      first.quantity.text = Formatters.number(a + q);
+      dropped.add(b);
+    }
+    if (dropped.isEmpty) return;
+    _batches.removeWhere(dropped.contains);
+    for (final b in dropped) {
+      b.dispose();
+    }
+  }
 
   void _add() {
     setState(() {
@@ -223,8 +271,9 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
         _error = 'أدخل كميةً صحيحة (صفر أو أكبر) في كلّ سطر';
         return null;
       }
+      // المكرَّرُ دُمج قبل الوصول هنا ([_mergeDuplicates])؛ يبقى ما تعذّر دمجُه.
       if (!seen.add(_key(b.expiry))) {
-        _error = 'تاريخُ صلاحيةٍ مكرَّر — ادمج كميتَيه في سطرٍ واحد';
+        _error = 'تاريخُ صلاحيةٍ مكرَّر — صحّح كميةَ أحد السطرين ليُدمجا';
         return null;
       }
       // التصنيفُ بمطابقة التاريخ على دفعات الخادم لا بما بُذر عند الفتح:
@@ -265,7 +314,10 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
 
   Future<void> _submit() async {
     if (_saving) return;
-    setState(() => _error = null);
+    setState(() {
+      _error = null;
+      _mergeDuplicates();
+    });
     final pending = _pending();
     if (pending == null) {
       setState(() {});
@@ -437,6 +489,11 @@ class _AdjustStockDialogState extends ConsumerState<_AdjustStockDialog> {
                       ? () => _remove(i)
                       : null,
                   onChanged: () => setState(() => _error = null),
+                  // تاريخٌ صار تاريخَ سطرٍ آخر: يُدمجان فوراً في سطرٍ واحد.
+                  onDateChanged: () => setState(() {
+                    _error = null;
+                    _mergeDuplicates();
+                  }),
                 ),
               ],
               const SizedBox(height: AppSpacing.xs),
@@ -501,12 +558,16 @@ class _BatchRow extends StatelessWidget {
     required this.draft,
     required this.enabled,
     required this.onChanged,
+    required this.onDateChanged,
     this.onRemove,
   });
 
   final _BatchDraft draft;
   final bool enabled;
   final VoidCallback onChanged;
+
+  /// تغيّر التاريخُ — غيرُ [onChanged] لأنّه وحده ما قد يُنشئ تكراراً يُدمج.
+  final VoidCallback onDateChanged;
   final VoidCallback? onRemove;
 
   void _step(int by) {
@@ -561,11 +622,11 @@ class _BatchRow extends StatelessWidget {
             enabled: enabled,
             onChanged: (value) {
               draft.expiry = value;
-              onChanged();
+              onDateChanged();
             },
             onCleared: () {
               draft.expiry = null;
-              onChanged();
+              onDateChanged();
             },
           ),
         ),

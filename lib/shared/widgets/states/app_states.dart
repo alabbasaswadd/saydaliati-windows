@@ -241,7 +241,8 @@ class ErrorState extends StatelessWidget {
     }
     // حدٌّ في الباقة لا عطل: «إعادة المحاولة» لا تفيد، والمخرجُ في الباقات.
     if (planRefusalOf(error) case final refusal?) {
-      return PlanNoticeView(message: refusal);
+      return PlanNoticeView(
+          featureKey: refusedFeatureOf(error), message: refusal);
     }
     final message =
         error is Failure ? error.displayMessage : AppStrings.errorDefault;

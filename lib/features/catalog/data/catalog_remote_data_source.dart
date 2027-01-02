@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/api_endpoints.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/catalog/data/catalog_item_dto.dart';
 import 'package:saydaliati/features/catalog/data/catalog_price_change_dto.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
@@ -150,6 +151,24 @@ class CatalogRemoteDataSource {
     return data is Map<String, dynamic> ? CatalogItemDto.fromJson(data) : null;
   }
 
+  /// بلاغٌ يصل فريقَ التطبيق عن دواءٍ ناقص من الكاتلوغ — كما في تطبيق الهاتف.
+  /// `missing` رمزُ الخادم لـ«غير موجود أصلاً».
+  Future<void> reportMissing({
+    required String medicineName,
+    required String barcode,
+    required String note,
+    required String source,
+  }) =>
+      _api.post(ApiEndpoints.catalogReportIssue, data: {
+        'issues': const ['missing'],
+        'catalogItemId': null,
+        'medicineName': medicineName.trim(),
+        'barcode': barcode.trim(),
+        'correctValue': '',
+        'note': note.trim(),
+        'source': source,
+      });
+
   Future<List<CatalogItem>> alternatives(String id) async {
     final data = await _api.get(ApiEndpoints.catalogAlternatives(id));
     return _list(data);
@@ -213,7 +232,7 @@ class CatalogRemoteDataSource {
       // تاريخاً لتسجيلٍ بكمية صفر (`createsBatch` في AddCatalogToStockHandler)،
       // وتاريخٌ بعيدٌ مُفتعَل كان يُنشئ دفعةً لا يُفرَّق تاريخها عن حقيقي.
       if (expiryDate != null)
-        'expiryDate': expiryDate.toUtc().toIso8601String(),
+        'expiryDate': AppDate.expiryToApi(expiryDate),
       if (barcode != null && barcode.trim().isNotEmpty) 'barcode': barcode.trim(),
       if (supplierId != null && supplierId.isNotEmpty) 'supplierId': supplierId,
       'bonusQuantity': bonusQuantity,

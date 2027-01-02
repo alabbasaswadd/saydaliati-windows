@@ -1,3 +1,4 @@
+import 'package:saydaliati/core/utils/app_date.dart';
 import 'package:saydaliati/features/sales/data/datasources/batch_remote_data_source.dart';
 import 'package:saydaliati/features/sales/domain/entities/medicine_batch.dart';
 import 'package:saydaliati/features/stock/data/datasources/stock_local_data_source.dart';
@@ -29,7 +30,9 @@ class BatchRepository {
               'medicineId': medicineId,
               'warehouseId': warehouseId,
               'quantityAvailable': b.quantityAvailable,
-              'expiryDate': b.expiryDate?.toIso8601String(),
+              'expiryDate': b.expiryDate == null
+                  ? null
+                  : AppDate.expiryToApi(b.expiryDate!),
             },
         ]);
         return batches;

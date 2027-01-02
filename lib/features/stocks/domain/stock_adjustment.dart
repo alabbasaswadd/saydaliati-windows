@@ -1,3 +1,5 @@
+import 'package:saydaliati/core/utils/app_date.dart';
+
 /// تسوية جرد دفعة واحدة (دواء + صلاحية + مستودع) — يضبط الكمية المتوفّرة إلى
 /// العدد الفعليّ. الفرق يُصدِر فاتورة **حقيقية** بالخادم: شراء عند الزيادة
 /// (بضاعة موجودة ولم تُسجَّل)، بيع عند النقص (بضاعة خرجت ولم تُسجَّل) —
@@ -21,7 +23,8 @@ class AdjustStockInput {
 
   Map<String, dynamic> toJson() => {
         'medicineId': medicineId,
-        'expiryDate': expiryDate?.toIso8601String(),
+        'expiryDate':
+            expiryDate == null ? null : AppDate.expiryToApi(expiryDate!),
         'warehouseId': warehouseId,
         'newQuantity': newQuantity,
         'note': note,

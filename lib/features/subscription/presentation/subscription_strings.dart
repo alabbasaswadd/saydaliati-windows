@@ -41,7 +41,13 @@ abstract final class SubscriptionStrings {
         PlanKeys.accounts => 'إضافة مستخدم',
         PlanKeys.salesAlerts => 'إشعار مبيعات المستخدمين',
         PlanKeys.advisorChat => 'المستشار الذكي',
-        PlanKeys.analyzers => 'التحليلات التفصيلية',
+        PlanKeys.analyzers => 'محلّل المخزون',
+        PlanKeys.accounting => 'محلّل المحاسبة',
+        PlanKeys.windows => 'نسخة ويندوز',
+        PlanKeys.netPrices => 'أسعار النت',
+        PlanKeys.accountStatement => 'كشف حساب',
+        PlanKeys.eventLog => 'سجل الأحداث',
+        PlanKeys.alternatives => 'البدائل',
         _ => 'غير متاح في باقتك',
       };
 
@@ -53,7 +59,19 @@ abstract final class SubscriptionStrings {
         PlanKeys.advisorChat =>
           'يجيبك عن مبيعاتك ومخزونك وأرباحك من أرقام صيدليتك. غير متاح في باقتك الحالية.',
         PlanKeys.analyzers =>
-          'توقّع النفاد وتحليل الصلاحية والأرباح والفحوصات غير متاحة في باقتك الحالية.',
+          'توقّع النفاد وتحليل الصلاحية ودقّة التوقعات غير متاحة في باقتك الحالية.',
+        PlanKeys.accounting =>
+          'تحليل الأرباح والهوامش وفحص الفواتير غير متاح في باقتك الحالية.',
+        PlanKeys.windows =>
+          'العمل من برنامج الحاسوب غير متاح في باقتك الحالية. بياناتك محفوظة، ويمكنك المتابعة من تطبيق الهاتف.',
+        PlanKeys.netPrices =>
+          'سعر النت وهامش الربح عليه، واقتراحه سعراً للشراء في فواتيرك، غير متاحة في باقتك الحالية.',
+        PlanKeys.accountStatement =>
+          'اختيار الصندوق أو أي حساب، ومعرفة ما دخل إليه وما خرج منه وكم صار رصيده، غير متاح في باقتك الحالية.',
+        PlanKeys.eventLog =>
+          'سجلّ مَن فعل ماذا ومتى — كل بيعٍ وتعديلٍ وحذف — غير متاح في باقتك الحالية.',
+        PlanKeys.alternatives =>
+          'معرفة كل ما يشترك مع الدواء في المادة الفعّالة، وما يتوفّر منه عندك، غير متاحة في باقتك الحالية.',
         _ => notInPlan,
       };
 
@@ -74,6 +92,24 @@ abstract final class SubscriptionStrings {
   static String resets(DateTime d) => 'تتجدّد ${date(d)}';
 
   static String date(DateTime d) => '${d.day}/${d.month}/${d.year}';
+
+  static const String trialVersion = 'نسخة تجريبية';
+  static const String trialHint =
+      'تجربة برنامج ويندوز — اضغط لعرض الباقات والاشتراك';
+
+  /// ما بقي من التجربة: بالأيام ما دام يوماً فأكثر، ثم بالساعات.
+  static String trialLeft(Duration left) {
+    if (left.inHours >= 24) {
+      return daysLeft((left.inMinutes / (24 * 60)).ceil());
+    }
+    final hours = (left.inMinutes / 60).ceil();
+    return switch (hours) {
+      <= 1 => 'تبقى أقل من ساعة',
+      2 => 'تبقى ساعتان',
+      _ when hours <= 10 => 'تبقى $hours ساعات',
+      _ => 'تبقى $hours ساعة',
+    };
+  }
 
   static String daysLeft(int n) => switch (n) {
         <= 0 => 'ينتهي اليوم',

@@ -1,4 +1,5 @@
 import 'package:saydaliati/core/enums/payment_method.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 
 /// Payload for `POST pharmacy-api/Purchase`. Built in-memory by the purchase
 /// screen and serialized straight to the API.
@@ -112,7 +113,9 @@ class CreatePurchaseInput {
               'bonusQuantity': l.bonusQuantity,
               'discount': l.discount,
               'note': l.note ?? '',
-              'expiryDate': l.expiryDate?.toIso8601String(),
+              'expiryDate': l.expiryDate == null
+                  ? null
+                  : AppDate.expiryToApi(l.expiryDate!),
               'sortOrder': l.sortOrder,
               'salePrice': l.salePrice,
             },
@@ -172,7 +175,8 @@ class CreatePurchaseLineInput {
         'unitPrice': unitPrice,
         'quantity': quantity,
         'note': note ?? '',
-        'expiryDate': expiryDate?.toIso8601String(),
+        'expiryDate':
+            expiryDate == null ? null : AppDate.expiryToApi(expiryDate!),
         'scannedBarcode': scannedBarcode,
         'sortOrder': sortOrder,
         'salePrice': salePrice,

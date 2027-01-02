@@ -14,9 +14,23 @@ String formatWhatsAppNumber(String localNumber) {
 }
 
 /// يفتح محادثة واتساب مع [localNumber] بالتطبيق الخارجي أو المتصفح.
-Future<void> openWhatsApp(BuildContext context, String localNumber) async {
-  final uri = Uri.parse('https://wa.me/${_toInternational(localNumber)}');
-  final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+///
+/// [text] رسالةٌ جاهزة تُفتح بها المحادثة. وتعذّرُ الفتح (لا متصفّح، لا
+/// واتساب) رسالةٌ لا استثناء.
+Future<void> openWhatsApp(
+  BuildContext context,
+  String localNumber, {
+  String? text,
+}) async {
+  final query = text == null ? '' : '?text=${Uri.encodeComponent(text)}';
+  final uri =
+      Uri.parse('https://wa.me/${_toInternational(localNumber)}$query');
+  var ok = false;
+  try {
+    ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } on Object {
+    ok = false;
+  }
   if (!ok && context.mounted) {
     AppSnackbar.error(context, 'تعذّر فتح واتساب');
   }

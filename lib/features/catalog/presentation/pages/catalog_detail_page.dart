@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/catalog/catalog_providers.dart';
 import 'package:saydaliati/features/catalog/domain/catalog_item.dart';
 import 'package:saydaliati/features/catalog/presentation/medicine_share.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
 import 'package:saydaliati/shared/utils/formatters.dart';
 import 'package:saydaliati/shared/widgets/dialogs/adaptive_modal.dart';
 import 'package:saydaliati/shared/widgets/feedback/app_snackbar.dart';
@@ -59,7 +64,10 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
         await shareMedicineAsImage(_cardKey, item.displayName);
       } else {
         AppSnackbar.info(context, 'جارٍ تجهيز ملف PDF…');
-        final alts = await ref.read(catalogItemAlternativesProvider(item.id).future);
+        // البدائلُ خارج الباقة: يُشارَك الدواءُ وحده، لا أن يفشل الملفُّ كلُّه.
+        final alts = ref.read(planAccessProvider).denies(PlanKeys.alternatives)
+            ? const <CatalogItem>[]
+            : await ref.read(catalogItemAlternativesProvider(item.id).future);
         await shareMedicineAsPdf(item, alts);
       }
     } catch (e) {
@@ -109,11 +117,21 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
               ),
             ),
           ),
+          // خارجَ البطاقة عمداً: البطاقةُ تُشارَك صورةً مع الزبون، وسعرُ النت
+          // شأنٌ بين الصيدلية والمستودع.
+          _netPrice(theme, semantic),
           const SizedBox(height: AppSpacing.lg),
           OutlinedButton.icon(
-            onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(
-              builder: (_) => _CatalogAlternativesPage(item: item),
-            )),
+            onPressed: () {
+              if (ref.read(planAccessProvider).denies(PlanKeys.alternatives)) {
+                unawaited(showPlanNotice(context,
+                    featureKey: PlanKeys.alternatives));
+                return;
+              }
+              Navigator.of(context).push(MaterialPageRoute<void>(
+                builder: (_) => _CatalogAlternativesPage(item: item),
+              ));
+            },
             icon: const Icon(Icons.swap_horiz_rounded),
             label: const Text('عرض البدائل'),
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(48)),
@@ -220,6 +238,56 @@ class _CatalogDetailPageState extends ConsumerState<CatalogDetailPage> {
           ],
         ),
       );
+
+  /// سعرُ النت وهامشُ الربح عليه؛ وخارجَ الباقة قفلٌ ضغطتُه تقول أين يُتاح.
+  /// الباقةُ تحكم لا الرقم: نسخةٌ محلية سُحبت قبل انتهاء الاشتراك تحمله بعد.
+  Widget _netPrice(ThemeData theme, AppSemanticColors semantic) {
+    final denied = ref.watch(planAccessProvider).denies(PlanKeys.netPrices);
+    if (denied ? !(item.hasNetPrice || item.netPriceLocked) : !item.hasNetPrice) {
+      return const SizedBox.shrink();
+    }
+    final margin = denied ? null : item.netProfitPercent;
+    final gain = (margin ?? 0) >= 0;
+
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.md),
+      child: Material(
+        color: theme.colorScheme.surface,
+        shape: RoundedRectangleBorder(
+          borderRadius: AppRadius.brMd,
+          side: BorderSide(color: semantic.border),
+        ),
+        child: ListTile(
+          leading: Icon(
+            denied ? Icons.lock_outline_rounded : Icons.storefront_outlined,
+            color: denied ? theme.colorScheme.primary : semantic.textSecondary,
+          ),
+          title: const Text(AppStrings.netPriceLabel),
+          subtitle: margin == null
+              ? null
+              : Text(
+                  'الربح ${gain ? '' : '−'}'
+                  '${Formatters.money((item.pricePublic - item.netPrice).abs(), item.currencySymbol)}'
+                  ' (${gain ? '' : '−'}${margin.abs().toStringAsFixed(1)}%)',
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: gain ? semantic.success : theme.colorScheme.error,
+                  ),
+                ),
+          trailing: denied
+              ? null
+              : Text(
+                  Formatters.money(item.netPrice, item.currencySymbol),
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.bold),
+                ),
+          onTap: denied
+              ? () => unawaited(
+                  showPlanNotice(context, featureKey: PlanKeys.netPrices))
+              : null,
+        ),
+      ),
+    );
+  }
 
   Widget _detail(ThemeData theme, AppSemanticColors semantic, String label, String value) {
     if (value.trim().isEmpty) return const SizedBox.shrink();

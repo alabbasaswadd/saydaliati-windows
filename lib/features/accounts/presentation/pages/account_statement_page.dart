@@ -45,6 +45,13 @@ class _AccountStatementPageState extends ConsumerState<AccountStatementPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    // قبل الطلب لا بعد رفضه: الباقةُ معلومة، فلا يُسأل الخادمُ ليقول «لا».
+    if (ref.watch(planAccessProvider).denies(PlanKeys.accountStatement)) {
+      return Scaffold(
+        appBar: AppBar(title: Text('كشف حساب — ${widget.account.name}')),
+        body: const PlanNoticeView(featureKey: PlanKeys.accountStatement),
+      );
+    }
     final async = ref.watch(accountStatementProvider(
       widget.account.id,
       from: _period?.start.toUtc(),

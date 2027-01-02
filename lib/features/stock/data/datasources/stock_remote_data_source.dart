@@ -1,5 +1,6 @@
 import 'package:saydaliati/core/network/api_client.dart';
 import 'package:saydaliati/core/network/api_endpoints.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 
 class StockRemoteDataSource {
   const StockRemoteDataSource(this._api);
@@ -49,10 +50,7 @@ class StockRemoteDataSource {
   Future<void> setExpiry(String id, DateTime? expiry) => _api.patch(
         ApiEndpoints.stockExpiry(id),
         data: {
-          'expiryDate': expiry == null
-              ? null
-              : DateTime.utc(expiry.year, expiry.month, expiry.day)
-                  .toIso8601String(),
+          'expiryDate': expiry == null ? null : AppDate.expiryToApi(expiry),
         },
       );
 }

@@ -8,6 +8,7 @@ import 'package:saydaliati/core/session/session_state.dart';
 import 'package:saydaliati/core/session/stock_feature.dart';
 import 'package:saydaliati/core/storage/key_value_store.dart';
 import 'package:saydaliati/features/auth/auth_providers.dart';
+import 'package:saydaliati/features/catalog/catalog_price_unlock.dart';
 import 'package:saydaliati/features/subscription/plan_access.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -159,6 +160,8 @@ class SessionController extends _$SessionController {
     // علم المخزون يخصّ المستأجر الحالي — حساب آخر يبدأ على الافتراض (مفعّل).
     await prefs.remove(kStockEnabledPref);
     await prefs.remove(kPlanFeaturesPref);
+    await prefs.remove(kWindowsTrialPref);
+    await prefs.remove(kLockedPricesPref);
     _tokenLoad = Future.value(null);
     // لا افتراضَ حداثةٍ يعبر الحسابات.
     CacheFreshness.clear();

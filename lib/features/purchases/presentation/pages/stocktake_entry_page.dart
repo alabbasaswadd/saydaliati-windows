@@ -329,7 +329,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
   void _submitExpiry() {
     final text = _expiryCtrl.text.trim();
     if (text.isNotEmpty && ExpiryMonth.parse(text) == null) {
-      setState(() => _expiryError = 'اكتب الشهر/السنة مثل 05/2027');
+      setState(() => _expiryError = 'اكتب التاريخ مثل 31/05/2027 (أو 05/2027 لآخر الشهر)');
       _expiryFocus.requestFocus();
       return;
     }
@@ -354,7 +354,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
     final expiryText = _expiryCtrl.text.trim();
     final expiry = ExpiryMonth.parse(expiryText);
     if (expiryText.isNotEmpty && expiry == null) {
-      setState(() => _expiryError = 'اكتب الشهر/السنة مثل 05/2027');
+      setState(() => _expiryError = 'اكتب التاريخ مثل 31/05/2027 (أو 05/2027 لآخر الشهر)');
       _expiryFocus.requestFocus();
       return;
     }
@@ -482,7 +482,8 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
       return;
     }
     if (_lines.any((l) => l.hasInvalidExpiry)) {
-      AppSnackbar.error(context, 'يوجد تاريخ انتهاء غير صحيح (الصيغة 05/2027)');
+      AppSnackbar.error(
+          context, 'يوجد تاريخ انتهاء غير صحيح (الصيغة 31/05/2027)');
       return;
     }
 
@@ -713,7 +714,7 @@ class _StocktakeEntryPageState extends ConsumerState<StocktakeEntryPage> {
 
     // ── الانتهاء ──
     final expiry = _Labeled(
-                    label: 'الانتهاء (شهر/سنة)',
+                    label: 'الانتهاء (يوم/شهر/سنة)',
                     child: TextField(
                       controller: _expiryCtrl,
                       focusNode: _expiryFocus,

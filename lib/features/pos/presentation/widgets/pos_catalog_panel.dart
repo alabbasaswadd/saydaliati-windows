@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:saydaliati/core/constants/app_strings.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
+import 'package:saydaliati/features/catalog/presentation/report_missing_medicine_dialog.dart';
 import 'package:saydaliati/features/medicines/domain/entities/medicine.dart';
 import 'package:saydaliati/features/medicines/presentation/providers/medicines_provider.dart';
 import 'package:saydaliati/features/pos/pos_providers.dart';
@@ -41,6 +42,7 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
     required this.onInvoice,
     required this.onPick,
     required this.onImport,
+    required this.onScanMiss,
     super.key,
   });
 
@@ -64,6 +66,11 @@ class PosCatalogPanel extends ConsumerStatefulWidget {
   /// [query] يُملأ به حقلُ بحث الكاتلوغ، و[barcode] يُلحَق بالدواء الجديد إن
   /// لم يكن للمدخل باركودٌ خاصّ به.
   final Future<void> Function({String? query, String? barcode}) onImport;
+
+  /// باركودٌ مُسح وليس في أدوية الصيدلية: يجلبه الأبُ من الكاتلوغ العام إلى
+  /// «أدويتي» ويضعه على الفاتورة، أو يعرض الإبلاغ عن دواءٍ ناقص. يعيد `true`
+  /// إن عولجت المسحة، فيُفرَّغ الحقلُ للمسحة التالية.
+  final Future<bool> Function(String barcode) onScanMiss;
 
   @override
   ConsumerState<PosCatalogPanel> createState() => _PosCatalogPanelState();
@@ -91,10 +98,69 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
   List<Medicine>? _resultCache;
   int? _resultKey;
 
+  /// يملكه هذا الصفّ ليُفرَّغ الحقلُ بعد مسحةٍ عولجت: القارئُ يكتب في الحقل
+  /// نفسه، ورقمٌ باقٍ فيه يلتصق بالمسحة التالية.
+  final _searchCtrl = TextEditingController();
+
+  /// مسحةٌ تُعالَج الآن — القارئُ السريع لا يُدخل ثانيةً فوقها.
+  bool _scanBusy = false;
+
   @override
   void dispose() {
     _searchDebounce?.cancel();
+    _searchCtrl.dispose();
     super.dispose();
+  }
+
+  void _clearSearch() {
+    _searchDebounce?.cancel();
+    _searchCtrl.clear();
+    if (_query.isNotEmpty) setState(() => _query = '');
+  }
+
+  /// Enter في حقل البحث — وهو ما يُنهي به قارئُ الباركود كلَّ مسحة.
+  ///
+  ///  • باركودٌ من أدوية الصيدلية ← سطرٌ على الفاتورة فوراً.
+  ///  • باركودٌ ليس فيها ← [PosCatalogPanel.onScanMiss]: من الكاتلوغ العام
+  ///    إلى «أدويتي» ثم الفاتورة، أو الإبلاغ عن دواءٍ ناقص.
+  ///  • اسمٌ ضيّق البحثَ إلى دواءٍ واحد ← ذلك الدواء.
+  ///
+  /// والحقلُ يُفرَّغ بعد كل مسحةٍ عولجت، فتتلاحق المسحات بلا لمس لوحة المفاتيح.
+  Future<void> _onSubmitted(String raw) async {
+    final text = raw.trim();
+    if (text.isEmpty || _scanBusy) return;
+    final items = ref.read(medicineCatalogProvider).value;
+    if (items == null) return;
+
+    final match = items.findByBarcode(text);
+    if (match != null) {
+      widget.onPick(match);
+      _clearSearch();
+      return;
+    }
+
+    if (!looksLikeBarcode(text)) {
+      final q = text.toLowerCase();
+      final hits = [
+        for (final m in items)
+          if ('${m.displayName}${m.brandName}${m.genericName}'
+              .toLowerCase()
+              .contains(q))
+            m,
+      ];
+      if (hits.length == 1) {
+        widget.onPick(hits.single);
+        _clearSearch();
+      }
+      return;
+    }
+
+    setState(() => _scanBusy = true);
+    try {
+      if (await widget.onScanMiss(text) && mounted) _clearSearch();
+    } finally {
+      if (mounted) setState(() => _scanBusy = false);
+    }
   }
 
   @override
@@ -140,7 +206,9 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
                         child: AppSearchField(
                           hint: 'ابحث باسم الدواء أو الباركود…',
                           autofocus: true,
+                          controller: _searchCtrl,
                           onChanged: _onQueryChanged,
+                          onSubmitted: _onSubmitted,
                         ),
                       ),
                     ),
@@ -358,7 +426,16 @@ class _PosCatalogPanelState extends ConsumerState<PosCatalogPanel> {
       // العام، والمنتهى هو إضافته وإتمام البيع — لا إغلاق الشاشة.
       return _EmptyWithCatalogAction(
         query: _query,
-        onSearchCatalog: () => widget.onImport(query: _query),
+        // باركودٌ مكتوب يُلحَق بالدواء المختار من الكاتلوغ.
+        onSearchCatalog: () => widget.onImport(
+          query: _query,
+          barcode: looksLikeBarcode(_query) ? _query : null,
+        ),
+        onReport: () => showReportMissingMedicine(
+          context,
+          _query,
+          source: 'برنامج ويندوز — نقطة البيع',
+        ),
       );
     }
     return GridView.builder(
@@ -545,10 +622,14 @@ class _EmptyWithCatalogAction extends StatelessWidget {
   const _EmptyWithCatalogAction({
     required this.query,
     required this.onSearchCatalog,
+    required this.onReport,
   });
 
   final String query;
   final VoidCallback onSearchCatalog;
+
+  /// «أبلغ عن دواء ناقص» — كما في تطبيق الهاتف تحت بحثٍ لم يجد شيئاً.
+  final VoidCallback onReport;
 
   @override
   Widget build(BuildContext context) {
@@ -597,6 +678,14 @@ class _EmptyWithCatalogAction extends StatelessWidget {
               ),
             ),
           ),
+          if (query.isNotEmpty) ...[
+            AppSpacing.vSm,
+            TextButton.icon(
+              onPressed: onReport,
+              icon: const Icon(Icons.flag_outlined, size: AppSizes.iconSm),
+              label: const Text('أبلغ عن دواء ناقص'),
+            ),
+          ],
         ],
       ),
     );

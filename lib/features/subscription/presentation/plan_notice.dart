@@ -25,9 +25,14 @@ bool planAllows(BuildContext context, String key) {
 
 /// كـ[planAllows] لإضافة مستخدم: يُنبَّه قبل ملء النموذج لا بعد رفضه.
 bool planHasRoomForUser(BuildContext context, int activeUsers) {
-  final limit = ProviderScope.containerOf(context, listen: false)
-      .read(planAccessProvider)
-      .limit(PlanKeys.accounts);
+  final access =
+      ProviderScope.containerOf(context, listen: false).read(planAccessProvider);
+  // اشتراكٌ انقضى (قيمٌ فارغة) لا حدَّ فيه يُقرأ — وليس «بلا حد».
+  if (!access.allows(PlanKeys.accounts)) {
+    unawaited(showPlanNotice(context, featureKey: PlanKeys.accounts));
+    return false;
+  }
+  final limit = access.limit(PlanKeys.accounts);
   if (limit == null || activeUsers < limit) return true;
   unawaited(showPlanNotice(
     context,
@@ -39,9 +44,26 @@ bool planHasRoomForUser(BuildContext context, int activeUsers) {
 
 /// رسالةُ الخادم إن كان الرفضُ لحدٍّ في الباقة، وإلّا `null`.
 String? planRefusalOf(Object? error) => switch (error) {
-      BusinessFailure(code: 'Entitlement', :final message) ||
-      BusinessException(code: 'Entitlement', :final message) =>
-        message ?? SubscriptionStrings.notInPlan,
+      // بوجود المفتاح لا بترتيبه: `code` أوّلُ مفاتيح الردّ، والخادمُ قد
+      // يقدّم EntitlementFeature عليه.
+      BusinessFailure(:final code, :final errors, :final message)
+          when code == 'Entitlement' || errors.containsKey('Entitlement') =>
+        errors['Entitlement']?.firstOrNull ??
+            message ??
+            SubscriptionStrings.notInPlan,
+      BusinessException(:final code, :final errors, :final message)
+          when code == 'Entitlement' || errors.containsKey('Entitlement') =>
+        errors['Entitlement']?.firstOrNull ??
+            message ??
+            SubscriptionStrings.notInPlan,
+      _ => null,
+    };
+
+/// الميزةُ التي رفضها الخادم، ليُسمّيها التنويهُ وباقتَها. `null` من خادمٍ أقدم.
+String? refusedFeatureOf(Object? error) => switch (error) {
+      BusinessFailure(:final errors) ||
+      BusinessException(:final errors) =>
+        errors['EntitlementFeature']?.firstOrNull,
       _ => null,
     };
 

@@ -104,7 +104,8 @@ Future<void> _pickExpiry(WidgetTester tester, int year, String month) async {
     await tester.pumpAndSettle();
   }
   expect(_shownMonth(tester), target);
-  await tester.tap(find.text('آخر الشهر $target'));
+  final lastDay = DateTime(year, int.parse(month) + 1, 0).day;
+  await tester.tap(find.text('آخر الشهر $lastDay/$target'));
   await tester.pumpAndSettle();
 }
 
@@ -175,7 +176,7 @@ void main() {
     await tester.enterText(find.byType(TextField).at(0), '13/27');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pump();
-    expect(find.text('اكتب الشهر/السنة مثل 05/2027'), findsOneWidget);
+    expect(find.text('اكتب التاريخ مثل 31/05/2027 (أو 05/2027 لآخر الشهر)'), findsOneWidget);
     expect(find.text('لم يُجرَد شيء بعد'), findsOneWidget);
   });
 

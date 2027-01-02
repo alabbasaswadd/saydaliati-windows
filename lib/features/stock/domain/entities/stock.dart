@@ -1,4 +1,5 @@
 import 'package:freezed_annotation/freezed_annotation.dart';
+import 'package:saydaliati/core/utils/app_date.dart';
 
 part 'stock.freezed.dart';
 
@@ -47,9 +48,8 @@ class CreateStockInput {
       'warehouseId': warehouseId,
       'quantityAvailable': quantityAvailable,
       'purchasePrice': purchasePrice,
-      'expiryDate':
-          (expiryDate ?? DateTime(now.year + 2, now.month, now.day))
-              .toIso8601String(),
+      'expiryDate': AppDate.expiryToApi(
+          expiryDate ?? DateTime(now.year + 2, now.month, now.day)),
       'dateReceived': (dateReceived ?? now).toUtc().toIso8601String(),
       'bonusQuantity': bonusQuantity,
     };
@@ -81,8 +81,8 @@ class UpdateStockInput {
       'quantityAvailable': quantityAvailable,
       'purchasePrice': purchasePrice,
       'sellingPrice': sellingPrice,
-      'expiryDate': (expiryDate ?? DateTime(now.year + 2, now.month, now.day))
-          .toIso8601String(),
+      'expiryDate': AppDate.expiryToApi(
+          expiryDate ?? DateTime(now.year + 2, now.month, now.day)),
       'supplierId': null,
     };
   }

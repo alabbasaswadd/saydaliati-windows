@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -9,6 +11,9 @@ import 'package:saydaliati/core/offline/sync/sync_service.dart';
 import 'package:saydaliati/core/theme/app_semantic_colors.dart';
 import 'package:saydaliati/core/theme/app_spacing.dart';
 import 'package:saydaliati/features/sales/presentation/pages/pending_invoices_page.dart';
+import 'package:saydaliati/features/subscription/plan_access.dart';
+import 'package:saydaliati/features/subscription/presentation/plan_notice.dart';
+import 'package:saydaliati/features/subscription/presentation/subscription_strings.dart';
 import 'package:saydaliati/shared/widgets/dialogs/app_dialogs.dart';
 import 'package:window_manager/window_manager.dart';
 
@@ -78,6 +83,7 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
                   : DragToMoveArea(child: const SizedBox.expand()),
             ),
 
+            const _TrialBadge(),
             const ExchangeRateHeader(),
             const SizedBox(width: AppSpacing.xs),
 
@@ -108,6 +114,89 @@ class _DesktopTitleBarState extends ConsumerState<DesktopTitleBar> {
             // Window controls — always LTR, top-right corner
             WindowControls(onClose: _close),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// «نسخة تجريبية · يبقى ٥ أيام» — ظاهرةٌ على كل الشاشات ما دامت تجربةُ برنامج
+/// ويندوز جارية، فلا يفاجأ الصيدلي بانتهائها. وضغطتُها تفتح الباقات.
+class _TrialBadge extends ConsumerStatefulWidget {
+  const _TrialBadge();
+
+  @override
+  ConsumerState<_TrialBadge> createState() => _TrialBadgeState();
+}
+
+class _TrialBadgeState extends ConsumerState<_TrialBadge> {
+  /// المتبقّي يتغيّر بمرور الوقت لا بتغيّر مزوِّد: يُعاد الرسمُ كل دقيقة.
+  late final Timer _tick = Timer.periodic(
+    const Duration(minutes: 1),
+    (_) {
+      if (mounted) setState(() {});
+    },
+  );
+
+  @override
+  void initState() {
+    super.initState();
+    _tick; // يبدأ المؤقّت.
+  }
+
+  @override
+  void dispose() {
+    _tick.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final end = ref.watch(windowsTrialEndsOnProvider);
+    if (end == null) return const SizedBox.shrink();
+    final left = end.difference(DateTime.now());
+    if (left <= Duration.zero) return const SizedBox.shrink();
+
+    final theme = Theme.of(context);
+    // آخرُ يومين بلون التحذير: الأسبوعُ يوشك أن ينتهي.
+    final urgent = left.inHours < 48;
+    final color =
+        urgent ? theme.colorScheme.error : theme.colorScheme.tertiary;
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+      child: Tooltip(
+        message: SubscriptionStrings.trialHint,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(20),
+          onTap: () => openPlans(context),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: AppSpacing.md, vertical: 4),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(color: color.withValues(alpha: 0.4)),
+            ),
+            child: Directionality(
+              textDirection: TextDirection.rtl,
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(Icons.hourglass_bottom_rounded, size: 14, color: color),
+                  const SizedBox(width: AppSpacing.xs),
+                  Text(
+                    '${SubscriptionStrings.trialVersion} · '
+                    '${SubscriptionStrings.trialLeft(left)}',
+                    style: theme.textTheme.labelMedium?.copyWith(
+                      color: color,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
         ),
       ),
     );
